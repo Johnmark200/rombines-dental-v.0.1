@@ -1,0 +1,29 @@
+$kind: http-request
+name: '01 Login (patient)'
+method: POST
+url: '{{base_url}}/api/v1/auth/token/'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Accept
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "identifier": "{{patient_identifier}}",
+      "password": "{{patient_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const j = pm.response.json();
+      pm.test('returns bearer token and patient role', () => {
+        pm.expect(j.token).to.be.a('string').and.not.empty;
+        pm.expect(j.user.role).to.eql('patient');
+      });
+      pm.test('does not set a cookie session', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.not.include('sessionid'));
+      pm.environment.set('token', j.token);

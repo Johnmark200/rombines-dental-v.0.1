@@ -1,0 +1,22 @@
+name: Rombines Local
+values:
+  - key: base_url
+    value: 'http://127.0.0.1:8000'
+    enabled: true
+    type: default
+  - key: patient_identifier
+    value: ''
+    enabled: true
+    type: default
+  - key: patient_password
+    value: ''
+    enabled: true
+    type: secret
+  - key: token
+    value: ''
+    enabled: true
+    type: secret
+  - key: appointment_id
+    value: ''
+    enabled: true
+    type: default

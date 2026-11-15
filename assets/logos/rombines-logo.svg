@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 50" width="240" height="50">
+  <defs>
+    <style>
+      .logo-mark { fill: #102c3e; }
+      .logo-letter { fill: #ffffff; font-family: 'Fraunces', serif; font-size: 26px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .logo-text { fill: #102c3e; font-family: 'Libre Franklin', sans-serif; font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+      .logo-sub { fill: #3e7774; font-family: 'Libre Franklin', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; }
+    </style>
+  </defs>
+  <circle class="logo-mark" cx="25" cy="25" r="21"/>
+  <text class="logo-letter" x="25" y="26">R</text>
+  <text class="logo-text" x="58" y="23">Rombines Dental</text>
+  <text class="logo-sub" x="58" y="38">Clinic &amp; Care</text>
+</svg>

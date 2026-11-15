@@ -1,0 +1,2146 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Staff / Secretary Operations{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Clinic Front Desk &amp; Scheduling Operations</h1>
+    <p>Coordinate daily appointment queues, review pending requests, and register incoming clinic patients.</p>
+  </div>
+  <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+    <button type="button" class="btn btn-outline" id="tour-staff-reports-btn" onclick="openReportsModal()" style="background: white;">
+      <i data-lucide="file-text" style="width: 16px; height: 16px;"></i> PDF Reports &amp; Dossiers
+    </button>
+    <button type="button" class="btn btn-coral" id="tour-staff-register-btn" onclick="document.getElementById('modal-register-patient').classList.add('open')">
+      <i data-lucide="user-plus" style="width: 16px; height: 16px;"></i> + Register Walk-In Patient
+    </button>
+  </div>
+</div>
+
+<style>
+  /* Priority badges */
+  .badge-priority-urgent {
+    background: #fde8e8 !important;
+    color: #9b1c1c !important;
+    border: 1px solid #f8b4b4 !important;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .badge-priority-high {
+    background: #fef08a !important;
+    color: #854d0e !important;
+    border: 1px solid #fde047 !important;
+    font-weight: 700;
+  }
+  .badge-priority-normal {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border: 1px solid #bae6fd !important;
+  }
+  .badge-priority-low {
+    background: #f3f4f6 !important;
+    color: #4b5563 !important;
+    border: 1px solid #e5e7eb !important;
+  }
+
+  /* Live indicator */
+  .live-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-pill);
+    background: #e6f4ea;
+    color: #137333;
+    border: 1px solid #ceead6;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .pulse-dot-green {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34a853;
+    box-shadow: 0 0 0 0 rgba(52, 168, 83, 0.7);
+    animation: pulseDotGreen 1.6s infinite;
+  }
+  @keyframes pulseDotGreen {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 168, 83, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(52, 168, 83, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 168, 83, 0); }
+  }
+
+  .pulse-dot-red {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e02424;
+    box-shadow: 0 0 0 0 rgba(224, 36, 36, 0.7);
+    animation: pulseDotRed 1.2s infinite;
+    display: inline-block;
+  }
+  @keyframes pulseDotRed {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(224, 36, 36, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(224, 36, 36, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(224, 36, 36, 0); }
+  }
+
+  .badge-new-pulse {
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: #ef4444;
+    color: white;
+    letter-spacing: 0.05em;
+    margin-left: 0.35rem;
+    animation: pulseBadge 1.5s infinite;
+    display: inline-block;
+  }
+  @keyframes pulseBadge {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.85; transform: scale(1.08); }
+  }
+
+  /* Newly arrived row highlight animation */
+  tr.row-new-highlight {
+    animation: newRowHighlight 4s ease-out forwards;
+  }
+  @keyframes newRowHighlight {
+    0% { background: #bbf7d0; box-shadow: inset 0 0 10px rgba(34, 197, 94, 0.4); }
+    40% { background: #fef08a; }
+    100% { background: transparent; }
+  }
+
+  /* Toast Notification */
+  .appointment-toast {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 12px 36px rgba(16, 44, 62, 0.2), 0 0 0 1px rgba(16, 44, 62, 0.08);
+    border-left: 5px solid var(--primary);
+    animation: toastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transition: all 0.3s ease;
+  }
+  .toast-priority-urgent {
+    border-left-color: #dc2626 !important;
+    background: #fffafa !important;
+    box-shadow: 0 12px 36px rgba(220, 38, 38, 0.25), 0 0 0 1px rgba(220, 38, 38, 0.2);
+  }
+  .toast-priority-high {
+    border-left-color: #d97706 !important;
+    background: #fffdf5 !important;
+  }
+  @keyframes toastSlideIn {
+    from { transform: translateX(110%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .stat-num-bump {
+    animation: statBump 0.8s ease-in-out;
+  }
+  @keyframes statBump {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.35); color: #dc2626; }
+    100% { transform: scale(1); }
+  }
+
+  /* Table Pagers */
+  .pager-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0.25rem 0.25rem;
+    border-top: 1px solid var(--border);
+    margin-top: 0.75rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .pager-page-btn {
+    padding: 0.25rem 0.55rem !important;
+    font-size: 0.78rem !important;
+    min-width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--primary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pager-page-btn:hover {
+    background: #f0f4f1;
+    border-color: #cbd5cf;
+  }
+  .pager-page-btn.active {
+    background: var(--primary) !important;
+    color: #fff !important;
+    border-color: var(--primary) !important;
+    font-weight: 700;
+  }
+  .pager-btn-disabled {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+  }
+</style>
+
+<!-- Floating Real-time Appointment Toast Notification -->
+<div id="appointment-toast-container" style="position: fixed; top: 1.5rem; right: 1.5rem; z-index: 10002; display: flex; flex-direction: column; gap: 0.75rem; max-width: 440px; width: calc(100vw - 3rem); pointer-events: none;" role="region" aria-live="polite"></div>
+
+<!-- Operation Metrics -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-icon" style="background: var(--warning-bg); color: var(--warning);"><i data-lucide="clock"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="stat-pending-num">{{ stats.pending_count }}</span>
+      <span class="stat-label">Pending Requests</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="calendar"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num">{{ stats.total_appointments }}</span>
+      <span class="stat-label">Total Visits Logged</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="users"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num">{{ stats.patients_count }}</span>
+      <span class="stat-label">Patient Masterfile</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background: rgba(16, 44, 62, 0.08); color: var(--primary);"><i data-lucide="boxes"></i></div>
+    <div class="stat-meta">
+      <a href="{% url 'inventory_dashboard' %}" style="text-decoration: none; color: inherit;">
+        <span class="stat-num">{{ stats.inventory_count }}</span>
+        <span class="stat-label">Supplies ({{ stats.low_stock_count }} Low)</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Load local bundled html5-qrcode library for offline resilience -->
+<script src="/static/js/vendor/html5-qrcode.min.js" type="text/javascript"></script>
+
+<!-- Patient Check-in (QR Scanner Reader) -->
+<div class="card" id="qr-checkin-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+        <i data-lucide="qr-code" style="width: 20px; height: 20px; color: var(--secondary);"></i>
+        Patient Check-in (QR Scanner &amp; Reader)
+      </h2>
+      <p style="font-size: 0.8rem; color: var(--muted); margin: 0.2rem 0 0;">Scan patient QR code token or type token manually to verify visit and issue today's queue ticket.</p>
+    </div>
+  </div>
+  <div class="card-body" style="padding: 1.5rem;">
+    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; flex: 1;">
+      <input type="text" id="qr-input" class="form-control" placeholder="Scan QR Code Token or type here..." style="max-width: 360px; flex: 1 1 300px;">
+      <button type="button" class="btn btn-coral" onclick="scanQR()">
+        <i data-lucide="check-circle" style="width: 15px; height: 15px;"></i> Check-In Patient
+      </button>
+      <button type="button" id="scan-cam-btn" class="btn btn-outline" onclick="startScanner()">
+        <i data-lucide="camera" style="width: 15px; height: 15px;"></i> Scan from Camera
+      </button>
+      <button type="button" class="btn btn-outline" onclick="resetCheckinForNextPatient()" title="Clear and ready for next patient">
+        <i data-lucide="rotate-ccw" style="width: 15px; height: 15px;"></i> Reset
+      </button>
+      <div id="reader" style="width: 340px; display: none; margin-top: 10px;"></div>
+    </div>
+    <div id="qr-result" style="margin-top: 1rem;"></div>
+  </div>
+</div>
+
+<!-- Pending Requests Requiring Confirmation -->
+<div class="card" id="pending-appointments-card">
+  <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+    <div>
+      <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+        Pending Appointment Requests (Prioritized)
+      </h2>
+      <p style="font-size: 0.8rem; color: var(--muted); margin: 0;">Urgent and newly received patient appointments are automatically prioritized at the top of the queue.</p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+      <button type="button" id="btn-sound-alert-toggle" class="btn btn-sm btn-outline" onclick="toggleAudioAlerts()" title="Toggle or test notification sound chime">
+        <i data-lucide="volume-2" id="sound-icon-svg" style="width: 14px; height: 14px;"></i>
+        <span id="sound-label">Sound: ON</span>
+        <span style="font-size: 0.72rem; opacity: 0.8; font-weight: normal;">(Test Chime)</span>
+      </button>
+      <button type="button" id="btn-desktop-notif" class="btn btn-sm btn-outline" onclick="requestDesktopNotificationPermission()" style="display: none; font-size: 0.78rem;" title="Enable OS desktop push notifications">
+        <i data-lucide="bell" style="width: 14px; height: 14px;"></i> Desktop Alerts
+      </button>
+      <span class="badge badge-pending" id="pending-count-badge">{{ pending_appointments.count }} awaiting confirmation</span>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="portal-table" id="pending-table">
+      <thead>
+        <tr>
+          <th>Ref</th>
+          <th>Priority &amp; Triage</th>
+          <th>Patient Name</th>
+          <th>Contact</th>
+          <th>Care Service</th>
+          <th>Requested Date &amp; Slot</th>
+          <th>Notes</th>
+          <th>Assign Dentist &amp; Action</th>
+        </tr>
+      </thead>
+      <tbody id="pending-table-body">
+        {% for appt in pending_appointments %}
+          <tr id="appt-row-{{ appt.id }}">
+            <td>
+              <code>{{ appt.appointment_ref }}</code>
+              {% if appt.priority == 'URGENT' %}
+                <span class="badge-new-pulse" title="High Priority Urgent Request">URGENT</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start;">
+                <span id="badge-priority-{{ appt.id }}" class="badge badge-priority-{{ appt.priority|lower }}">
+                  {% if appt.priority == 'URGENT' %}
+                    <span class="pulse-dot-red"></span> 🚨 Urgent
+                  {% elif appt.priority == 'HIGH' %}
+                    ⚡ High
+                  {% elif appt.priority == 'LOW' %}
+                    Low
+                  {% else %}
+                    Standard
+                  {% endif %}
+                </span>
+                <select class="form-control" style="font-size: 0.72rem; padding: 0.2rem 0.4rem; width: auto; height: auto;" onchange="changeAppointmentPriority('{{ appt.id }}', this.value)" title="Prioritize or adjust triage level">
+                  <option value="URGENT" {% if appt.priority == 'URGENT' %}selected{% endif %}>🚨 Urgent</option>
+                  <option value="HIGH" {% if appt.priority == 'HIGH' %}selected{% endif %}>⚡ High</option>
+                  <option value="NORMAL" {% if appt.priority == 'NORMAL' %}selected{% endif %}>Standard</option>
+                  <option value="LOW" {% if appt.priority == 'LOW' %}selected{% endif %}>Low</option>
+                </select>
+              </div>
+            </td>
+            <td><strong>{{ appt.patient.get_full_name|default:appt.patient.email }}</strong></td>
+            <td style="font-size: 0.8rem; color: var(--muted);">{{ appt.patient.email }}<br>{{ appt.patient.phone }}</td>
+            <td><strong>{{ appt.service }}</strong></td>
+            <td>
+              <strong>{{ appt.preferred_date|date:"M d, Y" }}</strong>
+              <div style="font-size: 0.78rem; color: var(--muted);">{{ appt.preferred_time }}</div>
+            </td>
+            <td style="font-size: 0.82rem; color: var(--muted);">{{ appt.notes|truncatechars:45|default:"None" }}</td>
+            <td>
+              <div style="display: flex; gap: 0.4rem; align-items: center;">
+                <select id="dentist-select-{{ appt.id }}" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem; width: 175px;">
+                  <option value="">-- Assign Available Dentist --</option>
+                  {% for d in dentists %}
+                    {% if d.is_on_duty %}
+                      <option value="{{ d.id }}">Dr. {{ d.get_full_name|default:d.username }} (On Duty)</option>
+                    {% else %}
+                      <option value="{{ d.id }}" disabled style="color: #999; background: #f5f5f5;">Dr. {{ d.get_full_name|default:d.username }} (Off Duty - Unavailable)</option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="confirmAppointment('{{ appt.id }}')">
+                  Confirm
+                </button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="cancelAppointment('{{ appt.id }}')">
+                  ✕
+                </button>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr id="empty-pending-row">
+            <td colspan="8" style="text-align: center; color: var(--muted); padding: 2rem;">No pending appointment requests under review. All visits are up to date!</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <!-- All Confirmed & Historical Appointments -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Clinic Schedule</h2>
+      <a href="{% url 'appointment_list' %}" class="btn btn-sm btn-outline">View All</a>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table" id="table-recent-schedule">
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Patient</th>
+            <th>Dentist</th>
+            <th>Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-recent-schedule">
+          {% for appt in all_appointments %}
+            <tr>
+              <td><code>{{ appt.appointment_ref }}</code></td>
+              <td>{{ appt.patient.get_full_name|default:appt.patient.email }}</td>
+              <td>{{ appt.dentist.get_full_name|default:"Unassigned" }}</td>
+              <td>{{ appt.preferred_date|date:"M d" }}</td>
+              <td><span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span></td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">No appointments scheduled.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-footer" id="pager-recent-schedule" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+  <!-- Registered Patients Directory -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Patient Masterfile</h2>
+      <a href="{% url 'patient_list' %}" class="btn btn-sm btn-outline">Search Directory</a>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table" id="table-patient-masterfile">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Patient Name</th>
+            <th>Contact Phone</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-patient-masterfile">
+          {% for p in patients %}
+            <tr id="row-patient-{{ p.id }}">
+              <td><code>{{ p.patient_id }}</code></td>
+              <td class="patient-name-cell"><strong>{{ p.user.get_full_name|default:p.user.email }}</strong></td>
+              <td class="patient-phone-cell" style="font-size: 0.84rem;">{{ p.user.phone|default:"None" }}</td>
+              <td style="font-size: 0.78rem; color: var(--muted);">{{ p.created_at|date:"M d, Y" }}</td>
+              <td>
+                <div style="display: flex; gap: 0.4rem; align-items: center;">
+                  <button type="button" class="btn btn-sm btn-primary" onclick="openPatientModal('{{ p.id }}')" title="View patient details matching PDF dossier">
+                    <i data-lucide="eye" style="width: 13px; height: 13px;"></i> View Details
+                  </button>
+                  <a href="{% url 'patient_records_pdf' %}?patient_id={{ p.patient_id }}" class="btn btn-sm btn-outline" title="Export compiled PDF dossier for this patient" target="_blank">
+                    <i data-lucide="file-down" style="width: 13px; height: 13px;"></i> PDF
+                  </a>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">No patients registered yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-footer" id="pager-patient-masterfile" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Patient Details Dossier (1:1 with Official PDF Report) -->
+<div id="modal-patient-details" class="modal-overlay" style="z-index: 10005;">
+  <div class="modal-box" style="width: min(920px, 96vw); max-width: 920px; max-height: 90vh; display: flex; flex-direction: column; padding: 0; overflow: hidden;">
+    <!-- Modal Header -->
+    <div style="background: linear-gradient(135deg, var(--primary) 0%, #173e56 100%); color: white; padding: 1.15rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(255,255,255,0.15); display: grid; place-items: center;">
+          <i data-lucide="user-check" style="width: 20px; height: 20px; color: #fff;"></i>
+        </div>
+        <div>
+          <h3 id="modal-patient-name" style="color: white; font-family: var(--font-serif); font-size: 1.25rem; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+            Loading Patient Dossier...
+          </h3>
+          <p id="modal-patient-sub" style="margin: 0.2rem 0 0; font-size: 0.8rem; opacity: 0.9; color: rgba(255,255,255,0.85);">
+            Matches generated PDF dossier and masterfile
+          </p>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <button type="button" class="btn btn-sm" id="modal-btn-edit-toggle" onclick="togglePatientModalEdit(true)" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); display: flex; align-items: center; gap: 0.35rem;" title="Edit Patient Information">
+          <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i> Edit Details
+        </button>
+        <button type="button" class="btn-signout" style="color: white; font-size: 1.2rem; border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.1);" onclick="closePatientModal()" title="Close details modal">✕</button>
+      </div>
+    </div>
+
+    <!-- Modal Body (Scrollable) -->
+    <div style="overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; flex: 1;">
+      
+      <!-- Notification alert within modal -->
+      <div id="modal-patient-alert" style="display: none; padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-size: 0.88rem;"></div>
+
+      <!-- SECTION 1: Demographics & Medical Information -->
+      <div style="background: #faf9f6; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);">
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.05em; margin: 0; display: flex; align-items: center; gap: 0.4rem;">
+            <i data-lucide="contact" style="width: 16px; height: 16px; color: var(--secondary);"></i>
+            <span>Demographics &amp; Health Information</span>
+          </h4>
+          <span style="font-size: 0.75rem; color: var(--muted);">Section 1 &bull; PDF Match</span>
+        </div>
+
+        <!-- View Mode: Read-Only Key-Value Grid -->
+        <div id="modal-patient-view-grid">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Full Name</span>
+              <strong id="view-patient-fullname" style="color: var(--primary); font-size: 0.96rem;">-</strong>
+            </div>
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Patient ID</span>
+              <code id="view-patient-id" style="font-size: 0.92rem; font-weight: 700;">-</code>
+            </div>
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Email Address</span>
+              <span id="view-patient-email" style="font-size: 0.9rem; color: var(--text);">-</span>
+            </div>
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Phone Number</span>
+              <span id="view-patient-phone" style="font-size: 0.9rem; color: var(--text);">-</span>
+            </div>
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Date of Birth</span>
+              <span id="view-patient-dob" style="font-size: 0.9rem; color: var(--text);">-</span>
+            </div>
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Registered Since</span>
+              <span id="view-patient-registered" style="font-size: 0.9rem; color: var(--text);">-</span>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; padding-top: 0.75rem; border-top: 1px dashed var(--border);">
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Home Address</span>
+              <div id="view-patient-address" style="font-size: 0.88rem; color: var(--text); line-height: 1.4;">-</div>
+            </div>
+            <div>
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Emergency Contact</span>
+              <div id="view-patient-emergency" style="font-size: 0.88rem; color: var(--text); line-height: 1.4;">-</div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding-top: 0.75rem; border-top: 1px dashed var(--border);">
+            <div style="background: #fff5f5; border: 1px solid #fed7d7; border-radius: var(--radius-sm); padding: 0.75rem;">
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: #c53030; font-weight: 700; display: flex; align-items: center; gap: 0.3rem;">
+                <i data-lucide="alert-triangle" style="width: 13px; height: 13px;"></i> Known Allergies (Clinical)
+              </span>
+              <div id="view-patient-allergies" style="font-size: 0.86rem; color: #742a2a; margin-top: 0.25rem;">-</div>
+            </div>
+            <div style="background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem;">
+              <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 0.3rem;">
+                <i data-lucide="clipboard-list" style="width: 13px; height: 13px;"></i> Medical History / Conditions
+              </span>
+              <div id="view-patient-history" style="font-size: 0.86rem; color: var(--text); margin-top: 0.25rem;">-</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit Mode: Patient-Related Fields Only -->
+        <div id="modal-patient-edit-form" style="display: none;">
+          <p style="font-size: 0.78rem; color: var(--secondary); margin: 0 0 1rem; font-weight: 600;">
+            Editing patient-related masterfile records. Changes will be saved to the database and will update subsequent generated PDF reports.
+          </p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem;">
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-firstname" style="font-size: 0.8rem; font-weight: 600;">First Name *</label>
+              <input type="text" id="edit-patient-firstname" class="form-control" style="font-size: 0.88rem;">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-lastname" style="font-size: 0.8rem; font-weight: 600;">Last Name</label>
+              <input type="text" id="edit-patient-lastname" class="form-control" style="font-size: 0.88rem;">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-phone" style="font-size: 0.8rem; font-weight: 600;">Contact Phone</label>
+              <input type="tel" id="edit-patient-phone" class="form-control" style="font-size: 0.88rem;" placeholder="e.g. 0917-123-4567">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-dob" style="font-size: 0.8rem; font-weight: 600;">Date of Birth</label>
+              <input type="date" id="edit-patient-dob" class="form-control" style="font-size: 0.88rem;">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 0.85rem;">
+            <label for="edit-patient-address" style="font-size: 0.8rem; font-weight: 600;">Physical Address</label>
+            <input type="text" id="edit-patient-address" class="form-control" style="font-size: 0.88rem;" placeholder="Residential Address">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-top: 0.85rem;">
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-emer-name" style="font-size: 0.8rem; font-weight: 600;">Emergency Contact Name</label>
+              <input type="text" id="edit-patient-emer-name" class="form-control" style="font-size: 0.88rem;">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-emer-phone" style="font-size: 0.8rem; font-weight: 600;">Emergency Contact Phone</label>
+              <input type="tel" id="edit-patient-emer-phone" class="form-control" style="font-size: 0.88rem;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-top: 0.85rem;">
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-allergies" style="font-size: 0.8rem; font-weight: 600; color: #c53030;">Known Allergies (Clinical)</label>
+              <textarea id="edit-patient-allergies" class="form-control" rows="2" style="font-size: 0.86rem;"></textarea>
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="edit-patient-history" style="font-size: 0.8rem; font-weight: 600;">Medical Conditions / Alerts</label>
+              <textarea id="edit-patient-history" class="form-control" rows="2" style="font-size: 0.86rem;"></textarea>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="togglePatientModalEdit(false)">
+              <i data-lucide="x" style="width: 13px; height: 13px;"></i> Cancel
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-save-patient-modal" onclick="savePatientModalData()">
+              <i data-lucide="check" style="width: 13px; height: 13px;"></i> Save Patient Details
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: Appointment History (Matching PDF) -->
+      <div style="background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.05em; margin: 0; display: flex; align-items: center; gap: 0.4rem;">
+            <i data-lucide="calendar" style="width: 16px; height: 16px; color: var(--secondary);"></i>
+            <span>Appointment History</span>
+          </h4>
+          <span class="badge badge-info" id="badge-appt-count">0 Appointments</span>
+        </div>
+        <div class="table-responsive">
+          <table class="portal-table" style="font-size: 0.85rem;">
+            <thead>
+              <tr>
+                <th>Ref #</th>
+                <th>Date</th>
+                <th>Service</th>
+                <th>Status</th>
+                <th>Queue</th>
+                <th>Assigned Dentist</th>
+              </tr>
+            </thead>
+            <tbody id="modal-patient-appts-tbody">
+              <tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 1rem;">Loading appointment history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECTION 3: Dental & Clinical Treatment Records (Matching PDF) -->
+      <div style="background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.05em; margin: 0; display: flex; align-items: center; gap: 0.4rem;">
+            <i data-lucide="activity" style="width: 16px; height: 16px; color: var(--secondary);"></i>
+            <span>Dental &amp; Clinical Treatment Records</span>
+          </h4>
+          <span class="badge badge-info" id="badge-records-count">0 Records</span>
+        </div>
+        <div id="modal-patient-records-container" style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <p style="text-align: center; color: var(--muted); padding: 1rem; margin: 0;">Loading clinical treatment records...</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div style="padding: 1rem 1.5rem; background: #faf9f6; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
+      <a href="#" id="modal-patient-pdf-link" class="btn btn-sm btn-coral" target="_blank" title="Export compiled PDF dossier for this patient">
+        <i data-lucide="file-down" style="width: 14px; height: 14px;"></i> Export PDF Dossier
+      </a>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closePatientModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Staff Reports & PDF Document Compilation -->
+<div id="modal-staff-reports" class="modal-overlay">
+  <div class="modal-box" style="width: min(860px, 95vw); max-width: 860px;">
+    <div class="modal-header" style="background: linear-gradient(135deg, var(--primary) 0%, #1c455e 100%); color: white; padding: 1.15rem 1.4rem; border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); margin: -1.75rem -1.75rem 1.25rem -1.75rem; border-bottom: none; display: flex; align-items: center; justify-content: space-between;">
+      <div>
+        <h3 style="color: white; font-family: var(--font-serif); font-size: 1.25rem; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+          <i data-lucide="printer" style="width: 20px; height: 20px;"></i>
+          Staff Reports &amp; Document Compilation (PDF Export)
+        </h3>
+        <p style="margin: 0.25rem 0 0; font-size: 0.82rem; opacity: 0.9; color: white;">
+          Generate official printable PDF documents for weekly operations reviews and full patient record dossiers.
+        </p>
+      </div>
+      <button type="button" class="btn-signout" style="color: white; font-size: 1.2rem; border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.1);" onclick="closeReportsModal()" title="Close reports modal">✕</button>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+      <!-- Box 1: Weekly Report -->
+      <div style="background: #faf7f2; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <div style="background: var(--primary); color: white; border-radius: 6px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+              <i data-lucide="calendar" style="width: 18px; height: 18px;"></i>
+            </div>
+            <h4 style="font-family: var(--font-serif); font-size: 1.05rem; margin: 0; color: var(--primary);">Weekly Operations Report</h4>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--secondary); margin-bottom: 1rem; line-height: 1.45;">
+            Exports full weekly summary containing scheduled appointments, queue breakdown, confirmation statistics, newly registered patients, and clinical visits.
+          </p>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="report-week-input" style="font-size: 0.82rem; font-weight: 600;">Select Week (Any Day In Target Week):</label>
+            <input type="date" id="report-week-input" class="form-control" style="font-size: 0.88rem;">
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+          <button type="button" class="btn btn-primary" onclick="downloadWeeklyReport()" style="flex: 1 1 auto;">
+            <i data-lucide="file-down" style="width: 15px; height: 15px;"></i> Generate Weekly PDF
+          </button>
+          <button type="button" class="btn btn-outline" onclick="downloadWeeklyReport('today')" style="font-size: 0.82rem;">
+            This Week
+          </button>
+          <button type="button" class="btn btn-outline" onclick="downloadWeeklyReport('last-week')" style="font-size: 0.82rem;">
+            Last Week
+          </button>
+        </div>
+      </div>
+
+      <!-- Box 2: Patient Records Compilation -->
+      <div style="background: #faf7f2; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <div style="background: var(--coral); color: white; border-radius: 6px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+              <i data-lucide="folder-archive" style="width: 18px; height: 18px;"></i>
+            </div>
+            <h4 style="font-family: var(--font-serif); font-size: 1.05rem; margin: 0; color: var(--primary);">Patient Records Compilation</h4>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--secondary); margin-bottom: 1rem; line-height: 1.45;">
+            Compiles complete patient dossiers into one official PDF file, containing medical histories, allergies, contact/emergency info, visit logs, and dentist clinical treatment plans.
+          </p>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="select-patient-dossier" style="font-size: 0.82rem; font-weight: 600;">Filter By Specific Patient (Optional):</label>
+            <select id="select-patient-dossier" class="form-control" style="font-size: 0.88rem;">
+              <option value="">-- All Registered Patients (Full Compilation) --</option>
+              {% for p in patients %}
+                <option value="{{ p.patient_id }}">{{ p.patient_id }} - {{ p.user.get_full_name|default:p.user.email }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+          <button type="button" class="btn btn-coral" onclick="downloadPatientCompilation()" style="flex: 1 1 auto;">
+            <i data-lucide="file-text" style="width: 15px; height: 15px;"></i> Compile Patient Records PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 1.25rem;">
+      <button type="button" class="btn btn-outline" onclick="closeReportsModal()">Close Window</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Register Walk-in Patient -->
+<div id="modal-register-patient" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="font-family: var(--font-serif); font-size: 1.35rem;">Register Patient Masterfile</h3>
+      <button type="button" class="btn-signout" onclick="document.getElementById('modal-register-patient').classList.remove('open')">✕</button>
+    </div>
+    <form id="form-register-patient">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Patient Full Name *</label>
+        <input type="text" name="name" class="form-control" required placeholder="e.g. Maria Clara Santos">
+      </div>
+      <div class="form-group">
+        <label>Email Address *</label>
+        <input type="email" name="email" class="form-control" required placeholder="patient@example.com">
+      </div>
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="tel" name="phone" class="form-control" placeholder="+1 (555) 000-0000">
+      </div>
+      <div class="form-group">
+        <label>Initial Temporary Password *</label>
+        <input type="password" name="password" class="form-control" required minlength="8" value="PatientPass!2026">
+      </div>
+      <div id="patient-reg-alert" class="alert-banner" style="display: none;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-register-patient').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-patient">Register Patient</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Dedicated Queuing Portal Quick-Access Card -->
+<div class="card mt-4" style="background: linear-gradient(135deg, #102c3e 0%, #1a425c 100%); color: #fff; border: none; box-shadow: var(--shadow-md);">
+  <div style="padding: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 1rem;">
+      <div style="width: 52px; height: 52px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <i data-lucide="layers" style="width: 28px; height: 28px; color: #81e6d9;"></i>
+      </div>
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+          <h3 style="font-family: var(--font-serif); font-size: 1.25rem; font-weight: 700; color: #fff; margin: 0;">Live Patient Queuing Portal</h3>
+          <span style="font-size: 0.7rem; font-weight: 700; background: #81e6d9; color: #102c3e; border-radius: 9999px; padding: 0.15rem 0.55rem; text-transform: uppercase;">Separate Portal</span>
+        </div>
+        <p style="color: #cbd5e1; font-size: 0.88rem; margin: 0; max-width: 640px;">
+          All verified QR codes and checked-in patients with assigned queue numbers automatically forward in real time to the dedicated Queuing Portal for TV screen display and queue management.
+        </p>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <a href="{% url 'queue_portal' %}" class="btn" style="background: #81e6d9; color: #102c3e; font-weight: 700; padding: 0.65rem 1.25rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none;">
+        <i data-lucide="external-link" style="width: 16px; height: 16px;"></i>
+        Open Queuing Portal &rarr;
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+let html5QrcodeScanner = null;
+let nextPatientTimer = null;
+let nextPatientCountdownInterval = null;
+let lastScanModeWasCamera = false;
+
+function startAutoResetCountdown(seconds = 3) {
+    if (nextPatientTimer) clearTimeout(nextPatientTimer);
+    if (nextPatientCountdownInterval) clearInterval(nextPatientCountdownInterval);
+
+    let remaining = seconds;
+    const updateDisplay = () => {
+        const el = document.getElementById('countdown-seconds');
+        if (el) el.textContent = remaining;
+    };
+    updateDisplay();
+
+    nextPatientCountdownInterval = setInterval(() => {
+        remaining -= 1;
+        updateDisplay();
+        if (remaining <= 0) {
+            clearInterval(nextPatientCountdownInterval);
+            nextPatientCountdownInterval = null;
+        }
+    }, 1000);
+
+    nextPatientTimer = setTimeout(() => {
+        resetCheckinForNextPatient(false);
+    }, seconds * 1000);
+}
+
+function resetCheckinForNextPatient(immediate = true) {
+    if (nextPatientTimer) { clearTimeout(nextPatientTimer); nextPatientTimer = null; }
+    if (nextPatientCountdownInterval) { clearInterval(nextPatientCountdownInterval); nextPatientCountdownInterval = null; }
+
+    const input = document.getElementById('qr-input');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+
+    const resultDiv = document.getElementById('qr-result');
+    if (resultDiv) {
+        resultDiv.innerHTML = `
+            <div style="margin-top: 0.85rem; padding: 0.65rem 0.95rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; color: #166534; font-size: 0.86rem; font-weight: 600;">
+                    <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 2px #bbf7d0;"></span>
+                    Ready for next patient. Scan QR code token or enter token above.
+                </div>
+                <small style="color: var(--muted); font-size: 0.78rem;">Front desk check-in active</small>
+            </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+    }
+
+    if (lastScanModeWasCamera) {
+        startScanner();
+    }
+
+    loadQueue();
+}
+
+function startScanner() {
+    lastScanModeWasCamera = true;
+    document.getElementById('reader').style.display = 'block';
+    if (!html5QrcodeScanner) {
+        html5QrcodeScanner = new Html5QrcodeScanner(
+            "reader",
+            { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.8); return {width: s, height: s}; }, aspectRatio: 1.0, rememberLastUsedCamera: true, showTorchButtonIfSupported: true, formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] },
+            /* verbose= */ false);
+        html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+    }
+}
+
+function onScanSuccess(decodedText, decodedResult) {
+    lastScanModeWasCamera = true;
+    const input = document.getElementById('qr-input');
+    if (input) input.value = decodedText;
+    if (html5QrcodeScanner) {
+        html5QrcodeScanner.clear();
+        html5QrcodeScanner = null;
+        document.getElementById('reader').style.display = 'none';
+    }
+    scanQR(); // auto submit
+}
+
+function onScanFailure(error) {
+    // Keep the scanner running silently
+}
+
+async function scanQR() {
+    if (nextPatientTimer) { clearTimeout(nextPatientTimer); nextPatientTimer = null; }
+    if (nextPatientCountdownInterval) { clearInterval(nextPatientCountdownInterval); nextPatientCountdownInterval = null; }
+
+    const token = document.getElementById('qr-input').value.trim();
+    if (!token) return;
+    const res = await fetch('/appointments/scan-qr/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+        body: JSON.stringify({qr_token: token})
+    });
+    const data = await res.json();
+    const resultDiv = document.getElementById('qr-result');
+    if (data.status === 'ok') {
+        const appt = data.appointment;
+        let actionButtons = '';
+        let isAlreadyConfirmed = (appt.status === 'CONFIRMED');
+
+        if (appt.status === 'VERIFIED') {
+            actionButtons = `
+                <span class="badge badge-primary" style="font-size: 0.86rem; padding: 0.35rem 0.65rem;">
+                    ✓ Arrival Checked In (Patient Notified)
+                </span>
+                <button type="button" class="btn btn-sm btn-coral" onclick="confirmCheckin(${appt.id})">
+                    <i data-lucide="ticket" style="width: 14px; height: 14px;"></i> Issue Queue Ticket
+                </button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="resetCheckinForNextPatient()">
+                    Done / Next Patient
+                </button>
+            `;
+        } else if (appt.status === 'PENDING') {
+            actionButtons = `
+                <button type="button" class="btn btn-sm btn-coral" onclick="confirmCheckin(${appt.id})">
+                    <i data-lucide="ticket" style="width: 14px; height: 14px;"></i> Confirm Check-in &amp; Issue Ticket
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="verifyAppointment(${appt.id})">
+                    <i data-lucide="check" style="width: 14px; height: 14px;"></i> Verify Arrival Only
+                </button>
+            `;
+        } else if (isAlreadyConfirmed) {
+            actionButtons = `
+                <span class="badge badge-confirmed" style="font-size: 0.88rem; padding: 0.45rem 0.85rem;">
+                    ✓ Checked In - Queue Ticket #${appt.queue_number || '--'}
+                </span>
+            `;
+        } else {
+            actionButtons = `<span class="badge badge-secondary">${appt.status_display || appt.status}</span>`;
+        }
+
+        let autoResetFooter = '';
+        if (isAlreadyConfirmed) {
+            autoResetFooter = `
+                <div style="margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid rgba(0,0,0,0.08); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                    <span style="font-size: 0.82rem; color: #166534; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+                        <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
+                        Auto-refreshing in <strong id="countdown-seconds">3</strong>s for next patient...
+                    </span>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="resetCheckinForNextPatient()" style="font-size: 0.78rem; padding: 0.25rem 0.65rem;">
+                        Scan Next Patient Now &rarr;
+                    </button>
+                </div>
+            `;
+        }
+
+        resultDiv.innerHTML = `<div class="alert-banner alert-success" style="margin-top: 1rem; border-left: 4px solid var(--secondary); background: #f0fdf4;">
+            <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.25rem; color: var(--primary);">
+                Appointment Found: <code>${appt.ref}</code> - ${appt.patient}
+            </div>
+            <div style="font-size: 0.85rem; color: var(--text); margin-bottom: 0.4rem;">
+                <strong>Service:</strong> ${appt.service} &bull; <strong>Scheduled:</strong> ${appt.preferred_date || 'Today'} ${appt.preferred_time || ''}
+            </div>
+            <div style="font-size: 0.85rem; margin-bottom: 0.6rem;">
+                Current Status: <strong>${appt.status_display || appt.status}</strong>
+                ${appt.queue_number ? `&bull; <strong style="color: var(--coral); font-size: 0.95rem;">Queue No: #${appt.queue_number}</strong>` : ''}
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                ${actionButtons}
+            </div>
+            ${autoResetFooter}
+        </div>`;
+        if (window.lucide) lucide.createIcons();
+
+        if (isAlreadyConfirmed) {
+            startAutoResetCountdown(3);
+        }
+    } else {
+        resultDiv.innerHTML = `<div class="alert-banner alert-error" style="margin-top: 1rem;">
+            ${data.message || 'QR Code not found.'}
+            <div style="margin-top: 0.5rem;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="resetCheckinForNextPatient()">Try Again</button>
+            </div>
+        </div>`;
+    }
+}
+
+async function verifyAppointment(id) {
+    try {
+        const res = await fetch(`/appointments/${id}/verify/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        const data = await res.json();
+        if (window.showLiveToast) {
+            showLiveToast(data.status === 'ok' ? 'Arrival Verified' : 'Verification Issue', data.message, data.status === 'ok' ? 'success' : 'error');
+        } else {
+            alert(data.message);
+        }
+        if (data.status === 'ok') scanQR();
+    } catch (err) {
+        if (window.showLiveToast) showLiveToast("Network Error", "Could not verify appointment.", "error");
+    }
+}
+
+async function confirmCheckin(id) {
+    try {
+        const res = await fetch(`/appointments/${id}/confirm/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        const data = await res.json();
+        const msg = data.message + (data.queue_number ? " Assigned Queue Ticket: #" + data.queue_number : "");
+        if (window.showLiveToast) {
+            showLiveToast(data.status === 'ok' ? 'Check-in Confirmed' : 'Check-in Issue', msg, data.status === 'ok' ? 'success' : 'error', 6000);
+        } else {
+            alert(msg);
+        }
+        if (data.status === 'ok') {
+            const resultDiv = document.getElementById('qr-result');
+            if (resultDiv) {
+                resultDiv.innerHTML = `
+                    <div class="alert-banner alert-success" style="margin-top: 1rem; border-left: 4px solid var(--secondary); background: #f0fdf4;">
+                        <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 0.35rem; color: #166534;">
+                            ✓ Check-In Confirmed &bull; Queue Ticket #${data.queue_number}
+                        </div>
+                        <p style="font-size: 0.85rem; margin: 0 0 0.6rem 0; color: #14532d;">
+                            ${msg} Patient portal is updated in real time.
+                        </p>
+                        <div style="margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid rgba(0,0,0,0.08); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                            <span style="font-size: 0.82rem; color: #166534; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+                                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
+                                Auto-refreshing in <strong id="countdown-seconds">3</strong>s for next patient...
+                            </span>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="resetCheckinForNextPatient()" style="font-size: 0.78rem; padding: 0.25rem 0.65rem;">
+                                Scan Next Patient Now &rarr;
+                            </button>
+                        </div>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+            }
+            startAutoResetCountdown(3);
+            loadQueue();
+        } else {
+            alert(data.message || "Failed to confirm check-in.");
+        }
+    } catch (err) {
+        if (window.showLiveToast) showLiveToast("Network Error", "Could not confirm check-in.", "error");
+    }
+}
+
+async function loadQueue() {
+    try {
+        const res = await fetch(`/appointments/queue/today/`);
+        const data = await res.json();
+        const tbody = document.getElementById('queue-body');
+        if (!tbody) return;
+        if (data.status === 'ok') {
+            let html = '';
+            data.queue.forEach(a => {
+                html += `<tr>
+                    <td><strong>#${a.queue_number}</strong></td>
+                    <td><code>${a.ref}</code></td>
+                    <td>${a.patient}</td>
+                    <td><span class="badge badge-${(a.status || '').toLowerCase()}">${a.status}</span></td>
+                    <td>
+                      <select onchange="updateQueueStatus(${a.id}, this.value)" class="form-control" style="font-size: 0.8rem; padding: 0.25rem 0.5rem; width: auto; display: inline-block;">
+                        <option value="">Update Status</option>
+                        <option value="SERVING">Serving</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="NO_SHOW">No Show</option>
+                      </select>
+                    </td>
+                </tr>`;
+            });
+            if (!html) html = '<tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 1.5rem;">No queue today</td></tr>';
+            tbody.innerHTML = html;
+        }
+    } catch (e) {}
+}
+
+async function updateQueueStatus(id, status) {
+    if (!status) return;
+    try {
+        const res = await fetch(`/appointments/${id}/status/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({status: status})
+        });
+        const data = await res.json();
+        if (window.showLiveToast) {
+            showLiveToast("Queue Updated", data.message, "info");
+        }
+        loadQueue();
+    } catch (e) {
+        if (window.showLiveToast) showLiveToast("Network Error", "Could not update queue status.", "error");
+    }
+}
+
+function confirmAppointment(apptId) {
+    const select = document.getElementById('dentist-select-' + apptId);
+    const dentistId = select ? select.value : null;
+    fetch(`/appointments/${apptId}/status/`, {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            status: "CONFIRMED",
+            dentist_id: dentistId || null
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'ok') {
+            const row = document.getElementById('appt-row-' + apptId);
+            if (row) {
+                row.style.transition = 'all 0.3s ease';
+                row.style.opacity = '0';
+                setTimeout(() => row.remove(), 300);
+            }
+            if (window.showLiveToast) {
+                showLiveToast("Appointment Confirmed", `Assigned to dentist. Queue Ticket: #${data.queue_number || '--'}`, "success");
+            }
+            const pendingNum = document.getElementById('stat-pending-num');
+            if (pendingNum) {
+                const cur = parseInt(pendingNum.textContent) || 0;
+                if (cur > 0) pendingNum.textContent = cur - 1;
+            }
+            const pendingBadge = document.getElementById('pending-count-badge');
+            if (pendingBadge) {
+                const cur = parseInt(pendingBadge.textContent) || 0;
+                if (cur > 0) pendingBadge.textContent = `${cur - 1} awaiting confirmation`;
+            }
+            loadQueue();
+        } else {
+            if (window.showLiveToast) {
+                showLiveToast("Error", data.message || "Failed to confirm appointment.", "error");
+            } else {
+                alert(data.message || "Failed to confirm appointment.");
+            }
+        }
+    })
+    .catch(() => {
+        if (window.showLiveToast) {
+            showLiveToast("Network Error", "Unable to connect to clinic server.", "error");
+        } else {
+            alert("Network error. Please try again.");
+        }
+    });
+}
+
+function cancelAppointment(apptId) {
+    const reason = prompt("Enter cancellation reason (optional):");
+    if (reason === null) return;
+    fetch(`/appointments/${apptId}/status/`, {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            status: "CANCELLED",
+            cancellation_reason: reason
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'ok') {
+            const row = document.getElementById('appt-row-' + apptId);
+            if (row) {
+                row.style.transition = 'all 0.3s ease';
+                row.style.opacity = '0';
+                setTimeout(() => row.remove(), 300);
+            }
+            if (window.showLiveToast) {
+                showLiveToast("Appointment Cancelled", "The appointment request has been cancelled.", "info");
+            }
+            const pendingNum = document.getElementById('stat-pending-num');
+            if (pendingNum) {
+                const cur = parseInt(pendingNum.textContent) || 0;
+                if (cur > 0) pendingNum.textContent = cur - 1;
+            }
+            const pendingBadge = document.getElementById('pending-count-badge');
+            if (pendingBadge) {
+                const cur = parseInt(pendingBadge.textContent) || 0;
+                if (cur > 0) pendingBadge.textContent = `${cur - 1} awaiting confirmation`;
+            }
+        } else {
+            if (window.showLiveToast) {
+                showLiveToast("Error", data.message || "Failed to cancel appointment.", "error");
+            } else {
+                alert(data.message || "Failed to cancel appointment.");
+            }
+        }
+    })
+    .catch(() => {
+        if (window.showLiveToast) {
+            showLiveToast("Network Error", "Unable to connect to clinic server.", "error");
+        } else {
+            alert("Network error. Please try again.");
+        }
+    });
+}
+
+const regForm = document.getElementById('form-register-patient');
+if (regForm) {
+    regForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-save-patient');
+        const alertBox = document.getElementById('patient-reg-alert');
+        btn.disabled = true;
+        btn.textContent = "Registering...";
+
+        const payload = {
+            name: this.name.value,
+            email: this.email.value,
+            phone: this.phone.value,
+            password: this.password.value,
+            role: "patient"
+        };
+
+        fetch('/accounts/api/users/create/', {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.textContent = "Register Patient";
+            if (data.status === 'ok') {
+                window.location.reload();
+            } else {
+                alertBox.className = "alert-banner alert-error";
+                alertBox.textContent = data.message || "Failed to register patient.";
+                alertBox.style.display = "block";
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.textContent = "Register Patient";
+            alert("Error registering patient.");
+        });
+    });
+}
+
+// Patient Details Modal (Matches PDF 1:1)
+let currentPatientModalId = null;
+let currentPatientModalData = null;
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function openPatientModal(patientId) {
+    currentPatientModalId = patientId;
+    const modal = document.getElementById('modal-patient-details');
+    const alertBox = document.getElementById('modal-patient-alert');
+    if (alertBox) alertBox.style.display = 'none';
+    togglePatientModalEdit(false);
+    
+    if (modal) {
+        modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+
+    // Set loading state
+    document.getElementById('modal-patient-name').textContent = "Loading Patient Dossier...";
+    document.getElementById('modal-patient-sub').textContent = "Fetching complete clinical records and appointment history...";
+    document.getElementById('view-patient-fullname').textContent = "...";
+    document.getElementById('view-patient-id').textContent = "...";
+    document.getElementById('view-patient-email').textContent = "...";
+    document.getElementById('view-patient-phone').textContent = "...";
+    document.getElementById('view-patient-dob').textContent = "...";
+    document.getElementById('view-patient-registered').textContent = "...";
+    document.getElementById('view-patient-address').textContent = "...";
+    document.getElementById('view-patient-emergency').textContent = "...";
+    document.getElementById('view-patient-allergies').textContent = "...";
+    document.getElementById('view-patient-history').textContent = "...";
+    document.getElementById('modal-patient-appts-tbody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 1.5rem;">Loading appointments...</td></tr>';
+    document.getElementById('modal-patient-records-container').innerHTML = '<p style="text-align: center; color: var(--muted); padding: 1.5rem;">Loading clinical records...</p>';
+
+    fetch(`/patients/${patientId}/api/`, {
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(res => {
+        if (!res.ok) throw new Error("Failed to load patient records.");
+        return res.json();
+    })
+    .then(res => {
+        if (res.status === 'ok' && res.data) {
+            renderPatientModalData(res.data);
+        } else {
+            throw new Error(res.message || "Failed to load patient dossier.");
+        }
+    })
+    .catch(err => {
+        const alertBox = document.getElementById('modal-patient-alert');
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = '#fff5f5';
+            alertBox.style.color = '#c53030';
+            alertBox.style.border = '1px solid #feb2b2';
+            alertBox.textContent = err.message || "Could not load patient dossier.";
+        }
+    });
+}
+
+function renderPatientModalData(data) {
+    currentPatientModalData = data;
+    
+    // Header
+    document.getElementById('modal-patient-name').innerHTML = `${escapeHtml(data.full_name)} <span style="font-size: 0.8rem; font-family: monospace; background: rgba(255,255,255,0.2); padding: 0.15rem 0.45rem; border-radius: 4px;">${escapeHtml(data.patient_id)}</span>`;
+    document.getElementById('modal-patient-sub').textContent = `Account: ${data.email} • Registered Since: ${data.registered_since}`;
+    
+    // PDF Link
+    const pdfLink = document.getElementById('modal-patient-pdf-link');
+    if (pdfLink) {
+        pdfLink.href = `/dashboard/staff/reports/patient-records/?patient_id=${encodeURIComponent(data.patient_id)}`;
+    }
+
+    // Demographics View
+    document.getElementById('view-patient-fullname').textContent = data.full_name;
+    document.getElementById('view-patient-id').textContent = data.patient_id;
+    document.getElementById('view-patient-email').textContent = data.email;
+    document.getElementById('view-patient-phone').textContent = data.phone_display;
+    document.getElementById('view-patient-dob').textContent = data.date_of_birth_display;
+    document.getElementById('view-patient-registered').textContent = data.registered_since;
+    document.getElementById('view-patient-address').textContent = data.address_display;
+    document.getElementById('view-patient-emergency').textContent = data.emergency_display;
+    document.getElementById('view-patient-allergies').textContent = data.allergies_display;
+    document.getElementById('view-patient-history').textContent = data.medical_history_display;
+
+    // Prefill Edit Form inputs
+    document.getElementById('edit-patient-firstname').value = data.first_name || '';
+    document.getElementById('edit-patient-lastname').value = data.last_name || '';
+    document.getElementById('edit-patient-phone').value = data.phone || '';
+    document.getElementById('edit-patient-dob').value = data.date_of_birth || '';
+    document.getElementById('edit-patient-address').value = data.address || '';
+    document.getElementById('edit-patient-emer-name').value = data.emergency_contact_name || '';
+    document.getElementById('edit-patient-emer-phone').value = data.emergency_contact_phone || '';
+    document.getElementById('edit-patient-allergies').value = data.allergies || '';
+    document.getElementById('edit-patient-history').value = data.medical_history || '';
+
+    // Appointment History (Matches PDF Table)
+    const appts = data.appointments || [];
+    document.getElementById('badge-appt-count').textContent = `${appts.length} Appointments`;
+    const apptsTbody = document.getElementById('modal-patient-appts-tbody');
+    if (appts.length === 0) {
+        apptsTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 1.5rem;">No appointment history on file for this patient.</td></tr>';
+    } else {
+        apptsTbody.innerHTML = appts.map(a => `
+            <tr>
+                <td><code>${escapeHtml(a.ref)}</code></td>
+                <td><strong>${escapeHtml(a.date)}</strong></td>
+                <td>${escapeHtml(a.service)}</td>
+                <td><span class="badge ${a.status_raw === 'CONFIRMED' ? 'badge-confirmed' : (a.status_raw === 'COMPLETED' ? 'badge-success' : (a.status_raw === 'CANCELLED' ? 'badge-danger' : 'badge-pending'))}">${escapeHtml(a.status)}</span></td>
+                <td><strong>${escapeHtml(a.queue)}</strong></td>
+                <td>${escapeHtml(a.dentist)}</td>
+            </tr>
+        `).join('');
+    }
+
+    // Dental & Treatment Records (Matches PDF Cards)
+    const records = data.dental_records || [];
+    document.getElementById('badge-records-count').textContent = `${records.length} Records`;
+    const recordsCont = document.getElementById('modal-patient-records-container');
+    if (records.length === 0) {
+        recordsCont.innerHTML = '<p style="text-align: center; color: var(--muted); padding: 1.5rem; margin: 0; background: #faf9f6; border-radius: var(--radius-sm);">No clinical treatment records on file for this patient.</p>';
+    } else {
+        recordsCont.innerHTML = records.map(r => `
+            <div style="background: #faf9f6; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                    <div>
+                        <strong style="color: var(--primary); font-size: 0.95rem;">${escapeHtml(r.title)}</strong>
+                        <span style="font-size: 0.8rem; color: var(--muted);">(${escapeHtml(r.record_type)})</span>
+                        <div style="font-size: 0.78rem; color: var(--secondary); margin-top: 0.15rem; font-weight: 600;">
+                            ${escapeHtml(r.created_at)} • ${escapeHtml(r.dentist)} • ${escapeHtml(r.tooth_number)}
+                        </div>
+                    </div>
+                    <span class="badge badge-confirmed">${escapeHtml(r.tooth_number)}</span>
+                </div>
+                <div style="margin-top: 0.5rem; background: #fff; padding: 0.6rem 0.75rem; border-radius: 4px; border: 1px solid rgba(0,0,0,0.06);">
+                    <span style="font-size: 0.72rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Clinical Notes</span>
+                    <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text); line-height: 1.4;">${escapeHtml(r.clinical_notes)}</p>
+                </div>
+                ${r.treatment_plan ? `
+                <div style="margin-top: 0.4rem; background: #fff; padding: 0.6rem 0.75rem; border-radius: 4px; border: 1px solid rgba(0,0,0,0.06);">
+                    <span style="font-size: 0.72rem; text-transform: uppercase; color: var(--secondary); font-weight: 700; display: block;">Treatment Plan</span>
+                    <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text); line-height: 1.4;">${escapeHtml(r.treatment_plan)}</p>
+                </div>` : ''}
+            </div>
+        `).join('');
+    }
+
+    if (window.lucide) window.lucide.createIcons();
+}
+
+function togglePatientModalEdit(isEditing) {
+    const viewGrid = document.getElementById('modal-patient-view-grid');
+    const editForm = document.getElementById('modal-patient-edit-form');
+    const editBtn = document.getElementById('modal-btn-edit-toggle');
+    const alertBox = document.getElementById('modal-patient-alert');
+    if (alertBox) alertBox.style.display = 'none';
+
+    if (viewGrid && editForm) {
+        viewGrid.style.display = isEditing ? 'none' : 'block';
+        editForm.style.display = isEditing ? 'block' : 'none';
+    }
+    if (editBtn) {
+        editBtn.style.display = isEditing ? 'none' : 'flex';
+    }
+}
+
+function savePatientModalData() {
+    if (!currentPatientModalId) return;
+
+    const firstName = document.getElementById('edit-patient-firstname').value.trim();
+    const lastName = document.getElementById('edit-patient-lastname').value.trim();
+    const phone = document.getElementById('edit-patient-phone').value.trim();
+    const dob = document.getElementById('edit-patient-dob').value;
+    const address = document.getElementById('edit-patient-address').value.trim();
+    const emerName = document.getElementById('edit-patient-emer-name').value.trim();
+    const emerPhone = document.getElementById('edit-patient-emer-phone').value.trim();
+    const allergies = document.getElementById('edit-patient-allergies').value.trim();
+    const history = document.getElementById('edit-patient-history').value.trim();
+
+    const alertBox = document.getElementById('modal-patient-alert');
+    if (!firstName) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = '#fff5f5';
+            alertBox.style.color = '#c53030';
+            alertBox.style.border = '1px solid #feb2b2';
+            alertBox.textContent = "First name is required.";
+        }
+        return;
+    }
+
+    if (dob) {
+        const entered = new Date(dob);
+        const today = new Date();
+        today.setHours(23, 59, 59, 999);
+        if (entered > today) {
+            if (alertBox) {
+                alertBox.style.display = 'block';
+                alertBox.style.background = '#fff5f5';
+                alertBox.style.color = '#c53030';
+                alertBox.style.border = '1px solid #feb2b2';
+                alertBox.textContent = "Date of birth cannot be in the future.";
+            }
+            return;
+        }
+    }
+
+    const saveBtn = document.getElementById('btn-save-patient-modal');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = 'Saving...';
+    }
+
+    const payload = {
+        first_name: firstName,
+        last_name: lastName,
+        phone: phone,
+        date_of_birth: dob,
+        address: address,
+        emergency_contact_name: emerName,
+        emergency_contact_phone: emerPhone,
+        allergies: allergies,
+        medical_history: history
+    };
+
+    fetch(`/patients/${currentPatientModalId}/api/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(res => res.json())
+    .then(res => {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i data-lucide="check" style="width: 13px; height: 13px;"></i> Save Patient Details';
+        }
+
+        if (res.status === 'ok') {
+            if (alertBox) {
+                alertBox.style.display = 'block';
+                alertBox.style.background = '#f0fdf4';
+                alertBox.style.color = '#15803d';
+                alertBox.style.border = '1px solid #bbf7d0';
+                alertBox.textContent = res.message || "Patient information updated successfully.";
+            }
+            renderPatientModalData(res.data);
+            togglePatientModalEdit(false);
+
+            // Update row in Masterfile table
+            const row = document.getElementById(`row-patient-${currentPatientModalId}`);
+            if (row) {
+                const nameCell = row.querySelector('.patient-name-cell strong');
+                const phoneCell = row.querySelector('.patient-phone-cell');
+                if (nameCell) nameCell.textContent = res.data.full_name;
+                if (phoneCell) phoneCell.textContent = res.data.phone || 'None';
+            }
+            if (typeof showActionToast === 'function') {
+                showActionToast(res.message || "Patient record updated successfully.");
+            }
+        } else {
+            if (alertBox) {
+                alertBox.style.display = 'block';
+                alertBox.style.background = '#fff5f5';
+                alertBox.style.color = '#c53030';
+                alertBox.style.border = '1px solid #feb2b2';
+                alertBox.textContent = res.message || (res.errors ? Object.values(res.errors).join(' ') : "Update failed.");
+            }
+        }
+        if (window.lucide) window.lucide.createIcons();
+    })
+    .catch(err => {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i data-lucide="check" style="width: 13px; height: 13px;"></i> Save Patient Details';
+        }
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = '#fff5f5';
+            alertBox.style.color = '#c53030';
+            alertBox.style.border = '1px solid #feb2b2';
+            alertBox.textContent = err.message || "An error occurred while saving patient updates.";
+        }
+        if (window.lucide) window.lucide.createIcons();
+    });
+}
+
+function closePatientModal() {
+    const modal = document.getElementById('modal-patient-details');
+    if (modal) {
+        modal.classList.remove('open');
+        document.body.style.overflow = '';
+    }
+    currentPatientModalId = null;
+    currentPatientModalData = null;
+}
+
+
+function downloadWeeklyReport(preset) {
+    const input = document.getElementById('report-week-input');
+    let weekVal = input ? input.value : '';
+    const today = new Date();
+    if (preset === 'today') {
+        weekVal = today.toISOString().split('T')[0];
+    } else if (preset === 'last-week') {
+        const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+        weekVal = lastWeek.toISOString().split('T')[0];
+    } else if (!weekVal) {
+        weekVal = today.toISOString().split('T')[0];
+    }
+    if (input) input.value = weekVal;
+    window.open("{% url 'weekly_report_pdf' %}?week=" + encodeURIComponent(weekVal), '_blank');
+}
+
+function downloadPatientCompilation() {
+    const selectElem = document.getElementById('select-patient-dossier');
+    const pid = selectElem ? selectElem.value : '';
+    let url = "{% url 'patient_records_pdf' %}";
+    if (pid) {
+        url += "?patient_id=" + encodeURIComponent(pid);
+    }
+    window.open(url, '_blank');
+}
+
+function openReportsModal() {
+    const modal = document.getElementById('modal-staff-reports');
+    if (modal) {
+        modal.classList.add('open');
+        if (typeof lucide !== 'undefined') {
+            try { lucide.createIcons(); } catch(e) {}
+        }
+    }
+}
+
+function closeReportsModal() {
+    const modal = document.getElementById('modal-staff-reports');
+    if (modal) {
+        modal.classList.remove('open');
+    }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeReportsModal();
+    }
+});
+
+// Auto-open modal if URL hash targets reports
+if (window.location.hash === '#reports-panel' || window.location.hash === '#modal-staff-reports') {
+    setTimeout(openReportsModal, 300);
+}
+
+// --- Real-time Appointment Notification, Prioritization & Sound Engine ---
+window.isStaffDashboard = true;
+let apptAudioCtx = null;
+let soundAlertsEnabled = true;
+
+function getApptAudioContext() {
+    if (!apptAudioCtx) {
+        const AudioClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioClass) {
+            apptAudioCtx = new AudioClass();
+        }
+    }
+    if (apptAudioCtx && apptAudioCtx.state === 'suspended') {
+        apptAudioCtx.resume();
+    }
+    return apptAudioCtx;
+}
+
+// Unlock audio context on any user interaction
+['click', 'keydown', 'touchstart'].forEach(eventType => {
+    document.addEventListener(eventType, () => {
+        if (apptAudioCtx && apptAudioCtx.state === 'suspended') {
+            apptAudioCtx.resume();
+        }
+    }, { once: true });
+});
+
+function playAppointmentChime() {
+    if (!soundAlertsEnabled) return;
+    try {
+        const ctx = getApptAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Rich clinical notification chime (D5 -> A5 -> D6 harmonic sequence)
+        const chime = (freq, startTime, duration, volume) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(volume, startTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+
+            // Shimmer harmonic overtone (triangle wave)
+            const harm = ctx.createOscillator();
+            const harmGain = ctx.createGain();
+            harm.type = 'triangle';
+            harm.frequency.setValueAtTime(freq * 2, startTime);
+            harmGain.gain.setValueAtTime(0.0001, startTime);
+            harmGain.gain.linearRampToValueAtTime(volume * 0.28, startTime + 0.015);
+            harmGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.55);
+            harm.connect(harmGain);
+            harmGain.connect(ctx.destination);
+            harm.start(startTime);
+            harm.stop(startTime + duration);
+        };
+
+        // Note 1: 587.33 Hz (D5)
+        chime(587.33, now, 0.55, 0.22);
+        // Note 2: 880.00 Hz (A5)
+        chime(880.00, now + 0.16, 0.75, 0.25);
+        // Note 3: 1174.66 Hz (D6 sparkle)
+        chime(1174.66, now + 0.32, 0.85, 0.18);
+    } catch (e) {
+        console.warn("Chime error:", e);
+    }
+}
+
+function toggleAudioAlerts() {
+    soundAlertsEnabled = !soundAlertsEnabled;
+    const label = document.getElementById('sound-label');
+    const btn = document.getElementById('btn-sound-alert-toggle');
+    if (soundAlertsEnabled) {
+        if (label) label.textContent = 'Sound: ON';
+        if (btn) btn.style.background = '#e7f4ed';
+        playAppointmentChime(); // Test chime immediately
+    } else {
+        if (label) label.textContent = 'Sound: MUTED';
+        if (btn) btn.style.background = '#fef2f2';
+    }
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function initDesktopNotifications() {
+    if ("Notification" in window) {
+        const btn = document.getElementById('btn-desktop-notif');
+        if (Notification.permission === "default" && btn) {
+            btn.style.display = "inline-flex";
+        }
+    }
+}
+
+function requestDesktopNotificationPermission() {
+    if ("Notification" in window) {
+        Notification.requestPermission().then(permission => {
+            const btn = document.getElementById('btn-desktop-notif');
+            if (btn) {
+                if (permission === 'granted') {
+                    btn.style.display = 'none';
+                    showNotificationToast({
+                        patient_name: "Desktop Notifications Activated",
+                        service: "You will now receive desktop alerts for new appointments.",
+                        priority: "NORMAL",
+                        ref: "SYSTEM"
+                    });
+                } else {
+                    btn.textContent = "Notifications Blocked";
+                }
+            }
+        });
+    }
+}
+
+function triggerDesktopNotification(appt) {
+    if ("Notification" in window && Notification.permission === "granted") {
+        try {
+            const n = new Notification(`🔔 New Appointment: ${appt.ref}`, {
+                body: `${appt.patient_name} - ${appt.service}\nPriority: ${appt.priority_display || appt.priority}\nRequested: ${appt.preferred_date} (${appt.preferred_time})`,
+                icon: '/static/icons/favicon.svg'
+            });
+            n.onclick = () => {
+                window.focus();
+                scrollToAppointment(appt.id);
+            };
+        } catch(e) {}
+    }
+}
+
+function showNotificationToast(appt) {
+    const container = document.getElementById('appointment-toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    const priorityClass = (appt.priority || 'normal').toLowerCase();
+    toast.className = `appointment-toast toast-priority-${priorityClass}`;
+    toast.style.pointerEvents = 'auto';
+
+    const isUrgent = appt.priority === 'URGENT';
+    const isHigh = appt.priority === 'HIGH';
+    let priorityBadge = '';
+    if (isUrgent) {
+        priorityBadge = '<span class="badge badge-priority-urgent"><span class="pulse-dot-red"></span> 🚨 Urgent</span>';
+    } else if (isHigh) {
+        priorityBadge = '<span class="badge badge-priority-high">⚡ High</span>';
+    } else if (appt.priority === 'LOW') {
+        priorityBadge = '<span class="badge badge-priority-low">Low</span>';
+    } else {
+        priorityBadge = '<span class="badge badge-priority-normal">Standard</span>';
+    }
+
+    toast.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.45rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span style="font-size: 1.25rem;">🔔</span>
+                <strong style="color: var(--primary); font-size: 0.94rem;">New Appointment Received!</strong>
+            </div>
+            <span style="font-size: 0.74rem; color: var(--muted);">${escapeHtml(appt.created_at || 'Just now')}</span>
+        </div>
+        <div style="font-size: 0.85rem; line-height: 1.45; margin-bottom: 0.65rem;">
+            <div><strong>${escapeHtml(appt.patient_name)}</strong> &bull; <code>${escapeHtml(appt.ref)}</code></div>
+            <div style="color: var(--primary); font-weight: 600;">${escapeHtml(appt.service)}</div>
+            <div style="font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem;">
+                📅 ${escapeHtml(appt.preferred_date)} &bull; ${escapeHtml(appt.preferred_time)}
+            </div>
+            <div style="margin-top: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
+                <span style="font-size: 0.76rem; font-weight: 600;">Priority:</span> ${priorityBadge}
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.4rem; justify-content: flex-end;">
+            ${appt.id ? `<button type="button" class="btn btn-sm btn-secondary" onclick="scrollToAppointment(${appt.id}, this)">Prioritize & Review</button>` : ''}
+            <button type="button" class="btn btn-sm btn-outline" onclick="this.closest('.appointment-toast').remove()">Dismiss</button>
+        </div>
+    `;
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            toast.style.transition = 'all 0.4s ease';
+            setTimeout(() => toast.remove(), 400);
+        }
+    }, 12000);
+}
+
+function scrollToAppointment(id, btn) {
+    if (btn) {
+        const toast = btn.closest('.appointment-toast');
+        if (toast) toast.remove();
+    }
+    const row = document.getElementById(`appt-row-${id}`);
+    if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.remove('row-new-highlight');
+        void row.offsetWidth; // Trigger reflow
+        row.classList.add('row-new-highlight');
+    }
+}
+
+async function changeAppointmentPriority(apptId, newPriority) {
+    try {
+        const res = await fetch(`/appointments/${apptId}/priority/`, {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ priority: newPriority })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            const badge = document.getElementById(`badge-priority-${apptId}`);
+            if (badge) {
+                badge.className = `badge badge-priority-${newPriority.toLowerCase()}`;
+                if (newPriority === 'URGENT') {
+                    badge.innerHTML = '<span class="pulse-dot-red"></span> 🚨 Urgent';
+                } else if (newPriority === 'HIGH') {
+                    badge.textContent = '⚡ High';
+                } else if (newPriority === 'LOW') {
+                    badge.textContent = 'Low';
+                } else {
+                    badge.textContent = 'Standard';
+                }
+            }
+            const row = document.getElementById(`appt-row-${apptId}`);
+            if (row) {
+                row.style.transition = 'background 0.3s';
+                row.style.background = '#fef9c3';
+                setTimeout(() => { row.style.background = ''; }, 1200);
+            }
+        } else {
+            alert(data.message || "Failed to adjust priority.");
+        }
+    } catch (e) {
+        alert("Network error updating priority.");
+    }
+}
+
+function updatePendingCounters(newCount) {
+    const statNum = document.getElementById('stat-pending-num');
+    if (statNum && parseInt(statNum.textContent, 10) !== newCount) {
+        statNum.textContent = newCount;
+        statNum.classList.add('stat-num-bump');
+        setTimeout(() => statNum.classList.remove('stat-num-bump'), 800);
+    }
+    const badge = document.getElementById('pending-count-badge');
+    if (badge) {
+        badge.textContent = `${newCount} awaiting confirmation`;
+    }
+}
+
+let latestPendingId = {{ latest_pending_id|default:0 }};
+let knownApptIds = new Set([
+    {% for appt in pending_appointments %}{{ appt.id }},{% endfor %}
+]);
+let cachedDentists = [
+    {% for d in dentists %}
+    { id: {{ d.id }}, name: "{{ d.get_full_name|default:d.username|escapejs }}", is_on_duty: {{ d.is_on_duty|yesno:"true,false" }} },
+    {% endfor %}
+];
+
+function prependAppointmentRow(appt) {
+    const tbody = document.getElementById('pending-table-body');
+    if (!tbody) return;
+
+    const emptyRow = document.getElementById('empty-pending-row');
+    if (emptyRow) emptyRow.remove();
+
+    const isUrgent = appt.priority === 'URGENT';
+    const isHigh = appt.priority === 'HIGH';
+
+    let priorityBadgeHtml = '';
+    if (isUrgent) {
+        priorityBadgeHtml = `<span id="badge-priority-${appt.id}" class="badge badge-priority-urgent"><span class="pulse-dot-red"></span> 🚨 Urgent</span>`;
+    } else if (isHigh) {
+        priorityBadgeHtml = `<span id="badge-priority-${appt.id}" class="badge badge-priority-high">⚡ High</span>`;
+    } else if (appt.priority === 'LOW') {
+        priorityBadgeHtml = `<span id="badge-priority-${appt.id}" class="badge badge-priority-low">Low</span>`;
+    } else {
+        priorityBadgeHtml = `<span id="badge-priority-${appt.id}" class="badge badge-priority-normal">Standard</span>`;
+    }
+
+    let dentistOptions = '<option value="">-- Assign Available Dentist --</option>';
+    cachedDentists.forEach(d => {
+        if (d.is_on_duty) {
+            dentistOptions += `<option value="${d.id}">Dr. ${escapeHtml(d.name)} (On Duty)</option>`;
+        } else {
+            dentistOptions += `<option value="${d.id}" disabled style="color: #999; background: #f5f5f5;">Dr. ${escapeHtml(d.name)} (Off Duty - Unavailable)</option>`;
+        }
+    });
+
+    const tr = document.createElement('tr');
+    tr.id = `appt-row-${appt.id}`;
+    tr.className = 'row-new-highlight';
+    tr.innerHTML = `
+        <td>
+            <code>${escapeHtml(appt.ref)}</code>
+            <span class="badge-new-pulse">NEW</span>
+        </td>
+        <td>
+            <div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start;">
+                ${priorityBadgeHtml}
+                <select class="form-control" style="font-size: 0.72rem; padding: 0.2rem 0.4rem; width: auto; height: auto;" onchange="changeAppointmentPriority('${appt.id}', this.value)" title="Prioritize or adjust triage level">
+                    <option value="URGENT" ${appt.priority === 'URGENT' ? 'selected' : ''}>🚨 Urgent</option>
+                    <option value="HIGH" ${appt.priority === 'HIGH' ? 'selected' : ''}>⚡ High</option>
+                    <option value="NORMAL" ${appt.priority === 'NORMAL' ? 'selected' : ''}>Standard</option>
+                    <option value="LOW" ${appt.priority === 'LOW' ? 'selected' : ''}>Low</option>
+                </select>
+            </div>
+        </td>
+        <td><strong>${escapeHtml(appt.patient_name)}</strong></td>
+        <td style="font-size: 0.8rem; color: var(--muted);">${escapeHtml(appt.patient_email)}<br>${escapeHtml(appt.patient_phone)}</td>
+        <td><strong>${escapeHtml(appt.service)}</strong></td>
+        <td>
+            <strong>${escapeHtml(appt.preferred_date)}</strong>
+            <div style="font-size: 0.78rem; color: var(--muted);">${escapeHtml(appt.preferred_time)}</div>
+        </td>
+        <td style="font-size: 0.82rem; color: var(--muted);">${escapeHtml(appt.notes || 'None')}</td>
+        <td>
+            <div style="display: flex; gap: 0.4rem; align-items: center;">
+                <select id="dentist-select-${appt.id}" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem; width: 175px;">
+                    ${dentistOptions}
+                </select>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="confirmAppointment('${appt.id}')">
+                    Confirm
+                </button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="cancelAppointment('${appt.id}')">
+                    ✕
+                </button>
+            </div>
+        </td>
+    `;
+
+    // Prioritize insertion: insert at top of table!
+    tbody.insertBefore(tr, tbody.firstChild);
+}
+
+async function pollPendingAppointments() {
+    try {
+        const res = await fetch(`/appointments/api/pending-updates/?since_id=${latestPendingId}`, {
+            credentials: 'same-origin'
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === 'ok') {
+            if (data.latest_id > latestPendingId) {
+                latestPendingId = data.latest_id;
+            }
+            if (data.dentists && data.dentists.length) {
+                cachedDentists = data.dentists;
+            }
+
+            updatePendingCounters(data.pending_count);
+
+            if (data.has_new && data.new_appointments && data.new_appointments.length > 0) {
+                // Play chime sound immediately!
+                playAppointmentChime();
+
+                data.new_appointments.forEach(appt => {
+                    if (!knownApptIds.has(appt.id)) {
+                        knownApptIds.add(appt.id);
+                        showNotificationToast(appt);
+                        triggerDesktopNotification(appt);
+                        prependAppointmentRow(appt);
+                    }
+                });
+            }
+        }
+    } catch (err) {
+        // Silent catch on poll
+    }
+}
+
+function initClientTablePager(tbodyId, pagerId, pageSize = 10) {
+    const tbody = document.getElementById(tbodyId);
+    const pagerEl = document.getElementById(pagerId);
+    if (!tbody || !pagerEl) return null;
+
+    const rows = Array.from(tbody.querySelectorAll('tr:not(.empty-row)'));
+    if (rows.length === 0) {
+        pagerEl.style.display = 'none';
+        return null;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    let currentPage = 1;
+
+    const infoEl = pagerEl.querySelector('.pager-info');
+    const prevBtn = pagerEl.querySelector('.pager-btn-prev');
+    const nextBtn = pagerEl.querySelector('.pager-btn-next');
+    const pagesContainer = pagerEl.querySelector('.pager-pages');
+
+    function renderPage(page) {
+        if (page < 1) page = 1;
+        if (page > totalPages) page = totalPages;
+        currentPage = page;
+
+        const startIdx = (currentPage - 1) * pageSize;
+        const endIdx = Math.min(startIdx + pageSize, rows.length);
+
+        rows.forEach((r, idx) => {
+            r.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
+        });
+
+        if (infoEl) {
+            infoEl.textContent = `Page ${currentPage} of ${totalPages} · Showing ${startIdx + 1}–${endIdx} of ${rows.length} records`;
+        }
+
+        if (prevBtn) {
+            if (currentPage <= 1) {
+                prevBtn.classList.add('pager-btn-disabled');
+                prevBtn.disabled = true;
+            } else {
+                prevBtn.classList.remove('pager-btn-disabled');
+                prevBtn.disabled = false;
+            }
+        }
+
+        if (nextBtn) {
+            if (currentPage >= totalPages) {
+                nextBtn.classList.add('pager-btn-disabled');
+                nextBtn.disabled = true;
+            } else {
+                nextBtn.classList.remove('pager-btn-disabled');
+                nextBtn.disabled = false;
+            }
+        }
+
+        if (pagesContainer) {
+            pagesContainer.innerHTML = '';
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pager-page-btn' + (i === currentPage ? ' active' : '');
+                btn.textContent = i;
+                btn.setAttribute('aria-label', `Page ${i}`);
+                btn.addEventListener('click', () => renderPage(i));
+                pagesContainer.appendChild(btn);
+            }
+        }
+    }
+
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => renderPage(currentPage - 1));
+    }
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => renderPage(currentPage + 1));
+    }
+
+    pagerEl.style.display = 'flex';
+    renderPage(1);
+
+    return {
+        renderPage,
+        refresh: () => renderPage(currentPage)
+    };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initDesktopNotifications();
+    loadQueue();
+    // Initialize 10 items per page pager for schedule and patient masterfile
+    initClientTablePager('tbody-recent-schedule', 'pager-recent-schedule', 10);
+    initClientTablePager('tbody-patient-masterfile', 'pager-patient-masterfile', 10);
+
+    // Enter key listener on QR input
+    const qrInput = document.getElementById('qr-input');
+    if (qrInput) {
+        qrInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                scanQR();
+            }
+        });
+    }
+
+    // Poll for new pending appointments every 3.5 seconds
+    setInterval(pollPendingAppointments, 3500);
+});
+</script>
+{% endblock %}

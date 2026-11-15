@@ -1,0 +1,83 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy | Rombines Dental Clinic</title>
+  <meta name="description" content="Patient Privacy Policy and health data practices at Rombines Dental Clinic.">
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="site-shell">
+    <header class="site-header" role="banner">
+      <div class="page-width header-inner">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="brand-name">Rombines Dental Clinic</span>
+        </a>
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a class="nav-link" href="index.html#home">Home</a>
+          <a class="nav-link" href="about.html">About</a>
+          <a class="nav-link" href="index.html#services">Services</a>
+          <a class="nav-link" href="contact.html">Contact</a>
+        </nav>
+        <div class="nav-actions">
+          <a href="signin.html" class="nav-action">Sign In</a>
+          <a href="signup.html" class="nav-action signup">Sign Up</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="section">
+      <div class="page-width" style="max-width: 820px;">
+        <p class="section-kicker">Patient Privacy</p>
+        <h1 class="section-title">Privacy Policy & Health Data Protection</h1>
+        <p class="section-intro" style="margin-bottom: 2.5rem;">Effective Date: January 1, 2026</p>
+
+        <article style="line-height: 1.8; color: var(--text);">
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">1. Confidentiality Commitment</h2>
+          <p style="color: var(--muted);">At Rombines Dental Clinic, we are deeply committed to protecting the privacy, confidentiality, and security of our patients' personal and medical records. All personal health information collected through our website, appointment forms, and patient portal is handled strictly in accordance with applicable healthcare privacy standards and regulations.</p>
+
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">2. Information We Collect</h2>
+          <p style="color: var(--muted);">We collect information necessary to schedule appointments, coordinate oral health care, and maintain accurate clinical histories. This includes:</p>
+          <ul style="color: var(--muted); padding-left: 1.5rem;">
+            <li>Contact details: Name, email address, phone number, and mailing address.</li>
+            <li>Appointment preferences: Requested treatment categories and notes regarding dental concerns.</li>
+            <li>Account credentials: Secure username and encrypted authentication credentials for portal access.</li>
+          </ul>
+
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">3. Use of Information</h2>
+          <p style="color: var(--muted);">Your data is used solely for clinical scheduling, treatment communication, reminders, and providing healthcare services. We never sell, rent, or disclose your personal information to third-party commercial marketing entities.</p>
+
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">4. Contacting Our Privacy Officer</h2>
+          <p style="color: var(--muted);">If you have any questions regarding your health information, please reach out to our privacy officer at <a href="mailto:{{ clinic_email|default:'rombines.dental.clinic.bayawan@gmail.com' }}" style="color: var(--secondary); font-weight: 700;">{{ clinic_email|default:"rombines.dental.clinic.bayawan@gmail.com" }}</a> or call {{ clinic_phone|default:"09654851397" }}.</p>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer" role="contentinfo">
+      <div class="page-width">
+        <div class="footer-base" style="margin-top: 0; padding-top: 0; border: none;">
+          <span>&copy; 2026 Rombines Dental Clinic. All rights reserved.</span>
+          <a href="terms.html" style="color: #c2d0cd;">Terms of Service</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="{% static 'js/auth.js' %}"></script>
+  <script src="{% static 'js/navigation.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | Rombines Dental Clinic</title>
+  <meta name="description" content="Register for a patient portal account at Rombines Dental Clinic to manage dental appointments, treatment records, and oral healthcare.">
+
+  <!-- Typography: Fraunces & Libre Franklin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/navigation.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/responsive.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+</head>
+<body class="auth-page">
+  <header class="site-header" role="banner">
+    <div class="page-width header-inner">
+      <a class="brand" href="index.html" aria-label="Rombines Dental Clinic home">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span class="brand-name">Rombines Dental Clinic</span>
+      </a>
+      <div class="nav-actions">
+        <span style="font-size: 0.84rem; color: var(--muted);">Already have an account?</span>
+        <a href="signin.html" class="nav-action">Sign In</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div class="auth-container wide">
+      <div class="auth-card">
+        <div class="auth-header">
+          <h1 class="auth-title">Create Patient Account</h1>
+          <p class="auth-subtitle">Register to request appointments, view treatment histories, and message our care team.</p>
+        </div>
+
+        <form id="signup-form" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="signup-name">Full name *</label>
+            <div class="input-wrapper">
+              <input id="signup-name" name="name" type="text" autocomplete="name" required placeholder="e.g. Michael Chen">
+            </div>
+            <span id="err-name" class="field-validation-msg"></span>
+          </div>
+
+          <div class="field-grid" style="gap: 1rem;">
+            <div class="form-group">
+              <label for="signup-email">Email address *</label>
+              <div class="input-wrapper">
+                <input id="signup-email" name="email" type="email" autocomplete="email" required placeholder="name@example.com">
+              </div>
+              <span id="err-email" class="field-validation-msg"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="signup-username">Username *</label>
+              <div class="input-wrapper">
+                <input id="signup-username" name="username" type="text" autocomplete="username" required placeholder="michael_chen">
+              </div>
+              <span id="err-username" class="field-validation-msg"></span>
+            </div>
+          </div>
+
+          <div class="field-grid" style="gap: 1rem;">
+            <div class="form-group">
+              <label for="signup-password">Password (min 8 chars) *</label>
+              <div class="input-wrapper">
+                <input id="signup-password" name="password" type="password" autocomplete="new-password" required placeholder="••••••••">
+                <button type="button" class="toggle-password" id="toggle-pwd-1" aria-label="Toggle password visibility">
+                  <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+                </button>
+              </div>
+              <span id="err-password" class="field-validation-msg"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="signup-confirm">Confirm password *</label>
+              <div class="input-wrapper">
+                <input id="signup-confirm" name="confirmPassword" type="password" autocomplete="new-password" required placeholder="••••••••">
+                <button type="button" class="toggle-password" id="toggle-pwd-2" aria-label="Toggle password visibility">
+                  <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+                </button>
+              </div>
+              <span id="err-confirmPassword" class="field-validation-msg"></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label" style="align-items: flex-start; gap: 0.65rem;">
+              <input type="checkbox" id="terms-accepted" name="termsAccepted" required style="margin-top: 0.2rem;">
+              <span style="font-size: 0.84rem; line-height: 1.5; color: var(--text);">
+                I agree to the <a href="terms.html" class="link-muted" target="_blank">Terms of Service</a> and acknowledge the Rombines Dental Clinic <a href="privacy.html" class="link-muted" target="_blank">Patient Privacy Policy</a>.
+              </span>
+            </label>
+            <span id="err-terms" class="field-validation-msg"></span>
+          </div>
+
+          <div id="signup-alert" class="form-alert" role="alert"></div>
+
+          <button type="submit" id="btn-submit-signup" class="btn btn-primary btn-auth-submit">
+            <span class="btn-text">Create Account</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          Already registered? <a href="signin.html">Sign in to your account</a>.
+        </div>
+      </div>
+
+      <a href="index.html" class="auth-back-link">
+        <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Return to clinic website
+      </a>
+    </div>
+  </main>
+
+  <!-- Modular Scripts -->
+  <script src="js/auth.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) window.lucide.createIcons();
+
+      const form = document.getElementById("signup-form");
+      const submitBtn = document.getElementById("btn-submit-signup");
+      const alertBox = document.getElementById("signup-alert");
+
+      const togglePwd1 = document.getElementById("toggle-pwd-1");
+      const togglePwd2 = document.getElementById("toggle-pwd-2");
+      const pwd1 = document.getElementById("signup-password");
+      const pwd2 = document.getElementById("signup-confirm");
+
+      function setupToggle(btn, input) {
+        btn.addEventListener("click", () => {
+          const isPassword = input.type === "password";
+          input.type = isPassword ? "text" : "password";
+          btn.innerHTML = isPassword 
+            ? '<i data-lucide="eye-off" style="width: 18px; height: 18px;"></i>' 
+            : '<i data-lucide="eye" style="width: 18px; height: 18px;"></i>';
+          if (window.lucide) window.lucide.createIcons();
+        });
+      }
+
+      setupToggle(togglePwd1, pwd1);
+      setupToggle(togglePwd2, pwd2);
+
+      function clearValidation() {
+        alertBox.className = "form-alert";
+        alertBox.textContent = "";
+        document.querySelectorAll(".field-validation-msg").forEach(el => {
+          el.className = "field-validation-msg";
+          el.textContent = "";
+        });
+        document.querySelectorAll("input").forEach(el => el.classList.remove("error"));
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearValidation();
+
+        const formData = {
+          name: document.getElementById("signup-name").value.trim(),
+          email: document.getElementById("signup-email").value.trim(),
+          username: document.getElementById("signup-username").value.trim(),
+          password: pwd1.value,
+          confirmPassword: pwd2.value,
+          termsAccepted: document.getElementById("terms-accepted").checked
+        };
+
+        // Front-line validation
+        const validation = window.rombinesAuth.validateSignupForm(formData);
+        if (!validation.isValid) {
+          for (const [key, msg] of Object.entries(validation.errors)) {
+            const errElem = document.getElementById("err-" + key);
+            if (errElem) {
+              errElem.textContent = msg;
+              errElem.classList.add("show");
+            }
+            const inputElem = document.getElementById("signup-" + (key === "terms" ? "terms-accepted" : key));
+            if (inputElem) inputElem.classList.add("error");
+          }
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.classList.add("loading");
+
+        const result = await window.rombinesAuth.signUp(formData);
+
+        submitBtn.disabled = false;
+        submitBtn.classList.remove("loading");
+
+        if (result.isOk) {
+          alertBox.className = "form-alert success show";
+          alertBox.textContent = result.message;
+          setTimeout(() => {
+            window.location.href = "dashboard.html";
+          }, 800);
+        } else {
+          alertBox.className = "form-alert error show";
+          alertBox.textContent = result.message;
+          if (result.errors) {
+            for (const [k, m] of Object.entries(result.errors)) {
+              const errEl = document.getElementById("err-" + k);
+              if (errEl) {
+                errEl.textContent = m;
+                errEl.classList.add("show");
+              }
+            }
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>

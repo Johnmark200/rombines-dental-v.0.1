@@ -1,0 +1,104 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Dentist Dashboard{% endblock %}
+
+{% block content %}
+<div class="dash-banner">
+  <div>
+    <h1>Dentist Dashboard</h1>
+    <p class="dash-subtitle">Assigned appointments and authorized patient clinical records.</p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-primary" href="/api/dashboard/dentist">Open Dentist Dashboard</a>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="dash-card">
+    <h2>Assigned Appointment Schedule</h2>
+    <p class="dash-note">View your scheduled appointments and patient details.</p>
+    <div class="dash-body" id="dentist-appt-list">
+      <table class="data-table">
+        <thead><tr><th>Patient</th><th>Service</th><th>Status</th><th>Requested</th></tr></thead>
+        <tbody>
+          <tr><td colspan="4" class="dash-skeleton">Loading appointments...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>Authorized Patient Records</h2>
+    <p class="dash-note">Clinical notes and treatment records for authenticated patients.</p>
+    <div class="dash-body" id="dentist-record-list">
+      <table class="data-table">
+        <thead><tr><th>Patient</th><th>Title</th><th>Type</th><th>Created</th></tr></thead>
+        <tbody>
+          <tr><td colspan="4" class="dash-skeleton">Loading records...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>Availability &amp; Schedule</h2>
+    <p class="dash-note">View your availability windows and upcoming consultations.</p>
+    <div class="dash-body">
+      <div class="form-row">
+        <label>Start</label>
+        <input type="time" id="dentist-from" class="form-input">
+      </div>
+      <div class="form-row">
+        <label>End</label>
+        <input type="time" id="dentist-to" class="form-input">
+      </div>
+      <button class="btn btn-outline" id="btn-update-availability">Save Availability</button>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const AUTH = (window.rombinesAuth = window.rombinesAuth || {});
+
+  function loadJSON(url, cb) {
+    const x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.onload = function () { if (x.status >= 200 && x.status < 300) { try { cb(JSON.parse(x.responseText)); } catch (e) {} } };
+    x.send();
+  }
+
+  function renderAppts(data) {
+    const t = document.getElementById('dentist-appt-list');
+    t.innerHTML = data.rows.map(a =>
+      `<tr><td>${h(a.patient_name || '-')}</td><td>${h(a.service || '-')}</td>
+       <td><span class="status-pill status-${a.status === 'confirmed' ? 'success' : 'warning' : 'neutral'}">${h(a.status)}</span></td>
+       <td>${h(a.requested_at || '-')}</td></tr>`
+    ).join('');
+  }
+
+  function renderRecords(data) {
+    const t = document.getElementById('dentist-record-list');
+    t.innerHTML = data.rows.map(r =>
+      `<tr><td>${h(r.patient_name || '-')}</td><td>${h(r.title || '-')}</td><td>${h(r.record_type || '-')}</td><td>${h(r.created_at || '-')}</td></tr>`
+    ).join('');
+  }
+
+  function h(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  loadJSON('/api/appointments', renderAppts);
+  loadJSON('/api/records', renderRecords);
+
+  document.getElementById('btn-update-availability').addEventListener('click', async () => {
+    const from = document.getElementById('dentist-from').value;
+    const to = document.getElementById('dentist-to').value;
+    if (!from || !to) { alert('Please enter both start and end times.'); return; }
+    const res = await fetch('/api/dentist/availability', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({from, to})});
+    const out = await res.json();
+    alert(out.message || out.status);
+  });
+})();
+</script>
+{% endblock %}

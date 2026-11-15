@@ -1,0 +1,891 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Settings & Personalization | Rombines Dental Clinic{% endblock %}
+
+{% block content %}
+<div class="portal-banner" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <h1 style="display: flex; align-items: center; gap: 0.5rem;">
+      <i data-lucide="sliders" style="width: 28px; height: 28px; color: var(--secondary-soft);"></i>
+      <span>Personalization &amp; Portal Settings</span>
+    </h1>
+    <p>Manage your account profile, workspace appearance, typography, themes, and notification preferences.</p>
+  </div>
+  <div>
+    <a href="{% url 'dashboard_dispatch' %}" class="btn btn-outline" style="background: rgba(255,255,255,0.15); color: #fff; border-color: rgba(255,255,255,0.3);">
+      <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+
+<!-- Two-Column Settings Layout with Dedicated Section Navigation -->
+<div class="settings-shell" style="display: grid; grid-template-columns: minmax(220px, 260px) 1fr; gap: 1.5rem; align-items: start; max-width: 1200px; margin: 0 auto;">
+
+  <!-- Left: Settings Navigation Menu -->
+  <aside class="card" style="padding: 0.75rem; position: sticky; top: 1.5rem;">
+    <div style="padding: 0.5rem 0.75rem 0.75rem; border-bottom: 1px solid var(--border); margin-bottom: 0.5rem;">
+      <span style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.06em; color: var(--muted);">Settings Menu</span>
+    </div>
+    <nav class="settings-nav" style="display: flex; flex-direction: column; gap: 0.35rem;" role="tablist">
+      <button type="button" class="settings-nav-item active" data-target="appearance" role="tab" aria-selected="true">
+        <i data-lucide="layout" style="width: 18px; height: 18px;"></i>
+        <span>Appearance</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="font" role="tab" aria-selected="false">
+        <i data-lucide="type" style="width: 18px; height: 18px;"></i>
+        <span>Font &amp; Typography</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="theme" role="tab" aria-selected="false">
+        <i data-lucide="sun-moon" style="width: 18px; height: 18px;"></i>
+        <span>Theme &amp; Colors</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="customization" role="tab" aria-selected="false">
+        <i data-lucide="palette" style="width: 18px; height: 18px;"></i>
+        <span>Customization</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="profile" role="tab" aria-selected="false">
+        <i data-lucide="user" style="width: 18px; height: 18px;"></i>
+        <span>Profile Settings</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="notifications" role="tab" aria-selected="false">
+        <i data-lucide="bell" style="width: 18px; height: 18px;"></i>
+        <span>Notifications</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- Right: Dedicated Contextual Settings Panels -->
+  <main class="settings-content-area" style="min-width: 0;">
+
+    <!-- ==========================================
+         SECTION 1: APPEARANCE (Overview & Visual Mode)
+         ========================================== -->
+    <section class="settings-section" id="panel-appearance" role="tabpanel" style="display: block;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="layout" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+            <span>Appearance Overview</span>
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--muted); margin: 0.25rem 0 0;">
+            Configure your overall clinical portal layout and visual presentation.
+          </p>
+        </div>
+        <div style="padding: 1.5rem;">
+          <div style="background: #faf9f6; border-radius: var(--radius-md); padding: 1.25rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+            <h3 style="font-size: 1rem; font-weight: 700; color: var(--primary); margin: 0 0 0.5rem;">Current Workspace Configuration</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+              <div>
+                <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Theme Palette</span>
+                <strong style="color: var(--secondary); text-transform: capitalize;">{{ active_user.theme|default:"Clinic Classic" }}</strong>
+              </div>
+              <div>
+                <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Typography</span>
+                <strong style="color: var(--secondary); text-transform: capitalize;">{{ active_user.font_family|default:"System" }} ({{ active_user.font_size|default:16 }}px)</strong>
+              </div>
+              <div>
+                <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Accent Color</span>
+                <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-family: monospace; font-size: 0.88rem; font-weight: 600;">
+                  <span style="width: 14px; height: 14px; border-radius: 50%; background: {{ active_user.custom_accent|default:'#c96d62' }}; border: 1px solid #ccc;"></span>
+                  {{ active_user.custom_accent|default:"#c96d62 (Default Coral)" }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <p style="font-size: 0.88rem; color: var(--muted); line-height: 1.6; margin-bottom: 1.5rem;">
+            To customize individual typographic properties or switch clinical color themes, open the dedicated <strong>Font &amp; Typography</strong> or <strong>Theme &amp; Colors</strong> sections in the menu.
+          </p>
+
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" onclick="switchToSection('font')">
+              <i data-lucide="type" style="width: 15px; height: 15px;"></i> Configure Font &amp; Typography
+            </button>
+            <button type="button" class="btn btn-outline" onclick="switchToSection('theme')">
+              <i data-lucide="sun-moon" style="width: 15px; height: 15px;"></i> Configure Theme Palette
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 2: FONT & TYPOGRAPHY (Real-Time Live Preview)
+         ========================================== -->
+    <section class="settings-section" id="panel-font" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+              <i data-lucide="type" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+              <span>Font &amp; Typography Controls</span>
+            </h2>
+            <p style="font-size: 0.82rem; color: var(--muted); margin: 0.25rem 0 0;">
+              Adjust reading font family, size scaling, and weight with real-time responsive preview.
+            </p>
+          </div>
+          <span class="badge badge-info" id="badge-font-preview" style="display: none; background: #e0f2fe; color: #0284c7;">
+            Unsaved Preview Active
+          </span>
+        </div>
+
+        <div style="padding: 1.5rem;">
+          <form id="form-font-settings" method="POST" action="{% url 'portal_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_font">
+            <input type="hidden" name="section" value="font">
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+              <!-- Font Size Slider -->
+              <div style="background: #faf9f6; padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                  <label for="font-size-slider" style="font-weight: 700; color: var(--primary); margin: 0;">Font Size</label>
+                  <span id="font-size-indicator" style="font-weight: 700; color: var(--secondary); font-size: 1rem;">
+                    {{ active_user.font_size|default:16 }}px
+                  </span>
+                </div>
+                <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.75rem;">Adjust scaling between 12px (compact) and 24px (large readable text).</p>
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                  <span style="font-size: 0.75rem; color: var(--muted);">12px</span>
+                  <input type="range" id="font-size-slider" name="font_size" min="12" max="24" step="1"
+                         value="{{ active_user.font_size|default:16 }}" class="form-range" style="flex: 1; cursor: pointer;">
+                  <span style="font-size: 0.75rem; color: var(--muted);">24px</span>
+                </div>
+              </div>
+
+              <!-- Font Family Selector -->
+              <div style="background: #faf9f6; padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <label for="font-family-select" style="font-weight: 700; color: var(--primary); margin-bottom: 0.35rem; display: block;">Font Family</label>
+                <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.75rem;">Select your preferred reading typeface.</p>
+                <select id="font-family-select" name="font_family" class="form-control" style="cursor: pointer; background: #fff;">
+                  <option value="system" {% if active_user.font_family == 'system' %}selected{% endif %}>System Default (Native UI)</option>
+                  <option value="arial" {% if active_user.font_family == 'arial' %}selected{% endif %}>Arial (Clean Standard)</option>
+                  <option value="inter" {% if active_user.font_family == 'inter' %}selected{% endif %}>Inter (Modern Sans)</option>
+                  <option value="roboto" {% if active_user.font_family == 'roboto' %}selected{% endif %}>Roboto (Balanced Geometric)</option>
+                  <option value="open-sans" {% if active_user.font_family == 'open-sans' %}selected{% endif %}>Open Sans (Neutral &amp; Open)</option>
+                </select>
+              </div>
+
+              <!-- Text Weight Toggles -->
+              <div style="background: #faf9f6; padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <label style="font-weight: 700; color: var(--primary); margin-bottom: 0.35rem; display: block;">Text Weight &amp; Emphasis</label>
+                <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.75rem;">Toggle emphasis options for high contrast.</p>
+                <div style="display: flex; gap: 1.5rem; margin-top: 0.65rem;">
+                  <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                    <input type="checkbox" id="font-is-bold" name="is_bold" value="true" {% if active_user.is_bold %}checked{% endif %} style="width: 18px; height: 18px; cursor: pointer;">
+                    <span>Bold Text</span>
+                  </label>
+                  <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                    <input type="checkbox" id="font-is-italic" name="is_italic" value="true" {% if active_user.is_italic %}checked{% endif %} style="width: 18px; height: 18px; cursor: pointer;">
+                    <span style="font-style: italic;">Italic Text</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Real-Time Font Preview Sandbox -->
+            <div id="font-preview-sandbox" style="background: #ffffff; border: 2px dashed var(--secondary); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1.5rem; transition: all 0.15s ease;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary);">
+                  Real-Time Typography Preview
+                </span>
+                <span style="font-size: 0.75rem; color: var(--muted);">Updates immediately as you adjust controls</span>
+              </div>
+              <h3 id="font-sample-heading" style="color: var(--primary); margin-bottom: 0.4rem; font-size: 1.25rem;">
+                Dr. Rombines Dental Consultation &amp; Care
+              </h3>
+              <p id="font-sample-body" style="color: var(--text); line-height: 1.6; margin-bottom: 1rem;">
+                Patient clinical histories, tooth charting procedures, digital prescriptions, and automated appointment queues will render with this exact typographic scale and typeface.
+              </p>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-sm">Primary Button</button>
+                <button type="button" class="btn btn-outline btn-sm">Outline Button</button>
+                <span class="badge badge-confirmed">Confirmed</span>
+              </div>
+            </div>
+
+            <!-- Control Bar: Save, Cancel, Reset to Default -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+              <div style="display: flex; gap: 0.65rem;">
+                <button type="button" id="btn-cancel-font" class="btn btn-outline" onclick="cancelFontChanges()">
+                  <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-outline" style="color: var(--error); border-color: #f2cfcc;" onclick="resetFontToDefault()">
+                  <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Reset to Default
+                </button>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Font Settings
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 3: THEME & COLOR PALETTE (Real-Time Live Preview)
+         ========================================== -->
+    <section class="settings-section" id="panel-theme" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+              <i data-lucide="sun-moon" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+              <span>Theme &amp; Color Scheme</span>
+            </h2>
+            <p style="font-size: 0.82rem; color: var(--muted); margin: 0.25rem 0 0;">
+              Switch contrast modes and clinical workspace color themes with real-time responsive preview.
+            </p>
+          </div>
+          <span class="badge badge-info" id="badge-theme-preview" style="display: none; background: #e0f2fe; color: #0284c7;">
+            Unsaved Preview Active
+          </span>
+        </div>
+
+        <div style="padding: 1.5rem;">
+          <form id="form-theme-settings" method="POST" action="{% url 'portal_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_theme">
+            <input type="hidden" name="section" value="theme">
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+              <!-- Theme Card: Default -->
+              <label class="theme-card-option {% if active_user.theme == 'default' or not active_user.theme %}theme-card-selected{% endif %}" data-theme="default" style="cursor: pointer; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: #fffdf8; transition: all 0.2s ease; display: block;">
+                <input type="radio" name="theme" value="default" {% if active_user.theme == 'default' or not active_user.theme %}checked{% endif %} style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-weight: 700; color: #102c3e; font-size: 0.95rem;">Clinic Classic</span>
+                  <span style="width: 12px; height: 12px; border-radius: 50%; background: #102c3e; display: inline-block;"></span>
+                </div>
+                <div style="display: flex; gap: 0.35rem; margin-bottom: 0.5rem;">
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #102c3e;" title="Primary Navy"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #3e7774;" title="Secondary Sage"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #c96d62;" title="Accent Coral"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #f7f2e9; border: 1px solid #ccc;" title="Warm Background"></div>
+                </div>
+                <p style="font-size: 0.74rem; color: var(--muted); margin: 0;">Traditional warm medical aesthetic with balanced contrast.</p>
+              </label>
+
+              <!-- Theme Card: Light -->
+              <label class="theme-card-option {% if active_user.theme == 'light' %}theme-card-selected{% endif %}" data-theme="light" style="cursor: pointer; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: #ffffff; transition: all 0.2s ease; display: block;">
+                <input type="radio" name="theme" value="light" {% if active_user.theme == 'light' %}checked{% endif %} style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Crisp Light</span>
+                  <span style="width: 12px; height: 12px; border-radius: 50%; background: #2563eb; display: inline-block;"></span>
+                </div>
+                <div style="display: flex; gap: 0.35rem; margin-bottom: 0.5rem;">
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #0f172a;" title="Slate Navy"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #2563eb;" title="Vibrant Blue"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #e11d48;" title="Rose Accent"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #f8fafc; border: 1px solid #ddd;" title="Pure White BG"></div>
+                </div>
+                <p style="font-size: 0.74rem; color: var(--muted); margin: 0;">Clean modern white background with sharp slate typography.</p>
+              </label>
+
+              <!-- Theme Card: Dark -->
+              <label class="theme-card-option {% if active_user.theme == 'dark' %}theme-card-selected{% endif %}" data-theme="dark" style="cursor: pointer; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: #1e293b; color: #fff; transition: all 0.2s ease; display: block;">
+                <input type="radio" name="theme" value="dark" {% if active_user.theme == 'dark' %}checked{% endif %} style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-weight: 700; color: #38bdf8; font-size: 0.95rem;">Midnight Dark</span>
+                  <span style="width: 12px; height: 12px; border-radius: 50%; background: #38bdf8; display: inline-block;"></span>
+                </div>
+                <div style="display: flex; gap: 0.35rem; margin-bottom: 0.5rem;">
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #0f172a; border: 1px solid #334155;" title="Deep Midnight"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #38bdf8;" title="Cyan Glow"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #2dd4bf;" title="Teal Accent"></div>
+                  <div style="width: 24px; height: 24px; border-radius: 4px; background: #1e293b;" title="Dark Surface"></div>
+                </div>
+                <p style="font-size: 0.74rem; color: #94a3b8; margin: 0;">Eye-comfort dark theme designed for low-light clinical environments.</p>
+              </label>
+            </div>
+
+            <!-- Real-Time Theme Preview Sandbox -->
+            <div id="theme-preview-sandbox" style="border: 2px dashed var(--secondary); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1.5rem; transition: all 0.2s ease; background: var(--surface);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary);">
+                  Real-Time Theme Preview
+                </span>
+                <span style="font-size: 0.75rem; color: var(--muted);">Instantly updates on theme selection</span>
+              </div>
+              <h3 id="theme-sample-heading" style="color: var(--primary); margin-bottom: 0.4rem; font-size: 1.25rem;">
+                Rombines Dental Clinic &bull; Clinical Theme Preview
+              </h3>
+              <p id="theme-sample-body" style="color: var(--text); line-height: 1.6; margin-bottom: 1rem;">
+                Card backgrounds, navigation headers, sidebar indicators, and table headers dynamically align with this theme palette.
+              </p>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="theme-btn-primary">Primary Action</button>
+                <button type="button" class="btn btn-coral btn-sm" id="theme-btn-accent">Accent Action</button>
+                <span class="badge badge-confirmed">Confirmed Visit</span>
+              </div>
+            </div>
+
+            <!-- Control Bar: Save, Cancel, Reset to Default -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+              <div style="display: flex; gap: 0.65rem;">
+                <button type="button" class="btn btn-outline" onclick="cancelThemeChanges()">
+                  <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-outline" style="color: var(--error); border-color: #f2cfcc;" onclick="resetThemeToDefault()">
+                  <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Reset to Default
+                </button>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Theme Palette
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 4: CUSTOMIZATION (Accent Color & Presets)
+         ========================================== -->
+    <section class="settings-section" id="panel-customization" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="palette" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+            <span>Workspace Customization</span>
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--muted); margin: 0.25rem 0 0;">
+            Personalize your custom accent highlights and clinic interface branding.
+          </p>
+        </div>
+
+        <div style="padding: 1.5rem;">
+          <form id="form-customization-settings" method="POST" action="{% url 'portal_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_customization">
+            <input type="hidden" name="section" value="customization">
+
+            <div style="background: #faf9f6; padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
+              <label for="custom-accent-input" style="font-weight: 700; color: var(--primary); margin-bottom: 0.35rem; display: block;">
+                Custom Accent Color
+              </label>
+              <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 1rem;">
+                Select a personalized highlight color for buttons, badges, and focus rings.
+              </p>
+
+              <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                <input type="color" id="custom-accent-input" name="custom_accent" value="{{ active_user.custom_accent|default:'#c96d62' }}" style="width: 44px; height: 44px; border: none; border-radius: var(--radius-sm); cursor: pointer; background: transparent;">
+                <span id="custom-accent-val" style="font-family: monospace; font-size: 0.92rem; color: var(--muted); font-weight: 600;">
+                  {{ active_user.custom_accent|default:'#c96d62' }}
+                </span>
+                <div style="display: flex; gap: 0.4rem; align-items: center;">
+                  <span style="font-size: 0.75rem; color: var(--muted); margin-right: 0.25rem;">Presets:</span>
+                  <button type="button" class="accent-preset-chip" data-color="#c96d62" style="width: 24px; height: 24px; border-radius: 50%; background: #c96d62; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer;" title="Coral"></button>
+                  <button type="button" class="accent-preset-chip" data-color="#2563eb" style="width: 24px; height: 24px; border-radius: 50%; background: #2563eb; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer;" title="Blue"></button>
+                  <button type="button" class="accent-preset-chip" data-color="#16a34a" style="width: 24px; height: 24px; border-radius: 50%; background: #16a34a; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer;" title="Green"></button>
+                  <button type="button" class="accent-preset-chip" data-color="#7c3aed" style="width: 24px; height: 24px; border-radius: 50%; background: #7c3aed; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer;" title="Purple"></button>
+                  <button type="button" class="accent-preset-chip" data-color="#d97706" style="width: 24px; height: 24px; border-radius: 50%; background: #d97706; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer;" title="Amber"></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Customization Preview Box -->
+            <div id="custom-preview-box" style="border: 2px dashed var(--secondary); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1.5rem; background: #ffffff;">
+              <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary); display: block; margin-bottom: 0.5rem;">
+                Accent Color Preview
+              </span>
+              <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm" id="custom-preview-btn" style="background: {{ active_user.custom_accent|default:'#c96d62' }}; color: #fff; border: none;">
+                  Accent Action Button
+                </button>
+                <span class="badge" id="custom-preview-badge" style="background: {{ active_user.custom_accent|default:'#c96d62' }}; color: #fff;">
+                  Active Badge
+                </span>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+              <button type="button" class="btn btn-outline" onclick="cancelCustomizationChanges()">
+                <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i> Cancel
+              </button>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Custom Accent
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 5: PROFILE SETTINGS
+         ========================================== -->
+    <section class="settings-section" id="panel-profile" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="user" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+            <span>Profile Settings &amp; Identity</span>
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--muted); margin: 0.25rem 0 0;">
+            Update your personal name, contact phone, and avatar photo.
+          </p>
+        </div>
+
+        <div style="padding: 1.5rem;">
+          <form method="POST" action="{% url 'portal_settings' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_profile">
+            <input type="hidden" name="section" value="profile">
+
+            <div style="display: grid; grid-template-columns: minmax(180px, 220px) 1fr; gap: 2rem; align-items: start;">
+              <!-- Profile Photo Box -->
+              <div style="display: flex; flex-direction: column; align-items: center; text-align: center; background: #faf9f6; padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <div style="position: relative; margin-bottom: 1rem;">
+                  {% if active_user.avatar %}
+                    <img id="avatar-preview-img" src="{{ active_user.avatar_url }}" alt="{{ active_user.get_full_name|default:active_user.username }}"
+                         style="width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 3px solid var(--secondary); box-shadow: var(--shadow-sm);">
+                  {% else %}
+                    <div id="avatar-preview-fallback" style="width: 110px; height: 110px; border-radius: 50%; background: var(--secondary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: 700; border: 3px solid #fff; box-shadow: var(--shadow-sm);">
+                      {{ active_user.first_name|default:active_user.username|slice:":1"|upper }}
+                    </div>
+                    <img id="avatar-preview-img" src="" alt="Preview" style="display: none; width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 3px solid var(--secondary); box-shadow: var(--shadow-sm);">
+                  {% endif %}
+                </div>
+
+                <label for="input-avatar-file" class="btn btn-sm btn-outline" style="cursor: pointer; margin-bottom: 0.5rem; width: 100%;">
+                  <i data-lucide="camera" style="width: 14px; height: 14px;"></i> Choose Photo
+                </label>
+                <input type="file" id="input-avatar-file" name="avatar" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="previewAvatarImage(this)">
+                
+                <p style="font-size: 0.72rem; color: var(--muted); margin: 0; line-height: 1.4;">
+                  Supported: JPG, PNG, WebP.<br>Maximum size: 2MB.
+                </p>
+              </div>
+
+              <!-- Personal Fields -->
+              <div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                  <div class="form-group">
+                    <label for="id_first_name">First Name</label>
+                    <input type="text" id="id_first_name" name="first_name" value="{{ active_user.first_name }}" class="form-control" placeholder="First Name">
+                  </div>
+                  <div class="form-group">
+                    <label for="id_last_name">Last Name</label>
+                    <input type="text" id="id_last_name" name="last_name" value="{{ active_user.last_name }}" class="form-control" placeholder="Last Name">
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+                  <div class="form-group">
+                    <label for="id_phone">Contact Phone</label>
+                    <input type="text" id="id_phone" name="phone" value="{{ active_user.phone }}" class="form-control" placeholder="e.g. 0917-123-4567">
+                  </div>
+                  <div class="form-group">
+                    <label>Email Address (Permanent)</label>
+                    <input type="email" value="{{ active_user.email }}" class="form-control" disabled style="background: #eef2f0; cursor: not-allowed;">
+                  </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+                  <button type="submit" class="btn btn-primary">
+                    <i data-lucide="save" style="width: 15px; height: 15px;"></i> Save Profile Details
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 6: NOTIFICATIONS
+         ========================================== -->
+    <section class="settings-section" id="panel-notifications" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="bell" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+            <span>Notification &amp; Alert Settings</span>
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--muted); margin: 0.25rem 0 0;">
+            Manage dispatch of clinical updates, queue notices, and administrative alerts.
+          </p>
+        </div>
+
+        <div style="padding: 1.5rem;">
+          <form method="POST" action="{% url 'portal_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_notifications">
+            <input type="hidden" name="section" value="notifications">
+
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+              {% if active_user.is_admin or active_user.is_superadmin %}
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Appointment Activity Alerts</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Receive immediate notifications when patients book, cancel, or reschedule clinical appointments.</span>
+                  </div>
+                  <input type="checkbox" name="notif_appointment_alerts" value="true" {% if user_notifs.appointment_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Inventory Low-Stock Alerts</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Get alerted when dental clinic supplies, dental anesthesia, or consumables fall below safe thresholds.</span>
+                  </div>
+                  <input type="checkbox" name="notif_low_stock_alerts" value="true" {% if user_notifs.low_stock_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Task &amp; Directive Notifications</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Notifications for assigned administrative tasks, staff assignments, and duty handovers.</span>
+                  </div>
+                  <input type="checkbox" name="notif_task_updates" value="true" {% if user_notifs.task_updates != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">System Security &amp; Audit Alerts</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Alerts for failed logins, role modifications, and system credential updates.</span>
+                  </div>
+                  <input type="checkbox" name="notif_system_alerts" value="true" {% if user_notifs.system_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+              {% elif active_user.is_dentist or active_user.is_staff_member %}
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Patient Assignment &amp; Queue Updates</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Live alerts when a patient is assigned to your chair or checks in at the reception desk.</span>
+                  </div>
+                  <input type="checkbox" name="notif_appointment_alerts" value="true" {% if user_notifs.appointment_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Clinic Task Directives</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Receive directives from the administrator or superadmin for dental procedures.</span>
+                  </div>
+                  <input type="checkbox" name="notif_task_updates" value="true" {% if user_notifs.task_updates != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Duty Schedule Reminders</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Notifications for upcoming clinic shifts and On Duty confirmations.</span>
+                  </div>
+                  <input type="checkbox" name="notif_schedule_reminders" value="true" {% if user_notifs.schedule_reminders != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+              {% else %}
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Visit &amp; Appointment Reminders</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Reminders 24 hours and 2 hours prior to scheduled dental clinic consultations.</span>
+                  </div>
+                  <input type="checkbox" name="notif_appointment_reminders" value="true" {% if user_notifs.appointment_reminders != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Queue Status &amp; Calling Alerts</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Real-time notification when your queue ticket number is called to a dental operatory.</span>
+                  </div>
+                  <input type="checkbox" name="notif_queue_alerts" value="true" {% if user_notifs.queue_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #faf9f6; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Dental Records Ready</strong>
+                    <span style="font-size: 0.78rem; color: var(--muted);">Receive updates when post-treatment notes, charting, or digital prescriptions are uploaded.</span>
+                  </div>
+                  <input type="checkbox" name="notif_records_ready" value="true" {% if user_notifs.records_ready != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+                </div>
+              {% endif %}
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save" style="width: 15px; height: 15px;"></i> Save Notification Preferences
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<style>
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.settings-nav-item:hover {
+  background: rgba(0,0,0,0.04);
+  color: var(--primary);
+}
+.settings-nav-item.active {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+.settings-nav-item.active svg {
+  color: #ffffff !important;
+}
+.theme-card-option.theme-card-selected {
+  border-color: var(--secondary) !important;
+  box-shadow: 0 0 0 2px var(--secondary-soft);
+}
+@media (max-width: 768px) {
+  .settings-shell {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Initial Saved Settings from Database
+const savedConfig = {
+  fontSize: parseInt("{{ active_user.font_size|default:16 }}") || 16,
+  fontFamily: "{{ active_user.font_family|default:'system' }}",
+  isBold: {% if active_user.is_bold %}true{% else %}false{% endif %},
+  isItalic: {% if active_user.is_italic %}true{% else %}false{% endif %},
+  theme: "{{ active_user.theme|default:'default' }}",
+  customAccent: "{{ active_user.custom_accent|default:'#c96d62' }}"
+};
+
+function switchToSection(targetSection) {
+  const navItems = document.querySelectorAll('.settings-nav-item');
+  const sections = document.querySelectorAll('.settings-section');
+
+  navItems.forEach(item => {
+    const isMatch = item.getAttribute('data-target') === targetSection;
+    item.classList.toggle('active', isMatch);
+    item.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+  });
+
+  sections.forEach(sec => {
+    sec.style.display = (sec.id === `panel-${targetSection}`) ? 'block' : 'none';
+  });
+
+  // Keep URL updated without full page reload
+  if (history.replaceState) {
+    const newUrl = window.location.pathname + '?section=' + encodeURIComponent(targetSection);
+    history.replaceState(null, '', newUrl);
+  }
+
+  if (window.lucide) window.lucide.createIcons();
+}
+
+// ---------------------------------------------
+// Real-Time Font Preview Logic
+// ---------------------------------------------
+const fontSizeSlider = document.getElementById('font-size-slider');
+const fontSizeIndicator = document.getElementById('font-size-indicator');
+const fontFamilySelect = document.getElementById('font-family-select');
+const fontIsBold = document.getElementById('font-is-bold');
+const fontIsItalic = document.getElementById('font-is-italic');
+const fontSandbox = document.getElementById('font-preview-sandbox');
+const badgeFontPreview = document.getElementById('badge-font-preview');
+
+function updateFontPreview() {
+  if (!fontSandbox) return;
+  const size = fontSizeSlider ? fontSizeSlider.value : savedConfig.fontSize;
+  const fam = fontFamilySelect ? fontFamilySelect.value : savedConfig.fontFamily;
+  const bold = fontIsBold ? fontIsBold.checked : savedConfig.isBold;
+  const italic = fontIsItalic ? fontIsItalic.checked : savedConfig.isItalic;
+
+  if (fontSizeIndicator) fontSizeIndicator.textContent = `${size}px`;
+
+  fontSandbox.style.fontSize = `${size}px`;
+  fontSandbox.style.fontWeight = bold ? '700' : '400';
+  fontSandbox.style.fontStyle = italic ? 'italic' : 'normal';
+
+  let fontCss = 'system-ui, -apple-system, sans-serif';
+  if (fam === 'arial') fontCss = 'Arial, Helvetica, sans-serif';
+  else if (fam === 'inter') fontCss = '"Inter", sans-serif';
+  else if (fam === 'roboto') fontCss = '"Roboto", sans-serif';
+  else if (fam === 'open-sans') fontCss = '"Open Sans", sans-serif';
+  fontSandbox.style.fontFamily = fontCss;
+
+  // Check if preview is unsaved
+  const isDirty = (
+    parseInt(size) !== savedConfig.fontSize ||
+    fam !== savedConfig.fontFamily ||
+    bold !== savedConfig.isBold ||
+    italic !== savedConfig.isItalic
+  );
+  if (badgeFontPreview) badgeFontPreview.style.display = isDirty ? 'inline-block' : 'none';
+}
+
+if (fontSizeSlider) fontSizeSlider.addEventListener('input', updateFontPreview);
+if (fontFamilySelect) fontFamilySelect.addEventListener('change', updateFontPreview);
+if (fontIsBold) fontIsBold.addEventListener('change', updateFontPreview);
+if (fontIsItalic) fontIsItalic.addEventListener('change', updateFontPreview);
+
+function cancelFontChanges() {
+  if (fontSizeSlider) fontSizeSlider.value = savedConfig.fontSize;
+  if (fontFamilySelect) fontFamilySelect.value = savedConfig.fontFamily;
+  if (fontIsBold) fontIsBold.checked = savedConfig.isBold;
+  if (fontIsItalic) fontIsItalic.checked = savedConfig.isItalic;
+  updateFontPreview();
+}
+
+function resetFontToDefault() {
+  if (fontSizeSlider) fontSizeSlider.value = 16;
+  if (fontFamilySelect) fontFamilySelect.value = 'system';
+  if (fontIsBold) fontIsBold.checked = false;
+  if (fontIsItalic) fontIsItalic.checked = false;
+  updateFontPreview();
+}
+
+// ---------------------------------------------
+// Real-Time Theme Preview Logic
+// ---------------------------------------------
+const themeCards = document.querySelectorAll('.theme-card-option');
+const themeSandbox = document.getElementById('theme-preview-sandbox');
+const badgeThemePreview = document.getElementById('badge-theme-preview');
+const themeHeading = document.getElementById('theme-sample-heading');
+const themeBody = document.getElementById('theme-sample-body');
+const themeBtnPrimary = document.getElementById('theme-btn-primary');
+
+function applyThemePreview(themeName) {
+  themeCards.forEach(card => {
+    const isSelected = card.getAttribute('data-theme') === themeName;
+    card.classList.toggle('theme-card-selected', isSelected);
+    const radio = card.querySelector('input[type="radio"]');
+    if (radio) radio.checked = isSelected;
+  });
+
+  if (themeSandbox) {
+    if (themeName === 'dark') {
+      themeSandbox.style.background = '#1e293b';
+      themeSandbox.style.borderColor = '#38bdf8';
+      if (themeHeading) themeHeading.style.color = '#38bdf8';
+      if (themeBody) themeBody.style.color = '#cbd5e1';
+      if (themeBtnPrimary) {
+        themeBtnPrimary.style.background = '#38bdf8';
+        themeBtnPrimary.style.color = '#0f172a';
+      }
+    } else if (themeName === 'light') {
+      themeSandbox.style.background = '#ffffff';
+      themeSandbox.style.borderColor = '#2563eb';
+      if (themeHeading) themeHeading.style.color = '#0f172a';
+      if (themeBody) themeBody.style.color = '#334155';
+      if (themeBtnPrimary) {
+        themeBtnPrimary.style.background = '#2563eb';
+        themeBtnPrimary.style.color = '#ffffff';
+      }
+    } else {
+      themeSandbox.style.background = '#fffdf8';
+      themeSandbox.style.borderColor = '#3e7774';
+      if (themeHeading) themeHeading.style.color = '#102c3e';
+      if (themeBody) themeBody.style.color = '#163140';
+      if (themeBtnPrimary) {
+        themeBtnPrimary.style.background = '#102c3e';
+        themeBtnPrimary.style.color = '#ffffff';
+      }
+    }
+  }
+
+  const isDirty = (themeName !== savedConfig.theme);
+  if (badgeThemePreview) badgeThemePreview.style.display = isDirty ? 'inline-block' : 'none';
+}
+
+themeCards.forEach(card => {
+  card.addEventListener('click', () => {
+    const themeName = card.getAttribute('data-theme');
+    applyThemePreview(themeName);
+  });
+});
+
+function cancelThemeChanges() {
+  applyThemePreview(savedConfig.theme);
+}
+
+function resetThemeToDefault() {
+  applyThemePreview('default');
+}
+
+// ---------------------------------------------
+// Real-Time Customization Accent Color Logic
+// ---------------------------------------------
+const customAccentInput = document.getElementById('custom-accent-input');
+const customAccentVal = document.getElementById('custom-accent-val');
+const customPreviewBtn = document.getElementById('custom-preview-btn');
+const customPreviewBadge = document.getElementById('custom-preview-badge');
+
+function applyAccentPreview(hexColor) {
+  if (customAccentInput) customAccentInput.value = hexColor;
+  if (customAccentVal) customAccentVal.textContent = hexColor;
+  if (customPreviewBtn) customPreviewBtn.style.background = hexColor;
+  if (customPreviewBadge) customPreviewBadge.style.background = hexColor;
+}
+
+if (customAccentInput) {
+  customAccentInput.addEventListener('input', (e) => applyAccentPreview(e.target.value));
+}
+
+document.querySelectorAll('.accent-preset-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const color = chip.getAttribute('data-color');
+    applyAccentPreview(color);
+  });
+});
+
+function cancelCustomizationChanges() {
+  applyAccentPreview(savedConfig.customAccent);
+}
+
+// Avatar Preview
+function previewAvatarImage(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = document.getElementById('avatar-preview-img');
+      const fallback = document.getElementById('avatar-preview-fallback');
+      if (img) {
+        img.src = e.target.result;
+        img.style.display = 'block';
+      }
+      if (fallback) fallback.style.display = 'none';
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+// DOM Initialization
+document.addEventListener('DOMContentLoaded', () => {
+  // Wire up sidebar tabs
+  document.querySelectorAll('.settings-nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-target');
+      switchToSection(target);
+    });
+  });
+
+  // Activate initial section from server or URL query
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialSection = urlParams.get('section') || "{{ active_section|default:'appearance' }}";
+  switchToSection(initialSection);
+
+  // Initialize previews
+  updateFontPreview();
+  applyThemePreview(savedConfig.theme);
+});
+</script>
+{% endblock %}

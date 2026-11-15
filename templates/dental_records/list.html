@@ -1,0 +1,122 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Dental Records{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Electronic Dental Records (EDR)</h1>
+    <p>Clinical dental transactions, examination findings, tooth diagnostics, and personalized treatment plans.</p>
+  </div>
+  {% if request.user.is_dentist %}
+  <div>
+    <a href="{% url 'dentist_dashboard' %}" class="btn btn-coral">
+      <i data-lucide="file-plus" style="width: 16px; height: 16px;"></i> + Author Clinical Record
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+      <h2 class="card-title" style="margin: 0;">Patient Dental Transactions &amp; Records</h2>
+      {% if request.user.is_dentist %}
+        <div style="display: flex; gap: 0.4rem;">
+          <a href="{% url 'record_list' %}" class="btn btn-sm {% if not filter_mode %}btn-primary{% else %}btn-outline{% endif %}">
+            All Patient Records
+          </a>
+          <a href="{% url 'record_list' %}?filter=my" class="btn btn-sm {% if filter_mode == 'my' %}btn-primary{% else %}btn-outline{% endif %}">
+            My Treated Patients
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Search Form -->
+    <form method="GET" style="display: flex; gap: 0.5rem; align-items: center;">
+      {% if filter_mode %}
+        <input type="hidden" name="filter" value="{{ filter_mode }}">
+      {% endif %}
+      <input type="text" name="q" value="{{ query }}" placeholder="Search patient, tooth, notes..." class="form-control" style="font-size: 0.84rem; padding: 0.4rem 0.75rem; width: 220px;">
+      <button type="submit" class="btn btn-sm btn-primary">Search</button>
+      {% if query %}
+        <a href="{% url 'record_list' %}{% if filter_mode %}?filter={{ filter_mode }}{% endif %}" class="btn btn-sm btn-outline">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="portal-table paginated-table" data-page-size="10" id="table-dental-records-list">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Patient Name</th>
+          <th>Attending Dentist</th>
+          <th>Procedure Category</th>
+          <th>Tooth / Area</th>
+          <th>Title &amp; Clinical Findings</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-dental-records-list">
+        {% for rec in records %}
+          <tr>
+            <td style="font-size: 0.8rem; color: var(--muted);">{{ rec.created_at|date:"M d, Y" }}</td>
+            <td>
+              <strong>{{ rec.patient.get_full_name|default:rec.patient.email }}</strong>
+              <div style="font-size: 0.78rem; color: var(--muted);">{{ rec.patient.email }}</div>
+            </td>
+            <td>
+              <strong>Dr. {{ rec.dentist.get_full_name|default:rec.dentist.username }}</strong>
+              {% if rec.dentist.is_on_duty %}
+                <span class="badge" style="background: #e6f4ea; color: #137333; font-size: 0.7rem; padding: 0.15rem 0.4rem;">On Duty</span>
+              {% else %}
+                <span class="badge" style="background: #f1f3f4; color: #5f6368; font-size: 0.7rem; padding: 0.15rem 0.4rem;">Off Duty</span>
+              {% endif %}
+            </td>
+            <td><span class="badge" style="background: #e7f0ec; color: var(--secondary);">{{ rec.get_record_type_display }}</span></td>
+            <td><code>{{ rec.tooth_number|default:"General" }}</code></td>
+            <td>
+              <strong>{{ rec.title }}</strong>
+              <div style="font-size: 0.8rem; color: var(--muted);">{{ rec.clinical_notes|truncatechars:65 }}</div>
+              {% if rec.treatment_plan %}
+                <div style="font-size: 0.75rem; color: var(--secondary); margin-top: 0.2rem;">Plan: {{ rec.treatment_plan|truncatechars:45 }}</div>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{% url 'record_detail' rec.id %}" class="btn btn-sm btn-outline">View Details</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr class="empty-row">
+            <td colspan="7" style="text-align: center; color: var(--muted); padding: 2rem;">
+              {% if query %}
+                No patient dental transactions found matching "{{ query }}".
+              {% else %}
+                No clinical dental records or patient transactions on file.
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pager-footer" id="pager-dental-records-list" style="display: none;">
+    <span class="pager-info"></span>
+    <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+      <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+      <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+      <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    initClientTablePager('tbody-dental-records-list', 'pager-dental-records-list', 5);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,314 @@
+openapi: 3.0.3
+info:
+  title: Rombines Dental Clinic - Mobile/PWA API surface
+  version: 1.0.0
+  description: |
+    The subset of the Django backend used by the React/PWA/Capacitor client (patient flow).
+    Authentication is a bearer token issued by `POST /api/v1/auth/token/` (a revocable server-side
+    session key). Existing Django views are reused unchanged; the token middleware only authenticates
+    them and skips CSRF for requests carrying a valid bearer token.
+
+    **Documented gaps (not yet verified, therefore intentionally omitted):** staff/dentist/admin/superadmin
+    dashboards, queue_today, scan-qr, inventory, reports, notifications, password reset.
+    Some existing views answer errors with `text/plain` (e.g. 403 `HttpResponseForbidden`), see `PlainError`.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local development
+tags:
+  - name: Auth
+  - name: Appointments
+  - name: Records
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/auth/token/:
+    post:
+      tags: [Auth]
+      operationId: tokenLogin
+      summary: Sign in and receive a bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier: { type: string, description: Email or username }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/register/:
+    post:
+      tags: [Auth]
+      operationId: tokenRegister
+      summary: Register a patient account and receive a bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, username, password, confirmPassword, termsAccepted]
+              properties:
+                name: { type: string, minLength: 2 }
+                email: { type: string, format: email }
+                username: { type: string, minLength: 3 }
+                phone: { type: string }
+                password: { type: string, format: password, minLength: 8 }
+                confirmPassword: { type: string, format: password }
+                termsAccepted: { type: boolean }
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400':
+          description: Validation errors keyed by field
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: error }
+                  message: { type: string }
+                  errors:
+                    type: object
+                    additionalProperties: { type: string }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/logout/:
+    post:
+      tags: [Auth]
+      operationId: tokenLogout
+      summary: Revoke the current token
+      responses:
+        '200':
+          description: Signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+  /api/v1/auth/me/:
+    get:
+      tags: [Auth]
+      operationId: me
+      summary: Current user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/v1/records/:
+    get:
+      tags: [Records]
+      operationId: myRecords
+      summary: The signed-in patient's clinic-visible dental records
+      description: Only the patient's own records with `patient_viewable=true`. Other roles receive 403.
+      responses:
+        '200':
+          description: Records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  records:
+                    type: array
+                    items: { $ref: '#/components/schemas/DentalRecord' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /appointments/api/patient-live-updates/:
+    get:
+      tags: [Appointments]
+      operationId: patientLiveUpdates
+      summary: Patient dashboard feed (stats + appointments); poll for queue status
+      responses:
+        '200':
+          description: Feed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientFeed' }
+        '401': { $ref: '#/components/responses/Error' }
+  /appointments/create/:
+    post:
+      tags: [Appointments]
+      operationId: createAppointment
+      summary: Request an appointment
+      description: Server rejects past dates and Sundays (400).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service, preferredDate]
+              properties:
+                service: { type: string, example: Cosmetic consultation }
+                preferredDate: { type: string, format: date }
+                preferredTime: { type: string, example: Any available time }
+                message: { type: string }
+      responses:
+        '200':
+          description: Appointment request created (status PENDING)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  message: { type: string }
+                  appointment:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      ref: { type: string }
+                      status: { type: string }
+                      qr_token: { type: string }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /appointments/{id}/status/:
+    post:
+      tags: [Appointments]
+      operationId: updateAppointmentStatus
+      summary: Update appointment status (patients may only CANCEL their own)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, example: CANCELLED }
+                cancellation_reason: { type: string }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  message: { type: string }
+                  new_status: { type: string }
+                  new_status_display: { type: string }
+                  queue_number: { type: integer, nullable: true }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/PlainError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PlainError:
+      description: Permission error returned as text/plain by the existing Django view
+      content:
+        text/plain:
+          schema: { type: string }
+  schemas:
+    Ok:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        message: { type: string }
+    Error:
+      type: object
+      properties:
+        status: { type: string, example: error }
+        code: { type: string, example: invalid_token }
+        message: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        username: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [patient, staff, dentist, admin, superadmin] }
+        dashboard: { type: string }
+        phone: { type: string }
+        avatar_url: { type: string }
+        is_on_duty: { type: boolean, nullable: true }
+    TokenResponse:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        message: { type: string }
+        token: { type: string }
+        token_type: { type: string, example: Bearer }
+        user: { $ref: '#/components/schemas/User' }
+    DentalRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        record_type: { type: string }
+        record_type_display: { type: string }
+        status: { type: string }
+        status_display: { type: string }
+        tooth_number: { type: string }
+        clinical_notes: { type: string }
+        treatment_plan: { type: string }
+        dentist_name: { type: string }
+        created_at: { type: string, format: date-time }
+    PatientFeed:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        today: { type: string, format: date }
+        today_formatted: { type: string }
+        stats:
+          type: object
+          properties:
+            confirmed_appointments: { type: integer }
+            pending_appointments: { type: integer }
+            records_count: { type: integer }
+            today_appointments_count: { type: integer }
+            upcoming_appointments_count: { type: integer }
+            past_appointments_count: { type: integer }
+        appointments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              ref: { type: string }
+              service: { type: string }
+              preferred_date: { type: string, format: date }
+              preferred_time: { type: string }
+              status: { type: string }
+              status_display: { type: string }
+              queue_number: { type: integer, nullable: true }
+              qr_token: { type: string, nullable: true }
+              dentist_name: { type: string }
+              is_checked_in: { type: boolean }
+              checkin_message: { type: string }

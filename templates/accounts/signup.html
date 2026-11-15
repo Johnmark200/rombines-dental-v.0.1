@@ -1,0 +1,127 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patient Registration | Rombines Dental Clinic</title>
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+</head>
+<body class="auth-page">
+  <header class="site-header" role="banner">
+    <div class="page-width header-inner">
+      <a class="brand" href="/" aria-label="Rombines Dental Clinic home">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span class="brand-name">Rombines Dental Clinic</span>
+      </a>
+      <div class="nav-actions">
+        <span style="font-size: 0.84rem; color: var(--muted);">Already registered?</span>
+        <a href="{% url 'login' %}" class="nav-action">Sign In</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div class="auth-container">
+      <div class="auth-card">
+        <div class="auth-header">
+          <h1 class="auth-title">Create Patient Account</h1>
+          <p class="auth-subtitle">Register to manage your visits, submit appointment requests, and view clinical notes.</p>
+        </div>
+
+        <form method="POST" action="{% url 'signup' %}" class="auth-form" id="signup-form">
+          {% csrf_token %}
+
+          {% if messages %}
+            {% for message in messages %}
+              <div class="form-alert show error" style="margin-bottom: 1rem;">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+
+          <div class="form-group">
+            <label for="name">Full Legal Name *</label>
+            <div class="input-wrapper">
+              <input id="name" name="name" type="text" autocomplete="name" required placeholder="e.g. Eleanor Vance">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email Address *</label>
+            <div class="input-wrapper">
+              <input id="email" name="email" type="email" autocomplete="email" required placeholder="e.g. eleanor@example.com">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="username">Username *</label>
+              <div class="input-wrapper">
+                <input id="username" name="username" type="text" autocomplete="username" required placeholder="e.g. eleanor_v">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="phone">Phone Number</label>
+              <div class="input-wrapper">
+                <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 (555) 234-5678">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="password">Password (min 8) *</label>
+              <div class="input-wrapper">
+                <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="confirmPassword">Confirm Password *</label>
+              <div class="input-wrapper">
+                <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group terms-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="terms" name="termsAccepted" required>
+              <span>I agree to the <a href="{% url 'terms' %}" target="_blank">Terms of Service</a> and <a href="{% url 'privacy' %}" target="_blank">Privacy Policy</a>.</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-auth-submit" style="width: 100%; margin-top: 0.5rem;">
+            Create Patient Account
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          Already have an account? <a href="{% url 'login' %}">Sign in here</a>.
+        </div>
+      </div>
+
+      <a href="/" class="auth-back-link">
+        <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Return to clinic website
+      </a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) window.lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

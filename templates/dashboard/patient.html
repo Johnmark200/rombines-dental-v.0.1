@@ -1,0 +1,1663 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Patient Portal{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Welcome, {{ request.user.first_name|default:request.user.username }}</h1>
+    <p>Manage your dental visits, review clinical care summaries, and coordinate upcoming appointments.</p>
+  </div>
+  <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+    <button type="button" class="btn btn-coral" id="tour-patient-book-btn" onclick="document.getElementById('modal-book-visit').classList.add('open')">
+      <i data-lucide="calendar-plus" style="width: 16px; height: 16px;"></i> + Request Appointment
+    </button>
+  </div>
+</div>
+
+<!-- Patient ID & Metric Cards -->
+<div class="stats-row" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+  <div class="stat-card">
+    <div class="stat-icon" style="background: #e9e5f5; color: #5a4db2;"><i data-lucide="id-card"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" style="font-size: 1.35rem; font-family: monospace;">{{ profile.patient_id }}</span>
+      <span class="stat-label">Unique Patient ID</span>
+    </div>
+  </div>
+  <div class="stat-card" style="border-left: 3px solid var(--coral);">
+    <div class="stat-icon" style="background: #fff4ed; color: var(--coral);"><i data-lucide="calendar-check"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="stat-today-count" style="color: var(--coral);">{{ stats.today_appointments_count|default:0 }}</span>
+      <span class="stat-label">Today's Visits</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="check-circle-2"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="stat-confirmed-count">{{ stats.confirmed_appointments }}</span>
+      <span class="stat-label">Confirmed Visits</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background: var(--warning-bg); color: var(--warning);"><i data-lucide="clock"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="stat-pending-count">{{ stats.pending_appointments }}</span>
+      <span class="stat-label">Under Review</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="file-heart"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="stat-records-count">{{ stats.records_count }}</span>
+      <span class="stat-label">Dental Records</span>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <!-- ==========================================
+       SECTION 1: MY VISITS — CALENDAR-STYLE DISPLAY
+       ========================================== -->
+  <div class="card grid-full" id="section-my-visits-calendar" style="margin-bottom: 0.5rem;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+          <i data-lucide="calendar" style="width: 22px; height: 22px; color: var(--secondary);"></i>
+          <span>My Visits</span>
+        </h2>
+        <p style="font-size: 0.82rem; color: var(--muted); margin: 0.2rem 0 0;">
+          Interactive visit calendar and daily schedule (Philippine Standard Time, UTC+8).
+        </p>
+      </div>
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="goToToday()" id="btn-calendar-today">
+          <i data-lucide="calendar-check" style="width: 14px; height: 14px;"></i> Jump to Today
+        </button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="fetchPatientLiveUpdates(true)" title="Check for real-time status updates">
+          <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Sync Now
+        </button>
+        <button type="button" class="btn btn-sm btn-coral" onclick="openBookingModalForSelectedDate()">
+          <i data-lucide="calendar-plus" style="width: 14px; height: 14px;"></i> + Request Appointment
+        </button>
+      </div>
+    </div>
+
+    <div style="padding: 1.25rem;">
+      <!-- Real-Time Visit Check-in Notification Banner -->
+      <div id="calendar-checkin-alert" style="display: none; margin-bottom: 1.25rem; padding: 0.9rem 1.15rem; background: #f0fdf4; border: 1px solid #86efac; border-left: 5px solid #16a34a; border-radius: var(--radius-md); color: #166534; box-shadow: 0 2px 8px rgba(22, 101, 52, 0.08);">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div style="width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; display: flex; align-items: center; justify-content: center; color: #15803d; font-size: 1.1rem; font-weight: bold; flex-shrink: 0;">✓</div>
+            <div>
+              <strong style="font-size: 0.95rem; display: block;" id="calendar-checkin-alert-title">Visit Check-In Recorded</strong>
+              <span style="font-size: 0.86rem; line-height: 1.45;" id="calendar-checkin-alert-body">Your clinic visit has been recorded.</span>
+            </div>
+          </div>
+          <button type="button" onclick="document.getElementById('calendar-checkin-alert').style.display='none'" style="background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #166534; padding: 0.2rem 0.4rem;" aria-label="Dismiss">✕</button>
+        </div>
+      </div>
+
+      <!-- 2-Column Responsive Layout: Left = Monthly Calendar, Right = Selected Date Visit Cards -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; align-items: start;">
+        <!-- Column 1: Monthly Calendar Grid -->
+        <div class="visit-calendar-container" style="background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem;">
+          <!-- Calendar Header (Month/Year & Prev/Next) -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <h3 id="calendar-month-year" style="font-family: var(--font-serif); font-size: 1.15rem; color: var(--primary); margin: 0; font-weight: 700;"></h3>
+              <span id="calendar-today-badge" style="font-size: 0.7rem; font-weight: 700; background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; border-radius: 999px; padding: 0.1rem 0.45rem;">PHT (UTC+8)</span>
+            </div>
+            <div style="display: flex; gap: 0.35rem;">
+              <button type="button" class="btn btn-sm btn-outline" onclick="navigateCalendarMonth(-1)" title="Previous Month" style="padding: 0.3rem 0.65rem;">
+                <i data-lucide="chevron-left" style="width: 15px; height: 15px;"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="navigateCalendarMonth(1)" title="Next Month" style="padding: 0.3rem 0.65rem;">
+                <i data-lucide="chevron-right" style="width: 15px; height: 15px;"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Weekday Headers -->
+          <div class="calendar-weekdays" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 700; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 0.5rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--border);">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+
+          <!-- Days Grid (filled via JavaScript) -->
+          <div id="calendar-days-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
+            <!-- Populated via renderCalendar() -->
+          </div>
+
+          <!-- Calendar Legend -->
+          <div style="display: flex; gap: 0.85rem; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.74rem; color: var(--muted);">
+            <span style="display: flex; align-items: center; gap: 0.35rem;">
+              <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #26745d;"></span> Confirmed / Checked In
+            </span>
+            <span style="display: flex; align-items: center; gap: 0.35rem;">
+              <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d97706;"></span> Under Review
+            </span>
+            <span style="display: flex; align-items: center; gap: 0.35rem;">
+              <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2563eb;"></span> Completed
+            </span>
+            <span style="display: flex; align-items: center; gap: 0.35rem;">
+              <span style="display: inline-block; width: 10px; height: 10px; border: 2px solid var(--coral); border-radius: 3px;"></span> Today
+            </span>
+          </div>
+        </div>
+
+        <!-- Column 2: Selected Date Visit Display Area -->
+        <div id="visit-cards-panel" style="background: #faf9f6; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border);">
+            <div>
+              <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary); display: block;" id="selected-date-badge">Today's Visits</span>
+              <h3 id="selected-date-heading" style="font-family: var(--font-serif); font-size: 1.12rem; color: var(--primary); margin: 0.15rem 0 0; font-weight: 700;">
+                {{ today_formatted }}
+              </h3>
+            </div>
+            <span id="selected-date-count-badge" class="badge badge-info">{{ today_appointments|length }} Visit{% if today_appointments|length != 1 %}s{% endif %}</span>
+          </div>
+
+          <!-- Container for Individual Visit Cards (or clean empty state) -->
+          <div id="selected-date-cards-container">
+            <!-- Dynamically populated via renderSelectedDateVisits() -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       SECTION 2: MY APPOINTMENT HISTORY & SCHEDULE (Date-Organized)
+       ========================================== -->
+  <div class="card grid-full" id="section-my-appointments-history">
+    <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <h2 class="card-title" style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="clock" style="width: 20px; height: 20px; color: var(--secondary);"></i>
+          <span>My Appointment History &amp; Schedule</span>
+        </h2>
+      </div>
+
+      <!-- Date-Based Tab Organization Filters -->
+      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;" role="tablist">
+        <button type="button" class="btn btn-sm btn-filter-appt active" data-filter="all" onclick="filterAppointmentTable('all')">
+          All (<span id="count-filter-all">{{ appointments|length }}</span>)
+        </button>
+        <button type="button" class="btn btn-sm btn-filter-appt" data-filter="today" onclick="filterAppointmentTable('today')" style="border-color: #fbd38d;">
+          <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #d97706; margin-right: 0.2rem;"></span>
+          Today (<span id="count-filter-today">{{ today_appointments|length }}</span>)
+        </button>
+        <button type="button" class="btn btn-sm btn-filter-appt" data-filter="upcoming" onclick="filterAppointmentTable('upcoming')">
+          Upcoming (<span id="count-filter-upcoming">{{ upcoming_appointments|length }}</span>)
+        </button>
+        <button type="button" class="btn btn-sm btn-filter-appt" data-filter="past" onclick="filterAppointmentTable('past')">
+          Past Visits (<span id="count-filter-past">{{ past_appointments|length }}</span>)
+        </button>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10" id="table-patient-appointments">
+        <thead>
+          <tr>
+            <th>Ref &amp; QR</th>
+            <th>Service</th>
+            <th>Assigned Date &amp; Slot</th>
+            <th>Attending Dentist</th>
+            <th>Visit Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-patient-appointments">
+          {% for appt in appointments %}
+            <tr id="appt-row-{{ appt.id }}"
+                data-id="{{ appt.id }}"
+                data-ref="{{ appt.appointment_ref }}"
+                data-status="{{ appt.status }}"
+                data-queue="{{ appt.queue_number|default:'' }}"
+                data-service="{{ appt.service }}"
+                data-date="{{ appt.preferred_date|date:'M d, Y' }}"
+                data-date-iso="{{ appt.preferred_date|date:'Y-m-d' }}"
+                data-time="{{ appt.preferred_time }}"
+                data-period="{% if appt.preferred_date == today %}today{% elif appt.preferred_date > today %}upcoming{% else %}past{% endif %}"
+                data-checked-in="{% if appt.verification_timestamp or appt.status == 'VERIFIED' or appt.status == 'CONFIRMED' %}true{% else %}false{% endif %}">
+              <td id="appt-ref-cell-{{ appt.id }}">
+                <code>{{ appt.appointment_ref }}</code><br>
+                {% if appt.qr_token %}<small style="color:var(--muted);" class="qr-token-label">QR: {{ appt.qr_token|slice:":12" }}...</small><br>{% endif %}
+                {% if appt.queue_number %}<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: #{{ appt.queue_number }}</strong></small>{% endif %}
+              </td>
+              <td>
+                <strong>{{ appt.service }}</strong>
+                {% if appt.notes %}<div style="font-size: 0.76rem; color: var(--muted); margin-top: 0.15rem;">{{ appt.notes|truncatechars:45 }}</div>{% endif %}
+              </td>
+              <td>
+                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.2rem;">
+                  <strong>{{ appt.preferred_date|date:"M d, Y" }}</strong>
+                  {% if appt.preferred_date == today %}
+                    <span class="badge" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.68rem; font-weight: 700;">● Today</span>
+                  {% elif appt.preferred_date > today %}
+                    <span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.68rem;">Upcoming</span>
+                  {% else %}
+                    <span class="badge" style="background: #f3f4f6; color: #4b5563; font-size: 0.68rem;">Past Visit</span>
+                  {% endif %}
+                </div>
+                <div style="font-size: 0.78rem; color: var(--muted);">{{ appt.preferred_time }}</div>
+              </td>
+              <td id="appt-dentist-cell-{{ appt.id }}">
+                {% if appt.dentist %}
+                  <strong>Dr. {{ appt.dentist.get_full_name|default:appt.dentist.username }}</strong>
+                {% else %}
+                  <span style="color: var(--muted); font-style: italic;">Assigned upon confirmation</span>
+                {% endif %}
+              </td>
+              <td id="appt-status-cell-{{ appt.id }}">
+                {% if appt.status == 'VERIFIED' %}
+                  <span class="badge badge-primary" title="Arrival verified by front desk staff">✓ Checked In</span>
+                {% elif appt.status == 'CONFIRMED' %}
+                  <span class="badge badge-confirmed">✓ Confirmed &amp; Queued</span>
+                {% elif appt.status == 'SERVING' %}
+                  <span class="badge badge-warning">● In Consultation</span>
+                {% elif appt.status == 'COMPLETED' %}
+                  <span class="badge badge-completed">✓ Completed</span>
+                {% elif appt.status == 'CANCELLED' %}
+                  <span class="badge badge-danger">Cancelled</span>
+                {% else %}
+                  <span class="badge badge-pending">Under Review</span>
+                {% endif %}
+                {% if appt.verification_timestamp %}
+                  <div style="font-size: 0.72rem; color: #166534; margin-top: 0.2rem;">
+                    Checked in {{ appt.verification_timestamp|date:"g:i A" }}
+                  </div>
+                {% endif %}
+              </td>
+              <td id="appt-action-cell-{{ appt.id }}">
+                <div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start;">
+                  {% if appt.qr_token %}
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="showQR('{{ appt.qr_token }}', '{{ appt.id }}')">
+                      <i data-lucide="qr-code" style="width: 14px; height: 14px;"></i> View QR
+                    </button>
+                  {% endif %}
+                  {% if appt.status == 'PENDING' %}
+                    <button type="button" class="btn btn-sm btn-outline btn-cancel-request" style="color: var(--error); border-color: #fecaca; font-size: 0.75rem; padding: 0.2rem 0.5rem;" onclick="cancelMyAppointment('{{ appt.id }}')">
+                      Cancel Request
+                    </button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="6" style="text-align: center; color: var(--muted); padding: 2rem;">
+                You have not booked any appointments yet. Click "+ Request Appointment" to schedule your next consultation.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty State for Tab Filters (hidden by default) -->
+    <div id="table-filter-empty-state" style="display: none; padding: 2.5rem 1.5rem; text-align: center; color: var(--muted);">
+      <div style="font-size: 2rem; margin-bottom: 0.5rem;">📅</div>
+      <h4 style="font-family: var(--font-serif); color: var(--primary); margin-bottom: 0.35rem;" id="table-filter-empty-title">No appointments found</h4>
+      <p style="font-size: 0.85rem; max-width: 420px; margin: 0 auto 1rem;" id="table-filter-empty-desc">There are no appointments matching this date selection.</p>
+      <button type="button" class="btn btn-sm btn-coral" onclick="document.getElementById('modal-book-visit').classList.add('open')">
+        <i data-lucide="calendar-plus" style="width: 14px; height: 14px;"></i> Request an Appointment
+      </button>
+    </div>
+
+    <div class="pager-footer" id="pager-patient-appointments" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Clinical Dental Records -->
+  <div class="card grid-full">
+    <div class="card-header">
+      <h2 class="card-title">My Clinical Dental Records</h2>
+      <span style="font-size: 0.84rem; color: var(--muted);">Authorized care summaries authored by your dentist</span>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10" id="table-patient-records">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Attending Dentist</th>
+            <th>Care Summary</th>
+            <th>Tooth / Area</th>
+            <th>Clinical Instructions &amp; Treatment Plan</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-patient-records">
+          {% for rec in dental_records %}
+            <tr>
+              <td style="font-size: 0.82rem; color: var(--muted);">{{ rec.created_at|date:"M d, Y" }}</td>
+              <td><strong>Dr. {{ rec.dentist.get_full_name|default:rec.dentist.username }}</strong></td>
+              <td>
+                <strong>{{ rec.title }}</strong>
+                <div style="font-size: 0.82rem; color: var(--muted);">{{ rec.get_record_type_display }}</div>
+              </td>
+              <td><code>{{ rec.tooth_number|default:"General" }}</code></td>
+              <td style="font-size: 0.86rem; color: var(--text);">
+                {{ rec.clinical_notes }}
+                {% if rec.treatment_plan %}
+                  <div style="margin-top: 0.35rem; padding: 0.4rem 0.6rem; background: var(--secondary-soft); border-radius: var(--radius-sm); font-size: 0.8rem;">
+                    <strong>Plan:</strong> {{ rec.treatment_plan }}
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="5" style="text-align: center; color: var(--muted); padding: 2rem;">No clinical dental records are on file yet. Records are added after your clinical consultation.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-footer" id="pager-patient-records" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Book Visit -->
+<div id="modal-book-visit" class="modal-overlay">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3 style="font-family: var(--font-serif); font-size: 1.35rem;">Request an Appointment</h3>
+      <button type="button" class="btn-signout" onclick="document.getElementById('modal-book-visit').classList.remove('open')">✕</button>
+    </div>
+    <form id="form-patient-booking">
+      {% csrf_token %}
+      <div class="form-group">
+        <label style="font-weight: 700; font-size: 0.92rem; color: var(--primary); display: flex; align-items: center; justify-content: space-between;">
+          <span>Choose Care Service *</span>
+          <span style="font-size: 0.74rem; font-weight: normal; color: var(--muted);">Click any card to select</span>
+        </label>
+        
+        <!-- Underlying Synchronized Select for form submission & accessibility -->
+        <select name="service" id="patient-booking-service" class="form-control" required style="position: absolute; opacity: 0; pointer-events: none; height: 0; width: 0;">
+          <option value="Preventive care &amp; Routine checkup" selected>Preventive care &amp; Routine checkup</option>
+          <option value="Restorative dentistry (Fillings/Crowns)">Restorative dentistry (Fillings/Crowns)</option>
+          <option value="Cosmetic consultation">Cosmetic consultation</option>
+          <option value="General inquiry">General consultation</option>
+        </select>
+
+        <!-- Synchronized Visual Image Dropdown -->
+        <div class="custom-image-select-wrapper" style="position: relative; margin-top: 0.35rem;">
+          <button type="button" class="custom-select-trigger" id="patient-booking-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <div class="custom-select-trigger-content">
+              <img class="custom-select-trigger-img" src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=120&q=80" alt="Preventive Care" style="width: 38px; height: 38px; min-width: 38px; border-radius: 6px; object-fit: cover;">
+              <div class="custom-select-trigger-text">
+                <strong class="custom-select-trigger-title">Preventive Care</strong>
+                <span class="custom-select-trigger-desc">Gentle hygiene scaling, plaque cleaning &amp; 6-month checkup</span>
+              </div>
+            </div>
+            <div class="custom-select-trigger-meta">
+              <span class="custom-select-trigger-badge">Routine</span>
+              <i data-lucide="chevron-down" class="custom-select-trigger-chevron"></i>
+            </div>
+          </button>
+
+          <!-- Floating Visual Dropdown Menu -->
+          <div class="custom-image-select-menu" id="grid-patient-service" role="listbox" style="display: none;">
+            <div class="image-select-card selected" data-value="Preventive care &amp; Routine checkup" role="option" aria-selected="true" tabindex="0">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=120&q=80" alt="Preventive Dental Care &amp; Routine checkup" style="width: 40px; height: 40px; object-fit: cover;">
+              </div>
+              <div class="card-body">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title">Preventive Care</span>
+                  <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Routine</span>
+                </div>
+                <span class="card-desc">Gentle hygiene scaling, plaque cleaning &amp; 6-month checkup.</span>
+              </div>
+              <span class="card-check"><i data-lucide="check"></i></span>
+            </div>
+
+            <div class="image-select-card" data-value="Restorative dentistry (Fillings/Crowns)" role="option" aria-selected="false" tabindex="0">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                <img src="https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=120&q=80" alt="Restorative dentistry Fillings and Crowns" style="width: 40px; height: 40px; object-fit: cover;">
+              </div>
+              <div class="card-body">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title">Restorative Dentistry</span>
+                  <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Repair</span>
+                </div>
+                <span class="card-desc">Tooth-colored fillings, crowns, bridges &amp; cavity repair.</span>
+              </div>
+              <span class="card-check"><i data-lucide="check"></i></span>
+            </div>
+
+            <div class="image-select-card" data-value="Cosmetic consultation" role="option" aria-selected="false" tabindex="0">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                <img src="https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=120&q=80" alt="Cosmetic Smile Design &amp; Whitening" style="width: 40px; height: 40px; object-fit: cover;">
+              </div>
+              <div class="card-body">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title">Cosmetic Dentistry</span>
+                  <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Aesthetic</span>
+                </div>
+                <span class="card-desc">Teeth whitening, aesthetic veneers &amp; smile makeover.</span>
+              </div>
+              <span class="card-check"><i data-lucide="check"></i></span>
+            </div>
+
+            <div class="image-select-card" data-value="General inquiry" role="option" aria-selected="false" tabindex="0">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                <img src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=120&q=80" alt="General Dental Consultation" style="width: 40px; height: 40px; object-fit: cover;">
+              </div>
+              <div class="card-body">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title">General Consultation</span>
+                  <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Consult</span>
+                </div>
+                <span class="card-desc">Complete oral evaluation, diagnosis review &amp; second opinions.</span>
+              </div>
+              <span class="card-check"><i data-lucide="check"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Preferred Visit Date *</label>
+        <input type="date" name="preferred_date" class="form-control" required id="patient-date-input">
+      </div>
+      <div class="form-group">
+        <label>Preferred Time Slot</label>
+        <select name="preferred_time" class="form-control">
+          <option value="Morning (9:00 AM - 12:00 PM)">Morning (9:00 AM - 12:00 PM)</option>
+          <option value="Afternoon (1:00 PM - 5:00 PM)">Afternoon (1:00 PM - 5:00 PM)</option>
+          <option value="Any available time">Any available time</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Notes / Dental Concerns</label>
+        <textarea name="notes" class="form-control" placeholder="Let us know what you would like to address during this visit..."></textarea>
+      </div>
+      <div id="patient-booking-alert" class="alert-banner" style="display: none;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-book-visit').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-submit-booking">Submit Request</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Your Appointment QR -->
+<div id="qr-modal" class="modal-overlay">
+  <div class="modal-box" style="max-width: 440px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-family: var(--font-serif); font-size: 1.35rem; margin: 0;">Your Appointment QR</h3>
+        <p style="font-size: 0.78rem; color: var(--muted); margin: 0.2rem 0 0;" id="qr-modal-ref-header">Present this code upon arrival at the clinic front desk.</p>
+      </div>
+      <button type="button" class="btn-signout" onclick="closeQRModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="text-align: center; padding: 1.25rem 0.5rem 0.75rem;">
+      <!-- Live Status Pill inside Modal -->
+      <div id="qr-modal-status-badge" style="margin-bottom: 0.75rem;"></div>
+
+      <!-- Live Queue Ticket Callout (Real-time update when confirmed) -->
+      <div id="qr-modal-queue-box" style="display: none; background: #fff7ed; border: 1.5px solid #f97316; border-radius: 10px; padding: 0.9rem; margin: 0.5rem auto 1rem; max-width: 320px; box-shadow: 0 4px 12px rgba(249,115,22,0.12);">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 0.35rem; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: #c2410c; font-weight: 700;">
+          <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #ea580c;"></span>
+          Assigned Queue Ticket
+        </div>
+        <div id="qr-modal-queue-val" style="font-size: 2.35rem; font-weight: 900; color: #ea580c; line-height: 1.1; margin: 0.25rem 0;">#--</div>
+        <div style="font-size: 0.78rem; color: #9a3412;">Check-in verified! Please proceed to the waiting lounge. The dentist will call your ticket number shortly.</div>
+      </div>
+
+      <div id="qrcode-container" style="margin: 0.75rem auto; display: flex; justify-content: center;"></div>
+      
+      <div id="qr-modal-ref-info" style="font-size: 0.82rem; color: var(--muted); margin-top: 0.5rem;"></div>
+
+      <div style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-coral btn-sm" onclick="downloadQR()">
+          <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download Image
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeQRModal()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/vendor/qrcode.min.js"></script>
+
+
+{% endblock %}
+
+{% block extra_scripts %}
+<style>
+  /* Calendar & Visit Cards Styling */
+  .visit-calendar-container {
+    user-select: none;
+  }
+  .calendar-day-cell {
+    aspect-ratio: 1;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    padding: 2px;
+  }
+  .calendar-day-btn {
+    width: 100%;
+    aspect-ratio: 1;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    cursor: pointer;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    padding: 3px;
+    position: relative;
+  }
+  .calendar-day-btn:hover {
+    background: #f8fafc;
+    border-color: var(--secondary);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+  }
+  .calendar-day-btn.is-today {
+    border: 2px solid var(--coral) !important;
+    background: #fff8f5;
+  }
+  .calendar-day-btn.is-today .day-number {
+    font-weight: 800;
+    color: var(--coral);
+  }
+  .calendar-day-btn.is-selected {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+    box-shadow: 0 0 0 2px #bae6fd !important;
+  }
+  .calendar-day-btn.is-selected .day-number {
+    font-weight: 800;
+    color: #0369a1;
+  }
+  .calendar-day-btn.has-visits {
+    font-weight: 700;
+  }
+  .pad-day {
+    opacity: 0.35;
+    background: transparent;
+    border: none;
+    pointer-events: none;
+  }
+  .visit-card {
+    transition: all 0.15s ease;
+  }
+  .visit-card:hover {
+    border-color: var(--secondary) !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06) !important;
+  }
+  .btn-filter-appt {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-weight: 600;
+  }
+  .btn-filter-appt:hover {
+    background: #f8fafc;
+    border-color: var(--secondary);
+  }
+  .btn-filter-appt.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+</style>
+
+<script>
+  // Initial Context Payload passed securely from Django View
+  const INITIAL_APPOINTMENTS = {{ appointments_json|safe|default:'[]' }};
+  const TODAY_STR = '{{ today_str }}';
+  const TODAY_FORMATTED = '{{ today_formatted }}';
+
+  const patientAppointmentsCache = {};
+  let currentQRToken = '';
+  let currentQRApptId = null;
+  let patientPollTimer = null;
+
+  // Calendar State (Philippine Standard Time, UTC+8)
+  const todayParts = TODAY_STR.split('-');
+  let currentCalYear = parseInt(todayParts[0], 10);
+  let currentCalMonth = parseInt(todayParts[1], 10) - 1; // 0-indexed month
+  let selectedVisitDate = TODAY_STR;
+  let activeApptFilter = 'all';
+
+  // Checkin Notification Tracking to prevent duplicates
+  const NOTIF_STORAGE_PREFIX = 'rdc_checkin_notif_';
+  const notifiedCheckins = new Set();
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function initPatientCache() {
+    // 1. Populate from Django backend JSON context
+    if (Array.isArray(INITIAL_APPOINTMENTS)) {
+      INITIAL_APPOINTMENTS.forEach(appt => {
+        patientAppointmentsCache[String(appt.id)] = appt;
+        // Seed notifications already acknowledged in previous visits
+        if (appt.is_checked_in && appt.status !== 'VERIFIED') {
+          const key = `checkin_${appt.id}_${appt.verification_timestamp || appt.status}`;
+          notifiedCheckins.add(key);
+        }
+      });
+    }
+
+    // 2. Augment from DOM elements
+    document.querySelectorAll('#tbody-patient-appointments tr[id^="appt-row-"]').forEach(row => {
+      const id = row.getAttribute('data-id') || row.id.replace('appt-row-', '');
+      if (!patientAppointmentsCache[id]) {
+        patientAppointmentsCache[id] = {
+          id: id,
+          ref: row.getAttribute('data-ref') || '',
+          service: row.getAttribute('data-service') || '',
+          status: row.getAttribute('data-status') || '',
+          queue_number: row.getAttribute('data-queue') || null,
+          preferred_date: row.getAttribute('data-date-iso') || '',
+          preferred_date_display: row.getAttribute('data-date') || '',
+          preferred_time: row.getAttribute('data-time') || '',
+          is_checked_in: row.getAttribute('data-checked-in') === 'true'
+        };
+      }
+    });
+
+    // 3. Restore session-acknowledged notifications
+    try {
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(NOTIF_STORAGE_PREFIX)) {
+          notifiedCheckins.add(k.replace(NOTIF_STORAGE_PREFIX, ''));
+        }
+      }
+    } catch(e) {}
+  }
+
+  function playPatientChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(587.33, now);
+      osc1.frequency.exponentialRampToValueAtTime(880.0, now + 0.12);
+
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(880.0, now + 0.12);
+      osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.28);
+
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(now);
+      osc1.stop(now + 0.12);
+      osc2.start(now + 0.12);
+      osc2.stop(now + 0.55);
+    } catch (e) {}
+  }
+
+  function renderStatusBadge(status, display) {
+    const s = (status || '').toUpperCase();
+    const label = display || s;
+    let cls = 'badge-pending';
+    if (s === 'VERIFIED') return `<span class="badge badge-primary">✓ Checked In</span>`;
+    if (s === 'CONFIRMED') return `<span class="badge badge-confirmed">✓ Confirmed &amp; Queued</span>`;
+    if (s === 'SERVING') return `<span class="badge badge-warning">● In Consultation</span>`;
+    if (s === 'COMPLETED') return `<span class="badge badge-completed">✓ Completed</span>`;
+    if (s === 'CANCELLED') return `<span class="badge badge-danger">Cancelled</span>`;
+    return `<span class="badge badge-pending">Under Review</span>`;
+  }
+
+  /* ========================================================
+     CALENDAR IMPLEMENTATION (Philippine Local Time, UTC+8)
+     ======================================================== */
+  function renderCalendar() {
+    const monthNames = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+    const titleEl = document.getElementById('calendar-month-year');
+    if (titleEl) {
+      titleEl.textContent = `${monthNames[currentCalMonth]} ${currentCalYear}`;
+    }
+
+    const grid = document.getElementById('calendar-days-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const firstDayIndex = new Date(currentCalYear, currentCalMonth, 1).getDay();
+    const totalDays = new Date(currentCalYear, currentCalMonth + 1, 0).getDate();
+    const prevMonthDays = new Date(currentCalYear, currentCalMonth, 0).getDate();
+
+    // Map all patient visits by date string 'YYYY-MM-DD'
+    const visitsByDate = {};
+    Object.values(patientAppointmentsCache).forEach(appt => {
+      if (!appt.preferred_date) return;
+      const dateStr = appt.preferred_date; // 'YYYY-MM-DD'
+      if (!visitsByDate[dateStr]) visitsByDate[dateStr] = [];
+      visitsByDate[dateStr].push(appt);
+    });
+
+    // Spillover padding from previous month
+    for (let i = firstDayIndex - 1; i >= 0; i--) {
+      const dayNum = prevMonthDays - i;
+      const padCell = document.createElement('div');
+      padCell.className = 'calendar-day-cell pad-day';
+      padCell.innerHTML = `<span style="opacity: 0.35; font-size: 0.78rem;">${dayNum}</span>`;
+      grid.appendChild(padCell);
+    }
+
+    // Days in current month
+    for (let day = 1; day <= totalDays; day++) {
+      const mStr = String(currentCalMonth + 1).padStart(2, '0');
+      const dStr = String(day).padStart(2, '0');
+      const dateIso = `${currentCalYear}-${mStr}-${dStr}`;
+
+      const isToday = (dateIso === TODAY_STR);
+      const isSelected = (dateIso === selectedVisitDate);
+      const visits = visitsByDate[dateIso] || [];
+      const hasVisits = visits.length > 0;
+
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `calendar-day-btn ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${hasVisits ? 'has-visits' : ''}`;
+      cell.setAttribute('data-date', dateIso);
+      cell.setAttribute('aria-label', `${monthNames[currentCalMonth]} ${day}, ${currentCalYear}${hasVisits ? ` (${visits.length} visit${visits.length > 1 ? 's' : ''})` : ''}`);
+
+      let indicatorHtml = '';
+      if (hasVisits) {
+        let dotColor = '#26745d'; // Default green for confirmed/checked in
+        if (visits.some(v => v.status === 'VERIFIED' || v.status === 'CONFIRMED')) {
+          dotColor = '#26745d';
+        } else if (visits.some(v => v.status === 'PENDING')) {
+          dotColor = '#d97706';
+        } else if (visits.some(v => v.status === 'COMPLETED')) {
+          dotColor = '#2563eb';
+        } else if (visits.every(v => v.status === 'CANCELLED')) {
+          dotColor = '#dc2626';
+        }
+
+        indicatorHtml = `
+          <div style="display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 2px;">
+            <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${dotColor};"></span>
+            ${visits.length > 1 ? `<span style="font-size: 0.65rem; font-weight: 700; color: ${dotColor};">${visits.length}</span>` : ''}
+          </div>
+        `;
+      }
+
+      cell.innerHTML = `
+        <span class="day-number" style="font-size: 0.86rem; ${isToday ? 'font-weight: 800; color: var(--coral);' : ''}">${day}</span>
+        ${indicatorHtml}
+      `;
+
+      cell.addEventListener('click', () => {
+        selectCalendarDate(dateIso);
+      });
+
+      grid.appendChild(cell);
+    }
+  }
+
+  function selectCalendarDate(dateIso) {
+    selectedVisitDate = dateIso;
+    renderCalendar();
+    renderSelectedDateVisits();
+  }
+
+  function goToToday() {
+    currentCalYear = parseInt(todayParts[0], 10);
+    currentCalMonth = parseInt(todayParts[1], 10) - 1;
+    selectedVisitDate = TODAY_STR;
+    renderCalendar();
+    renderSelectedDateVisits();
+  }
+
+  function navigateCalendarMonth(offset) {
+    currentCalMonth += offset;
+    if (currentCalMonth < 0) {
+      currentCalMonth = 11;
+      currentCalYear -= 1;
+    } else if (currentCalMonth > 11) {
+      currentCalMonth = 0;
+      currentCalYear += 1;
+    }
+    renderCalendar();
+  }
+
+  /* ========================================================
+     SELECTED DATE VISIT CARDS DISPLAY
+     ======================================================== */
+  function renderSelectedDateVisits() {
+    const container = document.getElementById('selected-date-cards-container');
+    const heading = document.getElementById('selected-date-heading');
+    const badge = document.getElementById('selected-date-badge');
+    const countBadge = document.getElementById('selected-date-count-badge');
+    if (!container) return;
+
+    const isToday = (selectedVisitDate === TODAY_STR);
+
+    // Format human readable date
+    let formattedDisplay = selectedVisitDate;
+    try {
+      const parts = selectedVisitDate.split('-');
+      const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      formattedDisplay = dt.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    } catch (e) {}
+
+    if (heading) {
+      heading.textContent = isToday ? `Today — ${formattedDisplay}` : formattedDisplay;
+    }
+    if (badge) {
+      badge.textContent = isToday ? "Today's Scheduled Visits" : "Selected Date Visits";
+    }
+
+    // Retrieve visits strictly assigned to selectedVisitDate
+    const visits = Object.values(patientAppointmentsCache).filter(appt => appt.preferred_date === selectedVisitDate);
+
+    if (countBadge) {
+      countBadge.textContent = `${visits.length} Visit${visits.length !== 1 ? 's' : ''}`;
+    }
+
+    if (visits.length === 0) {
+      if (isToday) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 2.25rem 1.25rem; color: var(--muted); background: #ffffff; border: 1px dashed var(--border); border-radius: var(--radius-md);">
+            <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">☀️</div>
+            <h4 style="font-family: var(--font-serif); color: var(--primary); font-size: 1.1rem; margin-bottom: 0.35rem;">You have no scheduled visits today.</h4>
+            <p style="font-size: 0.84rem; margin: 0 auto 1.25rem; max-width: 340px; line-height: 1.5;">
+              You do not have any dental consultations on today's clinic schedule. Click below to request a new checkup or procedure.
+            </p>
+            <button type="button" class="btn btn-sm btn-coral" onclick="openBookingModalForSelectedDate('${selectedVisitDate}')">
+              <i data-lucide="calendar-plus" style="width: 14px; height: 14px;"></i> + Request Appointment
+            </button>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 2.25rem 1.25rem; color: var(--muted); background: #ffffff; border: 1px dashed var(--border); border-radius: var(--radius-md);">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📅</div>
+            <h4 style="font-family: var(--font-serif); color: var(--primary); font-size: 1.1rem; margin-bottom: 0.35rem;">No visits scheduled for this date.</h4>
+            <p style="font-size: 0.84rem; margin: 0 auto 1.25rem; max-width: 340px; line-height: 1.5;">
+              You have no appointments booked on ${formattedDisplay}.
+            </p>
+            <button type="button" class="btn btn-sm btn-outline" onclick="openBookingModalForSelectedDate('${selectedVisitDate}')">
+              <i data-lucide="calendar-plus" style="width: 14px; height: 14px;"></i> + Book on this Date
+            </button>
+          </div>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    // Render clean individual cards for each visit on this date
+    let cardsHtml = '';
+    visits.forEach(v => {
+      const isCheckedIn = (v.verification_timestamp || v.status === 'VERIFIED' || v.status === 'CONFIRMED' || v.status === 'SERVING' || v.status === 'COMPLETED');
+      const checkedInBadge = isCheckedIn ? `
+        <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: #166534; font-weight: 600; background: #dcfce7; padding: 0.25rem 0.55rem; border-radius: 6px; width: fit-content; margin-top: 0.45rem;">
+          <span style="font-size: 0.85rem;">✓</span> Arrival Checked In ${v.verification_time_display ? `(${v.verification_time_display})` : ''}
+        </div>
+      ` : '';
+
+      const queueBadge = v.queue_number ? `
+        <div style="font-size: 0.82rem; font-weight: 800; color: var(--coral); background: #fff4ed; border: 1px solid #ffd8bf; padding: 0.2rem 0.55rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.3rem;">
+          <span>Queue Ticket:</span> <strong>#${v.queue_number}</strong>
+        </div>
+      ` : '';
+
+      let qrButton = '';
+      if (v.qr_token) {
+        qrButton = `
+          <button type="button" class="btn btn-sm btn-secondary" onclick="showQR('${v.qr_token}', '${v.id}')" style="font-size: 0.78rem; padding: 0.35rem 0.75rem;">
+            <i data-lucide="qr-code" style="width: 14px; height: 14px;"></i> View QR Code
+          </button>
+        `;
+      }
+
+      let cancelBtn = '';
+      if (v.status === 'PENDING') {
+        cancelBtn = `
+          <button type="button" class="btn btn-sm btn-outline" onclick="cancelMyAppointment('${v.id}')" style="color: var(--error); border-color: #fecaca; font-size: 0.76rem; padding: 0.35rem 0.65rem;">
+            Cancel Request
+          </button>
+        `;
+      }
+
+      cardsHtml += `
+        <div class="visit-card" style="background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.15rem; margin-bottom: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.6rem; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 0.75rem; font-family: monospace; color: var(--muted); margin-bottom: 0.15rem;">
+                REF: <strong style="color: var(--primary);">${escapeHtml(v.ref)}</strong>
+              </div>
+              <h4 style="font-family: var(--font-serif); font-size: 1.05rem; color: var(--primary); margin: 0; font-weight: 700;">
+                ${escapeHtml(v.service)}
+              </h4>
+            </div>
+            <div>
+              ${renderStatusBadge(v.status, v.status_display)}
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; font-size: 0.84rem;">
+            <div>
+              <span style="color: var(--muted); font-size: 0.76rem; display: block;">Scheduled Slot:</span>
+              <strong style="color: var(--text);">${escapeHtml(v.preferred_time || 'Not specified')}</strong>
+            </div>
+            <div>
+              <span style="color: var(--muted); font-size: 0.76rem; display: block;">Attending Dentist:</span>
+              <strong style="color: var(--text);">${escapeHtml(v.dentist_name || 'Assigned upon confirmation')}</strong>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            ${queueBadge}
+            ${checkedInBadge}
+          </div>
+
+          ${v.notes ? `<div style="font-size: 0.78rem; color: var(--muted); margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px dashed var(--border); font-style: italic;">Notes: "${escapeHtml(v.notes)}"</div>` : ''}
+
+          <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9;">
+            ${cancelBtn}
+            ${qrButton}
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML = cardsHtml;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function openBookingModalForSelectedDate(dateIso) {
+    const modal = document.getElementById('modal-book-visit');
+    const dateInput = document.getElementById('patient-date-input');
+    if (dateIso && dateInput) {
+      dateInput.value = dateIso;
+    }
+    if (modal) modal.classList.add('open');
+  }
+
+  /* ========================================================
+     APPOINTMENT TABLE DATE-BASED FILTERING
+     ======================================================== */
+  function filterAppointmentTable(period) {
+    activeApptFilter = period;
+
+    // Update active pill styling
+    document.querySelectorAll('.btn-filter-appt').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-filter') === period);
+    });
+
+    const tbody = document.getElementById('tbody-patient-appointments');
+    const emptyState = document.getElementById('table-filter-empty-state');
+    const pager = document.getElementById('pager-patient-appointments');
+    if (!tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll('tr[id^="appt-row-"]'));
+    let visibleCount = 0;
+
+    rows.forEach(r => {
+      const rowPeriod = r.getAttribute('data-period');
+      const match = (period === 'all' || rowPeriod === period);
+      if (match) {
+        r.style.display = '';
+        visibleCount++;
+      } else {
+        r.style.display = 'none';
+      }
+    });
+
+    if (visibleCount === 0) {
+      if (emptyState) {
+        emptyState.style.display = 'block';
+        const title = document.getElementById('table-filter-empty-title');
+        const desc = document.getElementById('table-filter-empty-desc');
+        if (period === 'today') {
+          if (title) title.textContent = "You have no appointments scheduled today.";
+          if (desc) desc.textContent = "There are no visits booked for today. Click below to request a new consultation.";
+        } else if (period === 'upcoming') {
+          if (title) title.textContent = "No upcoming appointments scheduled.";
+          if (desc) desc.textContent = "You have no appointments booked for future dates.";
+        } else if (period === 'past') {
+          if (title) title.textContent = "No past appointment history.";
+          if (desc) desc.textContent = "You do not have historical consultation records on file.";
+        } else {
+          if (title) title.textContent = "No appointments found.";
+          if (desc) desc.textContent = "You have not booked any appointments yet.";
+        }
+      }
+      if (pager) pager.style.display = 'none';
+    } else {
+      if (emptyState) emptyState.style.display = 'none';
+    }
+  }
+
+  /* ========================================================
+     APPOINTMENT QR CODE MODAL
+     ======================================================== */
+  function updateModalQRStatus(appt) {
+    if (!appt) return;
+    const statusBadge = document.getElementById('qr-modal-status-badge');
+    const queueBox = document.getElementById('qr-modal-queue-box');
+    const queueVal = document.getElementById('qr-modal-queue-val');
+    const refHeader = document.getElementById('qr-modal-ref-header');
+    const refInfo = document.getElementById('qr-modal-ref-info');
+
+    if (refHeader && appt.ref) {
+      refHeader.textContent = `Ref: ${appt.ref} • ${appt.service || 'Dental Consultation'}`;
+    }
+    if (refInfo && (appt.preferred_date_display || appt.preferred_date || appt.date)) {
+      refInfo.textContent = `Scheduled: ${appt.preferred_date_display || appt.preferred_date || appt.date} (${appt.preferred_time || ''})`;
+    }
+
+    if (statusBadge) {
+      statusBadge.innerHTML = renderStatusBadge(appt.status, appt.status_display);
+    }
+
+    if (queueBox && queueVal) {
+      if (appt.queue_number) {
+        queueVal.textContent = `#${appt.queue_number}`;
+        queueBox.style.display = 'block';
+      } else {
+        queueBox.style.display = 'none';
+      }
+    }
+  }
+
+  function showQR(token, apptId) {
+    currentQRToken = token;
+    currentQRApptId = apptId ? String(apptId) : null;
+    const container = document.getElementById('qrcode-container');
+    if (!container) return;
+    container.innerHTML = '';
+    container.style.background = '#ffffff';
+    container.style.padding = '20px';
+    container.style.borderRadius = '8px';
+    container.style.width = 'fit-content';
+    new QRCode(container, {
+      text: token,
+      width: 230,
+      height: 230,
+      colorDark: "#000000",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    if (apptId && patientAppointmentsCache[apptId]) {
+      updateModalQRStatus(patientAppointmentsCache[apptId]);
+    } else {
+      const row = document.getElementById(`appt-row-${apptId}`);
+      if (row) {
+        updateModalQRStatus({
+          ref: row.getAttribute('data-ref') || '',
+          service: row.getAttribute('data-service') || 'General Visit',
+          status: row.getAttribute('data-status') || 'PENDING',
+          status_display: row.getAttribute('data-status') || 'Pending Review',
+          queue_number: row.getAttribute('data-queue') || null,
+          preferred_date: row.getAttribute('data-date') || '',
+          preferred_time: row.getAttribute('data-time') || ''
+        });
+      }
+    }
+
+    document.getElementById('qr-modal').classList.add('open');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function closeQRModal() {
+    const modal = document.getElementById('qr-modal');
+    if (modal) modal.classList.remove('open');
+    currentQRApptId = null;
+  }
+
+  function downloadQR() {
+    const container = document.getElementById('qrcode-container');
+    const src = container ? (container.querySelector('canvas') || container.querySelector('img')) : null;
+    if (!src) return;
+    const size = 256, margin = 48;
+    const out = document.createElement('canvas');
+    out.width = out.height = size + margin * 2;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.imageSmoothingEnabled = false;
+    const draw = () => {
+      ctx.drawImage(src, margin, margin, size, size);
+      const link = document.createElement('a');
+      link.download = `rombines-appointment-qr-${currentQRToken ? currentQRToken.substring(0,8) : 'code'}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+    };
+    if (src.tagName === 'IMG' && !src.complete) src.onload = draw; else draw();
+  }
+
+  function updateAppointmentRowDOM(appt) {
+    const row = document.getElementById(`appt-row-${appt.id}`);
+    if (!row) return;
+
+    row.setAttribute('data-status', appt.status);
+    row.setAttribute('data-queue', appt.queue_number || '');
+    row.setAttribute('data-checked-in', appt.is_checked_in ? 'true' : 'false');
+
+    const statusCell = document.getElementById(`appt-status-cell-${appt.id}`);
+    if (statusCell) {
+      let checkinSub = '';
+      if (appt.verification_time_display) {
+        checkinSub = `<div style="font-size: 0.72rem; color: #166534; margin-top: 0.2rem;">Checked in ${escapeHtml(appt.verification_time_display)}</div>`;
+      }
+      statusCell.innerHTML = renderStatusBadge(appt.status, appt.status_display) + checkinSub;
+    }
+
+    const refCell = document.getElementById(`appt-ref-cell-${appt.id}`);
+    if (refCell) {
+      let queueHtml = '';
+      if (appt.queue_number) {
+        queueHtml = `<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: #${appt.queue_number}</strong></small>`;
+      }
+      const qrHtml = appt.qr_token ? `<small style="color:var(--muted);" class="qr-token-label">QR: ${appt.qr_token.substring(0,12)}...</small><br>` : '';
+      refCell.innerHTML = `<code>${escapeHtml(appt.ref)}</code><br>${qrHtml}${queueHtml}`;
+    }
+
+    const dentistCell = document.getElementById(`appt-dentist-cell-${appt.id}`);
+    if (dentistCell && appt.dentist_name) {
+      dentistCell.innerHTML = `<strong>Dr. ${escapeHtml(appt.dentist_name.replace('Dr. ', ''))}</strong>`;
+    }
+
+    const actionCell = document.getElementById(`appt-action-cell-${appt.id}`);
+    if (actionCell) {
+      let cancelBtn = '';
+      if (appt.status === 'PENDING') {
+        cancelBtn = `<button type="button" class="btn btn-sm btn-outline btn-cancel-request" style="color: var(--error); border-color: #fecaca; font-size: 0.75rem; padding: 0.2rem 0.5rem;" onclick="cancelMyAppointment('${appt.id}')">Cancel Request</button>`;
+      }
+      let qrBtn = '';
+      if (appt.qr_token) {
+        qrBtn = `<button type="button" class="btn btn-sm btn-secondary" onclick="showQR('${appt.qr_token}', '${appt.id}')"><i data-lucide="qr-code" style="width: 14px; height: 14px;"></i> View QR</button>`;
+      }
+      actionCell.innerHTML = `<div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start;">${qrBtn}${cancelBtn}</div>`;
+    }
+
+    row.classList.remove('row-live-highlight');
+    void row.offsetWidth;
+    row.classList.add('row-live-highlight');
+
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function prependAppointmentRow(appt) {
+    const tbody = document.getElementById('tbody-patient-appointments');
+    if (!tbody) return;
+    const emptyRow = tbody.querySelector('.empty-row');
+    if (emptyRow) emptyRow.remove();
+
+    const tr = document.createElement('tr');
+    tr.id = `appt-row-${appt.id}`;
+    tr.setAttribute('data-id', appt.id);
+    tr.setAttribute('data-ref', appt.ref);
+    tr.setAttribute('data-service', appt.service);
+    tr.setAttribute('data-status', appt.status);
+    tr.setAttribute('data-queue', appt.queue_number || '');
+    tr.setAttribute('data-date', appt.preferred_date_display || appt.preferred_date || '');
+    tr.setAttribute('data-date-iso', appt.preferred_date || '');
+    tr.setAttribute('data-time', appt.preferred_time || '');
+    tr.setAttribute('data-period', appt.is_today ? 'today' : (appt.is_upcoming ? 'upcoming' : 'past'));
+    tr.setAttribute('data-checked-in', appt.is_checked_in ? 'true' : 'false');
+    tr.classList.add('row-live-highlight');
+
+    let queueHtml = '';
+    if (appt.queue_number) {
+      queueHtml = `<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: #${appt.queue_number}</strong></small>`;
+    }
+    const qrHtml = appt.qr_token ? `<small style="color:var(--muted);" class="qr-token-label">QR: ${appt.qr_token.substring(0,12)}...</small><br>` : '';
+
+    let cancelBtn = '';
+    if (appt.status === 'PENDING') {
+      cancelBtn = `<button type="button" class="btn btn-sm btn-outline btn-cancel-request" style="color: var(--error); border-color: #fecaca; font-size: 0.75rem; padding: 0.2rem 0.5rem;" onclick="cancelMyAppointment('${appt.id}')">Cancel Request</button>`;
+    }
+    let qrBtn = '';
+    if (appt.qr_token) {
+      qrBtn = `<button type="button" class="btn btn-sm btn-secondary" onclick="showQR('${appt.qr_token}', '${appt.id}')"><i data-lucide="qr-code" style="width: 14px; height: 14px;"></i> View QR</button>`;
+    }
+
+    let dateBadge = '';
+    if (appt.is_today) {
+      dateBadge = '<span class="badge" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.68rem; font-weight: 700;">● Today</span>';
+    } else if (appt.is_upcoming) {
+      dateBadge = '<span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.68rem;">Upcoming</span>';
+    } else {
+      dateBadge = '<span class="badge" style="background: #f3f4f6; color: #4b5563; font-size: 0.68rem;">Past Visit</span>';
+    }
+
+    tr.innerHTML = `
+      <td id="appt-ref-cell-${appt.id}">
+        <code>${escapeHtml(appt.ref)}</code><br>
+        ${qrHtml}${queueHtml}
+      </td>
+      <td><strong>${escapeHtml(appt.service)}</strong></td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.2rem;">
+          <strong>${escapeHtml(appt.preferred_date_display || appt.preferred_date)}</strong>
+          ${dateBadge}
+        </div>
+        <div style="font-size: 0.78rem; color: var(--muted);">${escapeHtml(appt.preferred_time || '')}</div>
+      </td>
+      <td id="appt-dentist-cell-${appt.id}">
+        <strong>${escapeHtml(appt.dentist_name || 'Assigned upon confirmation')}</strong>
+      </td>
+      <td id="appt-status-cell-${appt.id}">${renderStatusBadge(appt.status, appt.status_display)}</td>
+      <td id="appt-action-cell-${appt.id}">
+        <div style="display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start;">
+          ${qrBtn}${cancelBtn}
+        </div>
+      </td>
+    `;
+
+    tbody.insertBefore(tr, tbody.firstChild);
+    if (window.lucide) lucide.createIcons();
+  }
+
+  /* ========================================================
+     REAL-TIME POLLING & QR VISIT NOTIFICATION
+     ======================================================== */
+  async function fetchPatientLiveUpdates(isManual = false) {
+    try {
+      const res = await fetch('/appointments/api/patient-live-updates/', {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.status !== 'ok') return;
+
+      // Update counters
+      if (data.stats) {
+        const elConf = document.getElementById('stat-confirmed-count');
+        const elPend = document.getElementById('stat-pending-count');
+        const elRec = document.getElementById('stat-records-count');
+        const elToday = document.getElementById('stat-today-count');
+        if (elConf && data.stats.confirmed_appointments !== undefined) elConf.textContent = data.stats.confirmed_appointments;
+        if (elPend && data.stats.pending_appointments !== undefined) elPend.textContent = data.stats.pending_appointments;
+        if (elRec && data.stats.records_count !== undefined) elRec.textContent = data.stats.records_count;
+        if (elToday && data.stats.today_appointments_count !== undefined) elToday.textContent = data.stats.today_appointments_count;
+
+        const fAll = document.getElementById('count-filter-all');
+        const fToday = document.getElementById('count-filter-today');
+        const fUp = document.getElementById('count-filter-upcoming');
+        const fPast = document.getElementById('count-filter-past');
+        if (fAll && data.appointments) fAll.textContent = data.appointments.length;
+        if (fToday && data.stats.today_appointments_count !== undefined) fToday.textContent = data.stats.today_appointments_count;
+        if (fUp && data.stats.upcoming_appointments_count !== undefined) fUp.textContent = data.stats.upcoming_appointments_count;
+        if (fPast && data.stats.past_appointments_count !== undefined) fPast.textContent = data.stats.past_appointments_count;
+      }
+
+      if (!Array.isArray(data.appointments)) return;
+
+      let checkinAlertTriggered = false;
+
+      data.appointments.forEach(appt => {
+        const apptId = String(appt.id);
+        const prev = patientAppointmentsCache[apptId];
+
+        patientAppointmentsCache[apptId] = {
+          id: appt.id,
+          ref: appt.ref,
+          service: appt.service,
+          status: appt.status,
+          status_display: appt.status_display,
+          queue_number: appt.queue_number,
+          qr_token: appt.qr_token,
+          dentist_name: appt.dentist_name,
+          preferred_date: appt.preferred_date,
+          preferred_date_display: appt.preferred_date_display,
+          preferred_date_full: appt.preferred_date_full,
+          preferred_time: appt.preferred_time,
+          notes: appt.notes,
+          is_today: appt.is_today,
+          is_upcoming: appt.is_upcoming,
+          is_past: appt.is_past,
+          is_checked_in: appt.is_checked_in,
+          checkin_message: appt.checkin_message,
+          verification_timestamp: appt.verification_timestamp,
+          verification_time_display: appt.verification_time_display
+        };
+
+        // QR Code Check-in Verification Notification
+        if (appt.is_checked_in) {
+          const notifKey = `checkin_${appt.id}_${appt.verification_timestamp || appt.status}`;
+          if (!notifiedCheckins.has(notifKey)) {
+            notifiedCheckins.add(notifKey);
+            try { sessionStorage.setItem(NOTIF_STORAGE_PREFIX + notifKey, '1'); } catch(e){}
+
+            // Prompt notification message explicitly required:
+            // "Your visit has been checked in successfully. Your clinic visit for [appointment date] at [appointment time] has been recorded."
+            const checkinText = appt.checkin_message || `Your visit has been checked in successfully. Your clinic visit for ${appt.preferred_date_full || appt.preferred_date_display} at ${appt.preferred_time} has been recorded.`;
+
+            if (window.showLiveToast) {
+              showLiveToast("Visit Checked In Successfully ✓", checkinText, "success", 9000);
+            }
+            playPatientChime();
+
+            const banner = document.getElementById('calendar-checkin-alert');
+            const bodyEl = document.getElementById('calendar-checkin-alert-body');
+            if (banner && bodyEl) {
+              bodyEl.textContent = checkinText;
+              banner.style.display = 'block';
+            }
+            checkinAlertTriggered = true;
+          }
+        }
+
+        const existingRow = document.getElementById(`appt-row-${apptId}`);
+        if (!existingRow) {
+          prependAppointmentRow(appt);
+        } else {
+          updateAppointmentRowDOM(appt);
+        }
+
+        if (currentQRApptId === apptId) {
+          updateModalQRStatus(appt);
+        }
+      });
+
+      // Synchronize Calendar & Selected Date Cards immediately
+      renderCalendar();
+      renderSelectedDateVisits();
+
+      if (isManual && !checkinAlertTriggered && window.showLiveToast) {
+        showLiveToast("Synced", "All visits, appointments, and schedules are up to date.", "info", 2000);
+      }
+    } catch (err) {
+      console.error("Patient live updates error:", err);
+    }
+  }
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function cancelMyAppointment(apptId) {
+    if (!confirm("Are you sure you want to cancel this appointment request?")) return;
+    fetch(`/appointments/${apptId}/status/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ status: "CANCELLED", cancellation_reason: "Cancelled by patient via portal." })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        if (window.showLiveToast) {
+          showLiveToast("Appointment Cancelled", "Your appointment request has been cancelled.", "info");
+        }
+        fetchPatientLiveUpdates(true);
+      } else {
+        if (window.showLiveToast) {
+          showLiveToast("Cancellation Failed", data.message || "Failed to cancel request.", "error");
+        } else {
+          alert(data.message || "Failed to cancel request.");
+        }
+      }
+    })
+    .catch(() => {
+      if (window.showLiveToast) {
+        showLiveToast("Network Error", "Unable to connect to clinic server.", "error");
+      } else {
+        alert("Network error.");
+      }
+    });
+  }
+
+  // Booking Form & Visual Selectors
+  function initImageCardSelector(gridId, selectId, triggerId) {
+    const grid = document.getElementById(gridId);
+    const select = document.getElementById(selectId);
+    const trigger = triggerId ? document.getElementById(triggerId) : null;
+    if (!grid || !select) return;
+
+    const cards = grid.querySelectorAll('.image-select-card');
+
+    function syncTrigger(card) {
+      if (!trigger || !card) return;
+      const img = card.querySelector('img');
+      const title = card.querySelector('.card-title');
+      const badge = card.querySelector('.card-badge');
+      const desc = card.querySelector('.card-desc');
+      const tImg = trigger.querySelector('.custom-select-trigger-img');
+      const tTitle = trigger.querySelector('.custom-select-trigger-title');
+      const tBadge = trigger.querySelector('.custom-select-trigger-badge');
+      const tDesc = trigger.querySelector('.custom-select-trigger-desc');
+      if (tImg && img) {
+        tImg.src = img.src;
+        tImg.alt = img.alt;
+      }
+      if (tTitle && title) tTitle.textContent = title.textContent.trim();
+      if (tDesc && desc) tDesc.textContent = desc.textContent.trim();
+      if (tBadge && badge) {
+        tBadge.textContent = badge.textContent.trim();
+        tBadge.style.background = '#edf4f0';
+        tBadge.style.color = '#3e7774';
+      }
+    }
+
+    if (trigger) {
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = grid.style.display !== 'none';
+        grid.style.display = isOpen ? 'none' : 'block';
+        trigger.setAttribute('aria-expanded', !isOpen);
+        trigger.classList.toggle('active', !isOpen);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!trigger.contains(e.target) && !grid.contains(e.target)) {
+          grid.style.display = 'none';
+          trigger.setAttribute('aria-expanded', 'false');
+          trigger.classList.remove('active');
+        }
+      });
+    }
+
+    cards.forEach(card => {
+      card.addEventListener('click', () => {
+        cards.forEach(c => {
+          c.classList.remove('selected');
+          c.setAttribute('aria-checked', 'false');
+          c.setAttribute('aria-selected', 'false');
+        });
+        card.classList.add('selected');
+        card.setAttribute('aria-checked', 'true');
+        card.setAttribute('aria-selected', 'true');
+        select.value = card.dataset.value;
+        select.dispatchEvent(new Event('change'));
+        syncTrigger(card);
+        if (trigger) {
+          grid.style.display = 'none';
+          trigger.setAttribute('aria-expanded', 'false');
+          trigger.classList.remove('active');
+        }
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          card.click();
+        }
+      });
+    });
+
+    select.addEventListener('change', () => {
+      let matchedCard = null;
+      cards.forEach(c => {
+        const isMatch = (c.dataset.value === select.value || (select.value && select.value.indexOf(c.dataset.value) !== -1));
+        c.classList.toggle('selected', isMatch);
+        c.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+        c.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        if (isMatch) matchedCard = c;
+      });
+      if (matchedCard) syncTrigger(matchedCard);
+    });
+
+    const initialCard = grid.querySelector('.image-select-card.selected') || cards[0];
+    if (initialCard) syncTrigger(initialCard);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initPatientCache();
+    initImageCardSelector('grid-patient-service', 'patient-booking-service', 'patient-booking-trigger');
+
+    // Date picker min setting
+    const dateInput = document.getElementById("patient-date-input");
+    if (dateInput) {
+      dateInput.min = TODAY_STR;
+    }
+
+    // Render calendar & today's visits immediately
+    renderCalendar();
+    renderSelectedDateVisits();
+
+    // Table Pager
+    if (typeof initClientTablePager === 'function') {
+      initClientTablePager('tbody-patient-appointments', 'pager-patient-appointments', 5);
+      initClientTablePager('tbody-patient-records', 'pager-patient-records', 5);
+    }
+
+    // Start Real-Time Live Updates polling (every 2.5 seconds)
+    fetchPatientLiveUpdates(false);
+    patientPollTimer = setInterval(() => fetchPatientLiveUpdates(false), 2500);
+
+    // Booking submission listener
+    const bookingForm = document.getElementById('form-patient-booking');
+    if (bookingForm) {
+      bookingForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-submit-booking');
+        const alertBox = document.getElementById('patient-booking-alert');
+        btn.disabled = true;
+        btn.textContent = "Submitting...";
+
+        const serviceVal = this.service.value;
+
+        // Closed Sundays check
+        if (this.preferred_date.value) {
+          const selectedDay = new Date(this.preferred_date.value + 'T00:00:00').getDay();
+          if (selectedDay === 0) {
+            btn.disabled = false;
+            btn.textContent = "Submit Request";
+            alertBox.className = "alert-banner alert-error";
+            alertBox.textContent = "Rombines Dental Clinic is closed on Sundays. Please select a date from Monday to Saturday.";
+            alertBox.style.display = "block";
+            return;
+          }
+        }
+
+        const payload = {
+          service: serviceVal,
+          preferred_date: this.preferred_date.value,
+          preferred_time: this.preferred_time.value,
+          notes: this.notes.value
+        };
+
+        fetch('/appointments/create/', {
+          method: "POST",
+          headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(data => {
+          btn.disabled = false;
+          btn.textContent = "Submit Request";
+          if (data.status === 'ok') {
+            document.getElementById('modal-book-visit').classList.remove('open');
+            bookingForm.reset();
+            if (alertBox) alertBox.style.display = "none";
+            if (window.showLiveToast) {
+              showLiveToast("Appointment Requested", data.message, "success", 6000);
+            }
+            if (data.appointment) {
+              patientAppointmentsCache[String(data.appointment.id)] = data.appointment;
+              prependAppointmentRow(data.appointment);
+              if (data.appointment.qr_token) {
+                showQR(data.appointment.qr_token, data.appointment.id);
+              }
+            }
+            fetchPatientLiveUpdates(true);
+          } else {
+            alertBox.className = "alert-banner alert-error";
+            alertBox.textContent = data.message;
+            alertBox.style.display = "block";
+          }
+        })
+        .catch(() => {
+          btn.disabled = false;
+          btn.textContent = "Submit Request";
+          if (window.showLiveToast) {
+            showLiveToast("Error", "Error submitting request. Please try again.", "error");
+          } else {
+            alert("Error submitting request.");
+          }
+        });
+      });
+    }
+  });
+</script>
+{% endblock %}

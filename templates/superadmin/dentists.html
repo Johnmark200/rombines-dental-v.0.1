@@ -1,0 +1,238 @@
+{% extends 'superadmin/base.html' %}
+
+{% block title %}Dentist Management{% endblock %}
+{% block page_title %}Dentist Management & Duty Supervision{% endblock %}
+
+{% block header_actions %}
+  <button type="button" class="btn btn-primary btn-sm" onclick="openModal('createDentistModal')">
+    <i data-lucide="user-plus"></i>
+    <span>Add Dentist</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- Summary Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Total Dentists</div>
+      <div class="stat-value">{{ total_count }}</div>
+      <div class="stat-sub">Clinical Practitioners</div>
+    </div>
+    <div class="stat-icon teal">
+      <i data-lucide="stethoscope"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">On Duty Now</div>
+      <div class="stat-value" style="color:var(--secondary);">{{ on_duty_count }}</div>
+      <div class="stat-sub">Available for Patient Care</div>
+    </div>
+    <div class="stat-icon green">
+      <i data-lucide="check-circle-2"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Active Credentials</div>
+      <div class="stat-value">{{ active_count }}</div>
+      <div class="stat-sub">Authorized System Users</div>
+    </div>
+    <div class="stat-icon blue">
+      <i data-lucide="shield-check"></i>
+    </div>
+  </div>
+</div>
+
+<!-- Dentist Table Card -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <i data-lucide="stethoscope"></i>
+      <span>Clinical Dentists Roster</span>
+    </h2>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Dentist</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Duty Status</th>
+            <th>Current Patient</th>
+            <th>Total Caseload</th>
+            <th>Account</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in dentists %}
+          <tr>
+            <td>
+              <div style="font-weight:600; color:var(--primary);">Dr. {{ d.get_full_name|default:d.username }}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">@{{ d.username }}</div>
+            </td>
+            <td>{{ d.email }}</td>
+            <td>{{ d.phone|default:"None listed" }}</td>
+            <td>
+              <form method="POST" action="{% url 'superadmin_toggle_dentist_duty' d.id %}" style="display:inline;">
+                {% csrf_token %}
+                {% if d.is_on_duty and d.status == 'active' %}
+                  <button type="submit" class="btn btn-sm btn-outline" style="border-color:#bfe3d1; background:var(--success-bg); color:var(--success);" title="Click to set Off Duty">
+                    <i data-lucide="sun" style="width:13px; height:13px;"></i>
+                    <span>On Duty</span>
+                  </button>
+                {% else %}
+                  <button type="submit" class="btn btn-sm btn-outline" style="color:var(--muted);" title="Click to set On Duty">
+                    <i data-lucide="moon" style="width:13px; height:13px;"></i>
+                    <span>Off Duty</span>
+                  </button>
+                {% endif %}
+              </form>
+            </td>
+            <td>
+              {% if d.active_consultation %}
+                <span class="badge badge-warning">
+                  <i data-lucide="activity" style="width:11px;height:11px;"></i>
+                  In Chair: {{ d.active_consultation.patient.get_full_name|default:d.active_consultation.patient.username }}
+                </span>
+              {% else %}
+                <span style="font-size:0.8rem; color:var(--muted);">None</span>
+              {% endif %}
+            </td>
+            <td>
+              <span style="font-weight:600;">{{ d.today_appointments }}</span> today / {{ d.total_appointments }} all-time
+            </td>
+            <td>
+              {% if d.status == 'active' %}
+                <span class="badge badge-success">Active</span>
+              {% else %}
+                <span class="badge badge-danger">Deactivated</span>
+              {% endif %}
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="openModal('editDentistModal_{{ d.id }}')" title="Edit Dentist Details">
+                <i data-lucide="edit-2"></i>
+              </button>
+
+              <form method="POST" action="{% url 'superadmin_toggle_dentist_status' d.id %}" style="display:inline;" onsubmit="return confirm('Are you sure you want to {% if d.status == 'active' %}deactivate{% else %}activate{% endif %} this dentist account?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm {% if d.status == 'active' %}btn-outline{% else %}btn-secondary{% endif %}" title="Toggle Active Status">
+                  {% if d.status == 'active' %}
+                    <i data-lucide="user-x" style="color:var(--error);"></i>
+                  {% else %}
+                    <i data-lucide="user-check" style="color:#fff;"></i>
+                  {% endif %}
+                </button>
+              </form>
+            </td>
+          </tr>
+
+          <!-- Edit Dentist Modal -->
+          <div class="modal-overlay" id="editDentistModal_{{ d.id }}">
+            <div class="modal-card">
+              <div class="modal-header">
+                <h3 class="modal-title">Edit Dentist: Dr. {{ d.get_full_name|default:d.username }}</h3>
+                <button type="button" class="modal-close" onclick="closeModal('editDentistModal_{{ d.id }}')">&times;</button>
+              </div>
+              <form method="POST" action="{% url 'superadmin_update_dentist' d.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label>First Name</label>
+                      <input type="text" name="first_name" class="form-control" value="{{ d.first_name }}" required>
+                    </div>
+                    <div class="form-group">
+                      <label>Last Name</label>
+                      <input type="text" name="last_name" class="form-control" value="{{ d.last_name }}">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" class="form-control" value="{{ d.phone|default:'' }}">
+                  </div>
+
+                  <div class="form-group">
+                    <label>Reset Password (Optional - leave blank to keep unchanged)</label>
+                    <input type="password" name="new_password" class="form-control" placeholder="New temporary password">
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline" onclick="closeModal('editDentistModal_{{ d.id }}')">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          {% empty %}
+          <tr>
+            <td colspan="8" style="text-align:center; padding:3rem; color:var(--muted);">
+              No dentists registered. Click "Add Dentist" above to create an account.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Create Dentist Modal -->
+<div class="modal-overlay" id="createDentistModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">Add New Clinical Dentist</h3>
+      <button type="button" class="modal-close" onclick="closeModal('createDentistModal')">&times;</button>
+    </div>
+    <form method="POST" action="{% url 'superadmin_create_dentist' %}">
+      {% csrf_token %}
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>First Name *</label>
+            <input type="text" name="first_name" class="form-control" required placeholder="e.g. John">
+          </div>
+          <div class="form-group">
+            <label>Last Name</label>
+            <input type="text" name="last_name" class="form-control" placeholder="e.g. Doe">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Username *</label>
+            <input type="text" name="username" class="form-control" required placeholder="e.g. drjohndoe">
+          </div>
+          <div class="form-group">
+            <label>Email Address *</label>
+            <input type="email" name="email" class="form-control" required placeholder="e.g. dentist@rombines.dental">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="text" name="phone" class="form-control" placeholder="e.g. 09181234567">
+        </div>
+
+        <div class="form-group">
+          <label>Temporary Password *</label>
+          <input type="password" name="password" class="form-control" required placeholder="Secure temporary password">
+          <small style="color:var(--muted); font-size:0.75rem;">Must be at least 8 characters with a mix of letters and numbers.</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('createDentistModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Dentist Account</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

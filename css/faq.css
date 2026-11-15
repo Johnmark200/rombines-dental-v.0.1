@@ -1,0 +1,487 @@
+/* ==========================================================================
+   Rombines Dental Clinic - Dedicated FAQ Stylesheet (Matching Design)
+   ========================================================================== */
+
+/* 1. Universal CSS Reset for FAQ Components */
+button.faq-pill-btn,
+button.faq-trigger-btn,
+button.faq-search-clear,
+button#faq-reset-btn {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+input.faq-search-input,
+input.faq-hero-search-input {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+/* 2. Top Hero Help Banner */
+.faq-hero-banner {
+  background: #e8f5f8;
+  padding: 4rem 1.5rem 3rem;
+  width: 100%;
+  border-bottom: 1px solid #dcebf0;
+}
+
+.faq-hero-title {
+  font-family: var(--font-sans, "Libre Franklin", sans-serif);
+  font-size: clamp(2rem, 3.5vw, 2.6rem);
+  font-weight: 700;
+  color: #102c3e;
+  line-height: 1.2;
+  margin: 0 0 1.5rem;
+  text-align: center;
+}
+
+.faq-hero-search-box {
+  position: relative;
+  max-width: 580px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1.5px solid #d0e4ea;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(16, 44, 62, 0.05);
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  transition: all 0.2s ease;
+}
+
+.faq-hero-search-box:focus-within {
+  border-color: #3e7774;
+  box-shadow: 0 0 0 3px rgba(62, 119, 116, 0.15), 0 6px 20px rgba(16, 44, 62, 0.08);
+}
+
+.faq-hero-search-input {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  font-size: 1.05rem !important;
+  color: #102c3e !important;
+  flex: 1;
+  width: 100%;
+}
+
+.faq-hero-search-input::placeholder {
+  color: #7b8e96;
+}
+
+.faq-hero-search-icon {
+  color: #53646b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.5rem;
+}
+
+.faq-hero-search-icon svg,
+.faq-hero-search-icon i {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
+}
+
+.faq-hero-search-clear {
+  margin-left: 0.5rem;
+  color: #7b8e96;
+  font-size: 0.95rem;
+  cursor: pointer;
+  padding: 0.2rem;
+  line-height: 1;
+}
+
+.faq-hero-pills-row {
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.faq-category-pills {
+  background: #ffffff;
+  border: 1.5px solid #d2e4ea;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(16, 44, 62, 0.05);
+  padding: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  max-width: 840px;
+  width: 100%;
+}
+
+.faq-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.95rem;
+  border-radius: 8px; /* Clean rectangular box with rounded corners */
+  border: 1.5px solid #e2edf0 !important;
+  background: #fbfdfd !important;
+  color: #1a3847 !important;
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.faq-pill-btn:hover {
+  border-color: #3e7774 !important;
+  color: #3e7774 !important;
+  background: #ffffff !important;
+  transform: translateY(-1px);
+}
+
+.faq-pill-btn.active {
+  background: #102c3e !important;
+  border-color: #102c3e !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(16, 44, 62, 0.2);
+  transform: none;
+}
+
+.faq-pill-badge {
+  display: none !important; /* Hide all numeric count badges */
+}
+
+@media (max-width: 640px) {
+  .faq-category-pills {
+    border-radius: 10px;
+    padding: 0.35rem;
+    gap: 0.3rem;
+  }
+  .faq-pill-btn {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.78rem;
+  }
+}
+
+/* 3. Main FAQ Page Content Container */
+.faq-clean-page-section {
+  width: 100%;
+  background: #ffffff;
+  padding-bottom: 5rem;
+}
+
+.faq-main-container {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.faq-section-heading {
+  font-family: var(--font-sans, "Libre Franklin", sans-serif);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #102c3e;
+  margin: 3.5rem 0 1.5rem;
+}
+
+/* 4. Featured Support Articles (3-Column Grid) */
+.faq-featured-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.75rem;
+}
+
+.faq-article-card {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease;
+}
+
+.faq-article-card:hover {
+  transform: translateY(-3px);
+}
+
+.faq-article-img-wrap {
+  width: 100%;
+  height: 175px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #edf5f8;
+  margin-bottom: 0.85rem;
+  box-shadow: 0 4px 14px rgba(16, 44, 62, 0.05);
+}
+
+.faq-article-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.faq-article-card:hover .faq-article-img-wrap img {
+  transform: scale(1.04);
+}
+
+.faq-article-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #102c3e;
+  margin: 0 0 0.35rem;
+  line-height: 1.3;
+}
+
+.faq-article-blurb {
+  font-size: 0.85rem;
+  color: #64747a;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* 5. FAQ Accordion Clean List */
+.faq-list-section {
+  margin-top: 1.5rem;
+}
+
+.faq-clean-accordion {
+  display: flex;
+  flex-direction: column;
+}
+
+.faq-item {
+  border-bottom: 1px solid #e2e8ea;
+  transition: background 0.15s ease;
+}
+
+.faq-trigger-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.35rem 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  gap: 1.25rem;
+}
+
+.faq-question-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #102c3e;
+  line-height: 1.35;
+  flex: 1;
+}
+
+.faq-icon-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64747a;
+  flex-shrink: 0;
+  transition: transform 0.25s ease, color 0.2s ease;
+}
+
+.faq-chevron-icon {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  transition: transform 0.25s ease;
+}
+
+.faq-item.expanded .faq-chevron-icon,
+.faq-trigger-btn.active .faq-chevron-icon {
+  transform: rotate(180deg);
+  color: #102c3e;
+}
+
+.faq-answer-panel {
+  display: none;
+  padding: 0 0 1.35rem 0;
+  color: #53646b;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.faq-answer-inner p {
+  margin: 0 0 0.75rem;
+}
+
+.faq-answer-inner ul {
+  margin: 0.5rem 0 0.85rem 1.25rem;
+  padding: 0;
+}
+
+.faq-answer-inner li {
+  margin-bottom: 0.35rem;
+}
+
+.faq-answer-inner strong {
+  color: #102c3e;
+}
+
+/* 6. Empty State */
+.faq-empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background: #f7fafb;
+  border: 1px dashed #d0e4ea;
+  border-radius: 12px;
+  margin: 2rem 0;
+}
+
+.faq-empty-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: #edf5f8;
+  color: #3e7774;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.faq-empty-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #102c3e;
+  margin: 0 0 0.35rem;
+}
+
+.faq-empty-copy {
+  font-size: 0.9rem;
+  color: #64747a;
+  max-width: 440px;
+  margin: 0 0 1rem;
+}
+
+/* 7. Talk to an expert Banner */
+.faq-expert-banner {
+  background: #d8edf1;
+  border-radius: 14px;
+  padding: 2.5rem 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-top: 4rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.faq-expert-content {
+  flex: 1;
+  min-width: 260px;
+}
+
+.faq-expert-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #102c3e;
+  margin: 0 0 0.4rem;
+  line-height: 1.2;
+}
+
+.faq-expert-subtitle {
+  font-size: 0.98rem;
+  color: #415760;
+  margin: 0 0 1.5rem;
+  line-height: 1.5;
+}
+
+.faq-expert-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.75rem;
+  border-radius: 6px;
+  background: #102c3e;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  transition: all 0.18s ease;
+  box-shadow: 0 2px 8px rgba(16, 44, 62, 0.12);
+}
+
+.faq-expert-btn:hover {
+  background: #1c455f;
+  transform: translateY(-1.5px);
+  box-shadow: 0 4px 14px rgba(16, 44, 62, 0.2);
+}
+
+.faq-expert-img-wrap {
+  flex-shrink: 0;
+  max-width: 260px;
+}
+
+.faq-expert-img-wrap img {
+  max-height: 175px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  border-radius: 8px;
+}
+
+/* 8. Floating Support Chat Bubble */
+.floating-chat-bubble {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #102c3e;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(16, 44, 62, 0.28);
+  cursor: pointer;
+  z-index: 1000;
+  transition: transform 0.2s ease, background 0.2s ease;
+  text-decoration: none;
+}
+
+.floating-chat-bubble:hover {
+  background: #1d4357;
+  transform: scale(1.08);
+}
+
+.floating-chat-bubble svg,
+.floating-chat-bubble i {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 860px) {
+  .faq-featured-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .faq-expert-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 2rem 1.5rem;
+  }
+  .faq-expert-img-wrap {
+    margin-top: 1rem;
+  }
+}

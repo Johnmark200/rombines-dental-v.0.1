@@ -1,0 +1,106 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}User & Role Management{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>User Accounts &amp; Role Management</h1>
+    <p>Administrative control for user creation, role assignment, and security activation states.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">All Clinic Accounts</h2>
+    <span style="font-size: 0.84rem; color: var(--muted);">{{ users.count }} total registered accounts</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="portal-table paginated-table" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Name / Username</th>
+          <th>Email Address</th>
+          <th>Assigned Role</th>
+          <th>Status</th>
+          <th>Phone</th>
+          <th>Date Joined</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <strong>{{ u.get_full_name|default:u.username }}</strong>
+              <div style="font-size: 0.76rem; color: var(--muted);">@{{ u.username }}</div>
+            </td>
+            <td>{{ u.email }}</td>
+            <td>
+              <span class="user-role-pill role-{{ u.role }}">{{ u.get_role_display }}</span>
+            </td>
+            <td>
+              <span class="badge badge-{{ u.status }}">{{ u.get_status_display }}</span>
+            </td>
+            <td style="font-size: 0.84rem;">{{ u.phone|default:"None" }}</td>
+            <td style="font-size: 0.8rem; color: var(--muted);">{{ u.date_joined|date:"M d, Y" }}</td>
+            <td>
+              {% if u != request.user %}
+                <button type="button" class="btn btn-sm btn-outline" onclick="toggleStatus('{{ u.id }}')">
+                  {% if u.status == 'active' %}Deactivate{% else %}Activate{% endif %}
+                </button>
+              {% else %}
+                <span style="font-size: 0.78rem; color: var(--muted);">(Current Admin)</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" style="text-align: center; color: var(--muted); padding: 2rem;">No user accounts found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function toggleStatus(userId) {
+    if (!confirm("Are you sure you want to change this account's status?")) return;
+    fetch(`/accounts/api/users/${userId}/toggle/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+        "Content-Type": "application/json"
+      }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        window.location.reload();
+      } else {
+        alert(data.message || "Failed to update account.");
+      }
+    })
+    .catch(() => alert("Network error."));
+  }
+</script>
+{% endblock %}

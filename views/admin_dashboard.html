@@ -1,0 +1,126 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="dash-banner">
+  <div>
+    <h1>Admin Dashboard</h1>
+    <p class="dash-subtitle">System overview, account management, and audit activity.</p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-primary" href="/api/dashboard/admin">Open Admin Dashboard</a>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="dash-card">
+    <h2>System Statistics</h2>
+    <div class="stat-grid">
+      <div class="stat"><span class="stat-value" id="stat-users">0</span><span class="stat-label">Active Users</span></div>
+      <div class="stat"><span class="stat-value" id="stat-patients">0</span><span class="stat-label">Patients</span></div>
+      <div class="stat"><span class="stat-value" id="stat-appointments">0</span><span class="stat-label">Appointments</span></div>
+      <div class="stat"><span class="stat-value" id="stat-records">0</span><span class="stat-label">Clinical Records</span></div>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>User &amp; Role Management</h2>
+    <p class="dash-note">Create, view, edit, deactivate, and manage roles for staff and dentists.</p>
+    <div class="dash-body">
+      <table class="data-table">
+        <thead><tr><th>Name</th><th>Email</th><th>Username</th><th>Role</th><th>Status</th><th>Created</th></tr></thead>
+        <tbody id="admin-user-list">
+          <tr><td colspan="6" class="dash-skeleton">Loading users...</td></tr>
+        </tbody>
+      </table>
+      <button class="btn btn-outline" id="btn-create-user">+ Create User</button>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>Appointment Oversight</h2>
+    <p class="dash-note">Monitor appointment summaries and clinic-wide schedules.</p>
+    <div class="dash-body" id="admin-appt-list">
+      <table class="data-table">
+        <thead><tr><th>Patient</th><th>Dentist</th><th>Service</th><th>Status</th><th>Requested</th></tr></thead>
+        <tbody>
+          <tr><td colspan="5" class="dash-skeleton">Loading appointments...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>Audit Activity</h2>
+    <p class="dash-note">Review system activity and security-related events. No sensitive data is logged.</p>
+    <div class="dash-body" id="admin-audit-list">
+      <table class="data-table">
+        <thead><tr><th>Action</th><th>Entity</th><th>Actor</th><th>At</th></tr></thead>
+        <tbody>
+          <tr><td colspan="4" class="dash-skeleton">Loading audit logs...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const AUTH = (window.rombinesAuth = window.rombinesAuth || {});
+
+  function loadJSON(url, cb) {
+    const x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.onload = function () { if (x.status >= 200 && x.status < 300) { try { cb(JSON.parse(x.responseText)); } catch (e) {} } };
+    x.send();
+  }
+
+  function renderUserList(data) {
+    const t = document.getElementById('admin-user-list');
+    t.innerHTML = data.users.map(u =>
+      `<tr><td>${h(u.display_name || u.email)}</td><td>${h(u.email)}</td><td>${h(u.username)}</td>
+       <td><span class="badge badge-${u.role=== 'admin' ? 'primary' : u.role=== 'dentist' ? 'success' : u.role=== 'staff' ? 'info' : 'neutral'}">${h(u.role_label || u.role)}</span></td>
+       <td><span class="status-pill status-${u.status === 'active' ? 'success' : 'muted'}">${h(u.status)}</span></td>
+       <td>${h(u.created_at || '-')}</td></tr>`
+    ).join('');
+  }
+
+  function renderAppts(data) {
+    const t = document.getElementById('admin-appt-list');
+    t.innerHTML = data.rows.map(a =>
+      `<tr><td>${h(a.patient_name || '-')}</td><td>${h(a.dentist_name || '-')}</td>
+       <td>${h(a.service || '-')}</td><td><span class="status-pill status-${a.status === 'confirmed' ? 'success' : a.status === 'requested' ? 'warning' : 'neutral'}">${h(a.status)}</span></td>
+       <td>${h(a.requested_at || '-')}</td></tr>`
+    ).join('');
+  }
+
+  function renderAudit(data) {
+    const t = document.getElementById('admin-audit-list');
+    t.innerHTML = data.rows.slice(0, 50).map(a =>
+      `<tr><td>${h(a.action)}</td><td>${h(a.entity_type || '-')}</td><td>${h(a.user_id || '-')}</td><td>${h(a.created_at || '-')}</td></tr>`
+    ).join('');
+  }
+
+  function h(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  loadJSON('/api/users?per_page=100', renderUserList);
+  loadJSON('/api/appointments', renderAppts);
+  loadJSON('/api/audit/logs?limit=200', renderAudit);
+
+  document.getElementById('btn-create-user').addEventListener('click', async () => {
+    const name = prompt('Full name:');
+    const email = prompt('Email:');
+    const username = prompt('Username:');
+    const password = prompt('Password (min 8 chars):');
+    const role = prompt('Role (admin/dentist/staff/patient):');
+    if (!name || !email || !username || !password || !role) return;
+    const res = await fetch('/api/users', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, email, username, password, role})});
+    const out = await res.json();
+    alert(out.message || out.status);
+  });
+})();
+</script>
+{% endblock %}

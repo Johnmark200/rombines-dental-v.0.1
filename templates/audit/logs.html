@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}System Audit Logs{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Security &amp; Administrative Audit Trail</h1>
+    <p>Chronological immutable record of account modifications, clinical data entries, and system authentication events.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Audit Events</h2>
+    <span style="font-size: 0.82rem; color: var(--muted);">Showing last 100 security log entries</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Actor (User)</th>
+          <th>Entity Type</th>
+          <th>Entity ID</th>
+          <th>IP Address</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td style="font-size: 0.78rem; color: var(--muted); white-space: nowrap;">
+              {{ log.created_at|date:"Y-m-d H:i:s" }}
+            </td>
+            <td>
+              <span class="badge" style="background: #e3e9ee; color: var(--primary);">
+                {{ log.action }}
+              </span>
+            </td>
+            <td>
+              {% if log.user %}
+                <strong>{{ log.user.get_full_name|default:log.user.username }}</strong>
+                <div style="font-size: 0.74rem; color: var(--muted);">{{ log.user.email }}</div>
+              {% else %}
+                <span style="color: var(--muted);">Anonymous/System</span>
+              {% endif %}
+            </td>
+            <td style="font-size: 0.82rem;">{{ log.entity_type|default:"--" }}</td>
+            <td><code>{{ log.entity_id|default:"--" }}</code></td>
+            <td style="font-size: 0.78rem; color: var(--muted);">{{ log.ip_address|default:"127.0.0.1" }}</td>
+            <td style="font-size: 0.82rem; color: var(--text);">{{ log.details }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" style="text-align: center; color: var(--muted); padding: 2rem;">No audit logs recorded yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

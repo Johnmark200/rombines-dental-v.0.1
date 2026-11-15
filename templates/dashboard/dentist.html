@@ -1,0 +1,1011 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Dentist Portal{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Dentist Clinical Consultation Portal</h1>
+    <p>Manage assigned patient appointments, record clinical findings, and maintain longitudinal dental records.</p>
+  </div>
+  <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+    <!-- Duty Status Badge & Toggle -->
+    <div id="tour-dentist-duty-box" style="background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.75rem; display: flex; align-items: center; gap: 0.6rem;">
+      <span style="font-size: 0.8rem; font-weight: 600; color: var(--secondary);">Duty Status:</span>
+      {% if is_on_duty %}
+        <span class="badge" style="background: #e6f4ea; color: #137333; font-weight: 700; font-size: 0.82rem; padding: 0.25rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+          <span style="width: 7px; height: 7px; border-radius: 50%; background: #137333; display: inline-block;"></span> ON DUTY
+        </span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="toggleDutyStatus(false)" title="Set your status to Off Duty">
+          Go Off Duty
+        </button>
+      {% else %}
+        <span class="badge" style="background: #fce8e6; color: #c5221f; font-weight: 700; font-size: 0.82rem; padding: 0.25rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+          <span style="width: 7px; height: 7px; border-radius: 50%; background: #c5221f; display: inline-block;"></span> OFF DUTY
+        </span>
+        <button type="button" class="btn btn-sm btn-primary" onclick="toggleDutyStatus(true)" title="Set your status to On Duty">
+          Go On Duty
+        </button>
+      {% endif %}
+    </div>
+
+    <button type="button" class="btn btn-coral" id="tour-dentist-record-btn" onclick="document.getElementById('modal-add-record').classList.add('open')">
+      <i data-lucide="file-plus" style="width: 16px; height: 16px;"></i> + Author Clinical Record
+    </button>
+  </div>
+</div>
+{% if not is_on_duty %}
+<div class="alert-banner alert-warning" style="margin-bottom: 1.5rem; background: #fff8e1; border-left: 4px solid #fbc02d; color: #795548; padding: 0.85rem 1.25rem; border-radius: 6px;">
+  <strong>Notice: You are currently OFF DUTY.</strong>
+  While Off Duty, you cannot accept incoming patient requests and front desk staff cannot assign new consultations to your schedule. Click <strong>"Go On Duty"</strong> above when you are ready to receive patients.
+</div>
+{% endif %}
+
+<div class="dashboard-grid">
+  <!-- Assigned Appointments -->
+  <div class="card grid-full">
+    <div class="card-header">
+      <h2 class="card-title">My Assigned Consultations &amp; Visits</h2>
+      <span style="font-size: 0.84rem; color: var(--muted);"><span id="dentist-assigned-count">{{ assigned_appointments.count }}</span> scheduled</span>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10" id="table-dentist-assigned">
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Patient Name</th>
+            <th>Service Requested</th>
+            <th>Scheduled Date</th>
+            <th>Time Slot</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-dentist-assigned">
+          {% for appt in assigned_appointments %}
+            <tr id="dentist-appt-row-{{ appt.id }}">
+              <td><code>{{ appt.appointment_ref }}</code></td>
+              <td>
+                <strong>{{ appt.patient.get_full_name|default:appt.patient.email }}</strong>
+                <div style="font-size: 0.78rem; color: var(--muted);">{{ appt.patient.phone|default:"No phone" }}</div>
+              </td>
+              <td>{{ appt.service }}</td>
+              <td>{{ appt.preferred_date|date:"M d, Y" }}</td>
+              <td>{{ appt.preferred_time }}</td>
+              <td>
+                <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+              </td>
+              <td>
+                {% if appt.status|upper != 'COMPLETED' and appt.status|upper != 'CANCELLED' %}
+                  <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-sm btn-coral" onclick="startConsultationForAppt('{{ appt.patient.id }}', '{{ appt.patient.get_full_name|default:appt.patient.email|escapejs }}', '{{ appt.service|escapejs }}', '{{ appt.id }}')" title="Author clinical record for this patient">
+                      <i data-lucide="clipboard-pen" style="width: 13px; height: 13px;"></i> Chart
+                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="markCompleted('{{ appt.id }}')">
+                      Done
+                    </button>
+                  </div>
+                {% else %}
+                  <span style="font-size: 0.8rem; color: var(--muted);">Finalized</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="7" style="text-align: center; color: var(--muted); padding: 2rem;">No consultations currently assigned to your schedule.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-footer" id="pager-dentist-assigned" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unassigned Appointments Available to Accept -->
+  <div class="card grid-full">
+    <div class="card-header" style="background: #f7faf9;">
+      <div>
+        <h2 class="card-title" style="margin: 0;">Unassigned Patient Visits (Available to Accept)</h2>
+        <span style="font-size: 0.8rem; color: var(--secondary);">Patients requiring consultation without an assigned dentist</span>
+      </div>
+      <span class="badge" style="background: #e7f0ec; color: var(--secondary); font-weight: 600;">{{ unassigned_appointments.count }} available</span>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10" id="table-dentist-unassigned">
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Patient Name</th>
+            <th>Requested Service</th>
+            <th>Preferred Date</th>
+            <th>Time Slot</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-dentist-unassigned">
+          {% for appt in unassigned_appointments %}
+            <tr>
+              <td><code>{{ appt.appointment_ref }}</code></td>
+              <td>
+                <strong>{{ appt.patient.get_full_name|default:appt.patient.email }}</strong>
+                <div style="font-size: 0.78rem; color: var(--muted);">{{ appt.patient.phone|default:appt.patient.email }}</div>
+              </td>
+              <td>{{ appt.service }}</td>
+              <td><strong>{{ appt.preferred_date|date:"M d, Y" }}</strong></td>
+              <td>{{ appt.preferred_time }}</td>
+              <td><span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span></td>
+              <td>
+                {% if is_on_duty %}
+                  <button type="button" class="btn btn-sm btn-primary" onclick="claimAppointment('{{ appt.id }}')">
+                    <i data-lucide="check" style="width: 13px; height: 13px;"></i> Accept Patient
+                  </button>
+                {% else %}
+                  <button type="button" class="btn btn-sm btn-outline" disabled title="You must be ON DUTY to accept patient appointments" style="opacity: 0.6; cursor: not-allowed; color: var(--muted); border-color: var(--border);">
+                    <i data-lucide="lock" style="width: 13px; height: 13px;"></i> Off Duty (Cannot Accept)
+                  </button>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="7" style="text-align: center; color: var(--muted); padding: 1.75rem;">
+                No unassigned patient appointments currently waiting. All visits are assigned or completed.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-footer" id="pager-dentist-unassigned" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Authored Clinical Records -->
+  <div class="card grid-full">
+    <div class="card-header">
+      <h2 class="card-title">Recent Clinical Records &amp; Treatment Plans</h2>
+      <a href="{% url 'record_list' %}" class="btn btn-sm btn-outline">All Records</a>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10" id="table-dentist-records">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Patient</th>
+            <th>Record Type</th>
+            <th>Tooth / Area</th>
+            <th>Title &amp; Clinical Notes</th>
+            <th>Patient Viewable</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-dentist-records">
+          {% for rec in authored_records %}
+            <tr>
+              <td style="font-size: 0.8rem; color: var(--muted);">{{ rec.created_at|date:"M d, Y" }}</td>
+              <td><strong>{{ rec.patient.get_full_name|default:rec.patient.email }}</strong></td>
+              <td><span class="badge" style="background: #e7f0ec; color: var(--secondary);">{{ rec.get_record_type_display }}</span></td>
+              <td><code>{{ rec.tooth_number|default:"General" }}</code></td>
+              <td>
+                <strong>{{ rec.title }}</strong>
+                <div style="font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem;">{{ rec.clinical_notes|truncatechars:65 }}</div>
+              </td>
+              <td>
+                {% if rec.patient_viewable %}
+                  <span class="badge badge-active">Visible</span>
+                {% else %}
+                  <span class="badge badge-deactivated">Internal Only</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr class="empty-row">
+              <td colspan="6" style="text-align: center; color: var(--muted); padding: 2rem;">No clinical records authored yet. Click "+ Author Clinical Record" above to create one.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-footer" id="pager-dentist-records" style="display: none;">
+      <span class="pager-info"></span>
+      <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+        <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+        <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Author Clinical Record -->
+<div id="modal-add-record" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="font-family: var(--font-serif); font-size: 1.35rem;">Author Clinical Dental Record</h3>
+      <button type="button" class="btn-signout" onclick="document.getElementById('modal-add-record').classList.remove('open')">✕</button>
+    </div>
+    <form id="form-create-record">
+      {% csrf_token %}
+      <input type="hidden" name="appointment_id" id="input-appointment-id" value="">
+      <input type="hidden" name="idempotency_key" id="input-idempotency-key" value="">
+
+      <div class="form-group">
+        <label>Select Patient *</label>
+        <select name="patient_id" id="input-patient-id" class="form-control" required onchange="handlePatientSelectionChange(this)">
+          <option value="">-- Choose registered patient --</option>
+          {% if assigned_patients %}
+            <optgroup label="Patients Assigned to You (Awaiting Clinical Record)">
+              {% for p in assigned_patients %}
+                <option value="{{ p.user_id }}" data-appointment-id="{{ p.appointment_id }}" data-service="{{ p.service }}" data-patient-name="{{ p.name }}">{{ p.display_label }}</option>
+              {% endfor %}
+            </optgroup>
+          {% endif %}
+          {% if other_patients %}
+            <optgroup label="Other Registered Patients (Walk-Ins)">
+              {% for p in other_patients %}
+                <option value="{{ p.user_id }}" data-appointment-id="" data-service="" data-patient-name="{{ p.name }}">{{ p.display_label }}</option>
+              {% endfor %}
+            </optgroup>
+          {% endif %}
+          {% if not assigned_patients and not other_patients %}
+            <option value="" disabled>All assigned patient clinical records are completed!</option>
+          {% endif %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 0.35rem;">
+          <span>Record Type (Transaction) *</span>
+          <span id="record-type-auto-detected-badge" style="display: none; font-size: 0.74rem; font-weight: 600; color: #166534; background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 4px; padding: 0.15rem 0.45rem;"></span>
+        </label>
+        
+        <!-- Highlight Only Display Container (Dropdown Disallowed) -->
+        <div id="record-type-highlight-container" style="display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 0.9rem; background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
+          <div style="display: flex; align-items: center; gap: 0.65rem;">
+            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(255,255,255,0.85); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(0,0,0,0.06); flex-shrink: 0;">
+              <i data-lucide="shield-check" style="width: 18px; height: 18px; color: #2563eb;" id="record-type-icon"></i>
+            </div>
+            <div>
+              <div id="record-type-display-text" style="font-size: 0.92rem; font-weight: 700; color: #1e40af; line-height: 1.25;">Restoration / Filling / Crown</div>
+              <div id="record-type-subtext" style="font-size: 0.72rem; color: #2563eb; margin-top: 2px;">Auto-identified from patient transaction &bull; Dropdown locked</div>
+            </div>
+          </div>
+          <span id="record-type-badge-pill" style="font-size: 0.7rem; font-weight: 700; background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 0.2rem 0.6rem; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap;">
+            Highlight Only
+          </span>
+        </div>
+        <input type="hidden" name="record_type" id="select-record-type" value="consultation">
+      </div>
+
+      <div class="form-group">
+        <label>Clinical Title / Procedure Summary *</label>
+        <input type="text" name="title" id="input-record-title" class="form-control" required placeholder="e.g. Comprehensive Oral Examination &amp; Scaling">
+      </div>
+
+      <div class="form-group">
+        <label style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Interactive Adult Odontogram (Click teeth to select)</span>
+          <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.72rem; padding: 0.15rem 0.4rem;" onclick="clearOdontogram()">Clear</button>
+        </label>
+        <div id="odontogram-container" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem; text-align: center;">
+          <div style="font-size: 0.7rem; color: var(--muted); margin-bottom: 0.25rem;">MAXILLARY (UPPER ARCH) - RIGHT TO LEFT</div>
+          <div style="display: flex; justify-content: center; gap: 3px; flex-wrap: wrap; margin-bottom: 0.45rem;">
+            <button type="button" class="tooth-btn" data-tooth="18" onclick="toggleTooth('18')">18</button>
+            <button type="button" class="tooth-btn" data-tooth="17" onclick="toggleTooth('17')">17</button>
+            <button type="button" class="tooth-btn" data-tooth="16" onclick="toggleTooth('16')">16</button>
+            <button type="button" class="tooth-btn" data-tooth="15" onclick="toggleTooth('15')">15</button>
+            <button type="button" class="tooth-btn" data-tooth="14" onclick="toggleTooth('14')">14</button>
+            <button type="button" class="tooth-btn" data-tooth="13" onclick="toggleTooth('13')">13</button>
+            <button type="button" class="tooth-btn" data-tooth="12" onclick="toggleTooth('12')">12</button>
+            <button type="button" class="tooth-btn" data-tooth="11" onclick="toggleTooth('11')">11</button>
+            <span style="border-right: 1.5px dashed #cbd5e1; margin: 0 4px;"></span>
+            <button type="button" class="tooth-btn" data-tooth="21" onclick="toggleTooth('21')">21</button>
+            <button type="button" class="tooth-btn" data-tooth="22" onclick="toggleTooth('22')">22</button>
+            <button type="button" class="tooth-btn" data-tooth="23" onclick="toggleTooth('23')">23</button>
+            <button type="button" class="tooth-btn" data-tooth="24" onclick="toggleTooth('24')">24</button>
+            <button type="button" class="tooth-btn" data-tooth="25" onclick="toggleTooth('25')">25</button>
+            <button type="button" class="tooth-btn" data-tooth="26" onclick="toggleTooth('26')">26</button>
+            <button type="button" class="tooth-btn" data-tooth="27" onclick="toggleTooth('27')">27</button>
+            <button type="button" class="tooth-btn" data-tooth="28" onclick="toggleTooth('28')">28</button>
+          </div>
+          <div style="font-size: 0.7rem; color: var(--muted); margin-bottom: 0.25rem;">MANDIBULAR (LOWER ARCH) - RIGHT TO LEFT</div>
+          <div style="display: flex; justify-content: center; gap: 3px; flex-wrap: wrap;">
+            <button type="button" class="tooth-btn" data-tooth="48" onclick="toggleTooth('48')">48</button>
+            <button type="button" class="tooth-btn" data-tooth="47" onclick="toggleTooth('47')">47</button>
+            <button type="button" class="tooth-btn" data-tooth="46" onclick="toggleTooth('46')">46</button>
+            <button type="button" class="tooth-btn" data-tooth="45" onclick="toggleTooth('45')">45</button>
+            <button type="button" class="tooth-btn" data-tooth="44" onclick="toggleTooth('44')">44</button>
+            <button type="button" class="tooth-btn" data-tooth="43" onclick="toggleTooth('43')">43</button>
+            <button type="button" class="tooth-btn" data-tooth="42" onclick="toggleTooth('42')">42</button>
+            <button type="button" class="tooth-btn" data-tooth="41" onclick="toggleTooth('41')">41</button>
+            <span style="border-right: 1.5px dashed #cbd5e1; margin: 0 4px;"></span>
+            <button type="button" class="tooth-btn" data-tooth="31" onclick="toggleTooth('31')">31</button>
+            <button type="button" class="tooth-btn" data-tooth="32" onclick="toggleTooth('32')">32</button>
+            <button type="button" class="tooth-btn" data-tooth="33" onclick="toggleTooth('33')">33</button>
+            <button type="button" class="tooth-btn" data-tooth="34" onclick="toggleTooth('34')">34</button>
+            <button type="button" class="tooth-btn" data-tooth="35" onclick="toggleTooth('35')">35</button>
+            <button type="button" class="tooth-btn" data-tooth="36" onclick="toggleTooth('36')">36</button>
+            <button type="button" class="tooth-btn" data-tooth="37" onclick="toggleTooth('37')">37</button>
+            <button type="button" class="tooth-btn" data-tooth="38" onclick="toggleTooth('38')">38</button>
+          </div>
+        </div>
+        <label>Tooth Notation / Selected Teeth</label>
+        <input type="text" name="tooth_number" id="input-tooth-number" class="form-control" placeholder="e.g. Tooth #16, #21 or General">
+      </div>
+
+      <div class="form-group">
+        <label>Clinical Notes &amp; Findings *</label>
+        <textarea name="clinical_notes" class="form-control" required placeholder="Detailed clinical observation, periodontal evaluation, diagnosis..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Prescribed Treatment Plan (Optional)</label>
+        <textarea name="treatment_plan" class="form-control" placeholder="Recommended procedures, recall interval, home care instructions..."></textarea>
+      </div>
+
+      <!-- Option B: Treatment Supplies Consumed & Automatic Deduction -->
+      <div class="form-group" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; margin-top: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div>
+            <label style="margin: 0; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 0.4rem;">
+              <i data-lucide="package-check" style="width: 16px; height: 16px; color: var(--secondary);"></i>
+              Dental Supplies Consumed (Automatic Inventory Deduction)
+            </label>
+            <div style="font-size: 0.76rem; color: var(--muted); margin-top: 0.15rem;">
+              Predefined supply template (Option B). Quantities can be adjusted to match actual usage.
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.72rem; padding: 0.2rem 0.5rem;" onclick="reloadCurrentPredefinedSupplies()">
+            <i data-lucide="rotate-ccw" style="width: 12px; height: 12px;"></i> Reset Template
+          </button>
+        </div>
+
+        <div class="table-responsive" style="margin-bottom: 0.75rem;">
+          <table class="portal-table" style="font-size: 0.82rem; margin: 0; background: #fff;" id="table-treatment-supplies">
+            <thead>
+              <tr style="background: #f1f5f9;">
+                <th>Supply Item</th>
+                <th>Available Stock</th>
+                <th style="width: 110px;">Qty Used</th>
+                <th style="width: 45px;"></th>
+              </tr>
+            </thead>
+            <tbody id="tbody-treatment-supplies">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Add Additional Supply Dropdown -->
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <select id="select-additional-supply" class="form-control" style="font-size: 0.82rem; padding: 0.4rem 0.6rem;">
+            <option value="">+ Add another dental supply from inventory...</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-secondary" style="white-space: nowrap; font-size: 0.8rem; padding: 0.4rem 0.75rem;" onclick="addAdditionalSupplyRow()">
+            Add Supply
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem;">
+        <input type="checkbox" name="patient_viewable" id="chk-viewable" checked>
+        <label for="chk-viewable" style="margin: 0; font-weight: normal;">Allow patient to view this summary in their Patient Portal</label>
+      </div>
+
+      <div id="record-alert" class="alert-banner" style="display: none;"></div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="closeAddRecordModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-record">Save Clinical Record</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+
+  function toggleDutyStatus(targetStatus) {
+    fetch('/dashboard/dentist/toggle-duty/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ is_on_duty: targetStatus })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        window.location.reload();
+      } else {
+        alert(data.message || 'Error updating duty status.');
+      }
+    })
+    .catch(() => alert('Network error updating duty status.'));
+  }
+
+  function claimAppointment(apptId) {
+    if (!confirm('Accept this patient and assign the appointment to your consultation schedule?')) return;
+    fetch(`/appointments/${apptId}/claim/`, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'Content-Type': 'application/json'
+      }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        window.location.reload();
+      } else {
+        alert(data.message || 'Error accepting appointment.');
+      }
+    })
+    .catch(() => alert('Network error. Please try again.'));
+  }
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  const selectedTeeth = new Set();
+
+  function toggleTooth(toothNum) {
+    const input = document.getElementById('input-tooth-number');
+    const btn = document.querySelector(`.tooth-btn[data-tooth="${toothNum}"]`);
+    if (selectedTeeth.has(toothNum)) {
+      selectedTeeth.delete(toothNum);
+      if (btn) btn.classList.remove('active');
+    } else {
+      selectedTeeth.add(toothNum);
+      if (btn) btn.classList.add('active');
+    }
+    if (input) {
+      if (selectedTeeth.size === 0) {
+        input.value = '';
+      } else {
+        const sorted = Array.from(selectedTeeth).sort((a,b) => parseInt(a) - parseInt(b));
+        input.value = sorted.map(t => '#' + t).join(', ');
+      }
+    }
+  }
+
+  function clearOdontogram() {
+    selectedTeeth.clear();
+    document.querySelectorAll('.tooth-btn').forEach(b => b.classList.remove('active'));
+    const input = document.getElementById('input-tooth-number');
+    if (input) input.value = '';
+  }
+
+  let availableSuppliesCatalog = [];
+
+  function generateIdempotencyKey() {
+    return 'IDEM-' + Date.now() + '-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+  }
+
+  function fetchSuppliesCatalog() {
+    fetch('/inventory/api/search/')
+      .then(r => r.json())
+      .then(data => {
+        if (data.status === 'ok') {
+          availableSuppliesCatalog = data.items || [];
+          populateAdditionalSuppliesDropdown();
+        }
+      })
+      .catch(() => {});
+  }
+
+  function populateAdditionalSuppliesDropdown() {
+    const sel = document.getElementById('select-additional-supply');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">+ Add another dental supply from inventory...</option>';
+    availableSuppliesCatalog.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = `${item.name} (${item.sku}) - Available: ${item.current_stock} ${item.unit}`;
+      opt.dataset.name = item.name;
+      opt.dataset.sku = item.sku;
+      opt.dataset.stock = item.current_stock;
+      opt.dataset.unit = item.unit;
+      sel.appendChild(opt);
+    });
+  }
+
+  const RECORD_TYPE_CONFIG = {
+    'consultation': {
+      title: 'Clinical Consultation & Examination',
+      bg: '#f8fafc',
+      border: '#cbd5e1',
+      color: '#1e293b',
+      subcolor: '#64748b',
+      badgeBg: '#f1f5f9',
+      badgeText: '#475569',
+      badgeBorder: '#e2e8f0',
+      icon: 'clipboard-check'
+    },
+    'procedure': {
+      title: 'Dental Procedure / Surgical Extraction',
+      bg: '#faf5ff',
+      border: '#d8b4fe',
+      color: '#581c87',
+      subcolor: '#7e22ce',
+      badgeBg: '#f3e8ff',
+      badgeText: '#6b21a8',
+      badgeBorder: '#e9d5ff',
+      icon: 'activity'
+    },
+    'cleaning': {
+      title: 'Oral Prophylaxis / Cleaning',
+      bg: '#f0fdfa',
+      border: '#5eead4',
+      color: '#134e4a',
+      subcolor: '#0f766e',
+      badgeBg: '#ccfbf1',
+      badgeText: '#0f766e',
+      badgeBorder: '#99f6e4',
+      icon: 'sparkles'
+    },
+    'restoration': {
+      title: 'Restoration / Filling / Crown',
+      bg: '#eff6ff',
+      border: '#93c5fd',
+      color: '#1e40af',
+      subcolor: '#2563eb',
+      badgeBg: '#dbeafe',
+      badgeText: '#1e40af',
+      badgeBorder: '#bfdbfe',
+      icon: 'check-circle'
+    },
+    'emergency': {
+      title: 'Emergency Dental Care',
+      bg: '#fff1f2',
+      border: '#fda4af',
+      color: '#881337',
+      subcolor: '#e11d48',
+      badgeBg: '#ffe4e6',
+      badgeText: '#9f1239',
+      badgeBorder: '#fecdd3',
+      icon: 'alert-triangle'
+    }
+  };
+
+  function setRecordTypeHighlight(recordType, service) {
+    const config = RECORD_TYPE_CONFIG[recordType] || RECORD_TYPE_CONFIG['consultation'];
+    const hiddenInput = document.getElementById('select-record-type');
+    if (hiddenInput) hiddenInput.value = recordType;
+
+    const container = document.getElementById('record-type-highlight-container');
+    const textElem = document.getElementById('record-type-display-text');
+    const subtextElem = document.getElementById('record-type-subtext');
+    const badgeElem = document.getElementById('record-type-badge-pill');
+
+    if (container) {
+      container.style.background = config.bg;
+      container.style.borderColor = config.border;
+    }
+    if (textElem) {
+      textElem.textContent = config.title;
+      textElem.style.color = config.color;
+    }
+    if (subtextElem) {
+      subtextElem.style.color = config.subcolor;
+      subtextElem.textContent = service 
+        ? `Identified from appointment: "${service}"` 
+        : `Identified transaction: ${config.title}`;
+    }
+    if (badgeElem) {
+      badgeElem.style.background = config.badgeBg;
+      badgeElem.style.color = config.badgeText;
+      badgeElem.style.borderColor = config.badgeBorder;
+      badgeElem.textContent = service ? 'Auto-Identified' : 'Highlight Only';
+    }
+  }
+
+  function openAddRecordModal() {
+    const modal = document.getElementById('modal-add-record');
+    if (!modal) return;
+    const form = document.getElementById('form-create-record');
+    document.getElementById('input-idempotency-key').value = generateIdempotencyKey();
+    modal.classList.add('open');
+    if (window.lucide) window.lucide.createIcons();
+    fetchSuppliesCatalog();
+    const currentType = (form.record_type && form.record_type.value) ? form.record_type.value : 'consultation';
+    setRecordTypeHighlight(currentType, '');
+    loadPredefinedSupplies(currentType);
+  }
+
+  function closeAddRecordModal() {
+    const modal = document.getElementById('modal-add-record');
+    if (modal) modal.classList.remove('open');
+    const form = document.getElementById('form-create-record');
+    if (form) form.reset();
+    clearOdontogram();
+    document.getElementById('input-appointment-id').value = '';
+    document.getElementById('record-alert').style.display = 'none';
+    const badge = document.getElementById('record-type-auto-detected-badge');
+    if (badge) badge.style.display = 'none';
+    setRecordTypeHighlight('consultation', '');
+    document.getElementById('tbody-treatment-supplies').innerHTML = '';
+  }
+
+  function detectRecordTypeFromService(service) {
+    if (!service) return 'consultation';
+    const s = service.toLowerCase();
+    if (s.includes('emergency') || s.includes('urgent') || s.includes('trauma') || s.includes('acute') || s.includes('severe')) {
+      return 'emergency';
+    }
+    if (s.includes('restor') || s.includes('fill') || s.includes('crown') || s.includes('cavity') || s.includes('decay') || s.includes('bridge') || s.includes('inlay')) {
+      return 'restoration';
+    }
+    if (s.includes('clean') || s.includes('preventive') || s.includes('prophylaxis') || s.includes('scaling') || s.includes('polish') || s.includes('fluoride')) {
+      return 'cleaning';
+    }
+    if (s.includes('procedure') || s.includes('extract') || s.includes('surg') || s.includes('tooth pull') || s.includes('implant') || s.includes('ortho')) {
+      return 'procedure';
+    }
+    return 'consultation';
+  }
+
+  function startConsultationForAppt(patientId, patientName, service, apptId) {
+    openAddRecordModal();
+    const form = document.getElementById('form-create-record');
+    if (form) {
+      if (form.patient_id) form.patient_id.value = patientId;
+      if (apptId) document.getElementById('input-appointment-id').value = apptId;
+
+      // Automatically identify and set record type based on what kind of transaction/service patient chose
+      const detectedType = detectRecordTypeFromService(service);
+      setRecordTypeHighlight(detectedType, service);
+      loadPredefinedSupplies(detectedType);
+
+      const badge = document.getElementById('record-type-auto-detected-badge');
+      if (badge) {
+        badge.textContent = `✓ Auto-identified: ${service}`;
+        badge.style.display = 'inline-block';
+        badge.style.background = '#e8f5e9';
+        badge.style.color = '#166534';
+        badge.style.borderColor = '#c8e6c9';
+      }
+
+      if (form.title) {
+        const typeConfig = RECORD_TYPE_CONFIG[detectedType] || RECORD_TYPE_CONFIG['consultation'];
+        const typeLabel = typeConfig.title.split('/')[0].trim();
+        form.title.value = service ? `${typeLabel} - ${service}` : `${typeLabel} - ${patientName}`;
+      }
+    }
+  }
+
+  function handlePatientSelectionChange(selectElem) {
+    const selectedOpt = selectElem.options[selectElem.selectedIndex];
+    if (!selectedOpt || !selectedOpt.value) {
+      const badge = document.getElementById('record-type-auto-detected-badge');
+      if (badge) badge.style.display = 'none';
+      setRecordTypeHighlight('consultation', '');
+      return;
+    }
+    const apptId = selectedOpt.dataset.appointmentId || '';
+    const service = selectedOpt.dataset.service || '';
+    const name = selectedOpt.dataset.patientName || '';
+    document.getElementById('input-appointment-id').value = apptId;
+
+    // Automatically identify and set record type based on what kind of transaction/service patient chose during appointment
+    const detectedType = detectRecordTypeFromService(service);
+    setRecordTypeHighlight(detectedType, service);
+    // Auto-load matching predefined dental supplies template for this identified treatment type
+    loadPredefinedSupplies(detectedType);
+
+    const badge = document.getElementById('record-type-auto-detected-badge');
+    if (badge) {
+      if (service) {
+        badge.textContent = `✓ Auto-identified: ${service}`;
+        badge.style.display = 'inline-block';
+        badge.style.background = '#e8f5e9';
+        badge.style.color = '#166534';
+        badge.style.borderColor = '#c8e6c9';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    const titleInput = document.getElementById('input-record-title');
+    if (titleInput) {
+      const typeConfig = RECORD_TYPE_CONFIG[detectedType] || RECORD_TYPE_CONFIG['consultation'];
+      const typeLabel = typeConfig.title.split('/')[0].trim();
+      titleInput.value = service ? `${typeLabel} - ${service}` : `${typeLabel} - ${name}`;
+    }
+  }
+
+  function handleRecordTypeChange(recordType) {
+    setRecordTypeHighlight(recordType, '');
+    loadPredefinedSupplies(recordType);
+  }
+
+  function reloadCurrentPredefinedSupplies() {
+    const form = document.getElementById('form-create-record');
+    const recType = form.record_type ? form.record_type.value : 'consultation';
+    loadPredefinedSupplies(recType);
+  }
+
+  function loadPredefinedSupplies(recordType) {
+    const tbody = document.getElementById('tbody-treatment-supplies');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--muted); padding: 0.8rem;">Loading predefined template supplies...</td></tr>';
+
+    fetch(`/inventory/api/templates/${recordType}/`)
+      .then(r => r.json())
+      .then(data => {
+        tbody.innerHTML = '';
+        if (data.status === 'ok' && data.supplies && data.supplies.length > 0) {
+          data.supplies.forEach(s => {
+            renderSupplyRow(s.item_id, s.name, s.sku, s.current_stock, s.unit, s.default_quantity);
+          });
+        } else {
+          tbody.innerHTML = '<tr class="no-supplies-row"><td colspan="4" style="text-align: center; color: var(--muted); padding: 0.8rem;">No default supplies for this procedure. You may add supplies below.</td></tr>';
+        }
+        if (window.lucide) window.lucide.createIcons();
+      })
+      .catch(() => {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #c5221f; padding: 0.8rem;">Failed to load supplies template.</td></tr>';
+      });
+  }
+
+  function renderSupplyRow(itemId, name, sku, stock, unit, defaultQty) {
+    const tbody = document.getElementById('tbody-treatment-supplies');
+    const noRow = tbody.querySelector('.no-supplies-row');
+    if (noRow) noRow.remove();
+
+    // Check if already present
+    if (tbody.querySelector(`tr[data-item-id="${itemId}"]`)) {
+      return;
+    }
+
+    const tr = document.createElement('tr');
+    tr.dataset.itemId = itemId;
+    tr.dataset.stock = stock;
+    tr.dataset.unit = unit;
+
+    const stockBadge = stock <= 0
+      ? `<span class="badge" style="background: #fce8e6; color: #c5221f;">0 ${unit} (Out of Stock)</span>`
+      : (stock <= 10
+        ? `<span class="badge" style="background: #fef7e0; color: #b06000;">${stock} ${unit} (Low)</span>`
+        : `<span class="badge" style="background: #e6f4ea; color: #137333;">${stock} ${unit}</span>`);
+
+    tr.innerHTML = `
+      <td>
+        <strong>${name}</strong>
+        <div style="font-size: 0.72rem; color: var(--muted);"><code>${sku}</code></div>
+      </td>
+      <td>${stockBadge}</td>
+      <td>
+        <input type="number" class="form-control input-supply-qty" min="1" max="${stock}" value="${defaultQty || 1}" style="font-size: 0.82rem; padding: 0.25rem 0.5rem; width: 85px;">
+      </td>
+      <td>
+        <button type="button" class="btn btn-sm btn-outline" style="color: #c5221f; border-color: #f6d1ce; padding: 0.15rem 0.4rem; font-size: 0.75rem;" onclick="this.closest('tr').remove()" title="Remove this supply">✕</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  function addAdditionalSupplyRow() {
+    const sel = document.getElementById('select-additional-supply');
+    if (!sel || !sel.value) return;
+    const opt = sel.options[sel.selectedIndex];
+    renderSupplyRow(
+      sel.value,
+      opt.dataset.name,
+      opt.dataset.sku,
+      parseInt(opt.dataset.stock, 10),
+      opt.dataset.unit,
+      1
+    );
+    sel.value = '';
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function markCompleted(apptId) {
+    if (!confirm("Confirm that this patient consultation has been completed?")) return;
+    fetch(`/appointments/${apptId}/status/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ status: "COMPLETED" })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        window.location.reload();
+      } else {
+        alert(data.message || "Failed to update appointment.");
+      }
+    })
+    .catch(() => alert("Network error. Please try again."));
+  }
+
+  document.getElementById('form-create-record').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-record');
+    const alertBox = document.getElementById('record-alert');
+    alertBox.style.display = 'none';
+
+    // Gather supplies to consume
+    const supplyRows = document.querySelectorAll('#tbody-treatment-supplies tr[data-item-id]');
+    const supplies = [];
+    let insufficientDetected = false;
+
+    supplyRows.forEach(row => {
+      const itemId = row.dataset.itemId;
+      const stock = parseInt(row.dataset.stock, 10);
+      const qtyInput = row.querySelector('.input-supply-qty');
+      const qty = parseInt(qtyInput.value, 10) || 1;
+
+      if (qty > stock) {
+        insufficientDetected = true;
+        qtyInput.style.borderColor = '#c5221f';
+        qtyInput.style.background = '#fce8e6';
+      } else {
+        qtyInput.style.borderColor = '';
+        qtyInput.style.background = '';
+      }
+
+      supplies.push({
+        item_id: parseInt(itemId, 10),
+        quantity: qty
+      });
+    });
+
+    if (insufficientDetected) {
+      alertBox.className = "alert-banner alert-error";
+      alertBox.textContent = "One or more supplies exceed available clinic inventory. Please adjust quantities or restock before proceeding.";
+      alertBox.style.display = "block";
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Recording & Deducting Stock...";
+
+    const payload = {
+      patient_id: this.patient_id.value,
+      appointment_id: document.getElementById('input-appointment-id').value || null,
+      idempotency_key: document.getElementById('input-idempotency-key').value || null,
+      record_type: this.record_type.value,
+      title: this.title.value,
+      tooth_number: this.tooth_number.value,
+      clinical_notes: this.clinical_notes.value,
+      treatment_plan: this.treatment_plan.value,
+      patient_viewable: this.patient_viewable.checked,
+      supplies: supplies
+    };
+
+    fetch('/dental-records/create/', {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+      btn.disabled = false;
+      btn.textContent = "Save Clinical Record";
+      if (data.status === 'ok') {
+        // 1. Immediately remove the patient option from the select dropdown so dentist won't see them again!
+        const patientSelect = document.getElementById('input-patient-id');
+        if (patientSelect) {
+          const optToRemove = patientSelect.querySelector(`option[value="${data.patient_id}"]`);
+          if (optToRemove) {
+            optToRemove.remove();
+          }
+          const remainingOpts = patientSelect.querySelectorAll('option[value]:not([value=""])');
+          if (remainingOpts.length === 0) {
+            patientSelect.innerHTML = '<option value="">-- All assigned patient records completed! --</option>';
+          }
+        }
+
+        // 2. Remove the consultation appointment row from "My Assigned Consultations & Visits" table
+        if (data.appointment_id) {
+          const apptRow = document.getElementById(`dentist-appt-row-${data.appointment_id}`);
+          if (apptRow) {
+            apptRow.style.transition = 'all 0.3s ease';
+            apptRow.style.opacity = '0';
+            setTimeout(() => {
+              apptRow.remove();
+              const remainingApptRows = document.querySelectorAll('#tbody-dentist-assigned tr[id^="dentist-appt-row-"]');
+              const assignedCountElem = document.getElementById('dentist-assigned-count');
+              if (assignedCountElem) assignedCountElem.textContent = remainingApptRows.length;
+              if (remainingApptRows.length === 0) {
+                const tbody = document.getElementById('tbody-dentist-assigned');
+                if (tbody) {
+                  tbody.innerHTML = '<tr class="empty-row"><td colspan="7" style="text-align: center; color: var(--muted); padding: 2rem;">No consultations currently assigned to your schedule.</td></tr>';
+                }
+              }
+            }, 300);
+          }
+        }
+
+        // 3. Prepend newly authored record to "Recent Clinical Records" table
+        if (data.record) {
+          prependAuthoredRecordRow(data.record);
+        }
+
+        // 4. Close modal and show non-blocking live toast!
+        closeAddRecordModal();
+        if (window.showLiveToast) {
+          showLiveToast("Clinical Record Authored ✓", `Record for ${data.record ? data.record.patient : 'patient'} has been recorded and removed from active list.`, "success", 6000);
+        }
+      } else {
+        alertBox.className = "alert-banner alert-error";
+        alertBox.textContent = data.message || "Failed to save record.";
+        alertBox.style.display = "block";
+      }
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.textContent = "Save Clinical Record";
+      alertBox.className = "alert-banner alert-error";
+      alertBox.textContent = "Network error while saving clinical record.";
+      alertBox.style.display = "block";
+    });
+  });
+
+  function prependAuthoredRecordRow(rec) {
+    const tbody = document.getElementById('tbody-dentist-records');
+    if (!tbody) return;
+    const emptyRow = tbody.querySelector('.empty-row');
+    if (emptyRow) emptyRow.remove();
+
+    const tr = document.createElement('tr');
+    tr.classList.add('row-live-highlight');
+    tr.innerHTML = `
+      <td style="font-size: 0.8rem; color: var(--muted);">${rec.created_at}</td>
+      <td><strong>${rec.patient}</strong></td>
+      <td><span class="badge" style="background: #e7f0ec; color: var(--secondary);">${rec.type}</span></td>
+      <td><code>${rec.tooth}</code></td>
+      <td>
+        <strong>${rec.title}</strong>
+        <div style="font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem;">${(rec.notes || '').substring(0, 65)}</div>
+      </td>
+      <td>
+        <span class="badge ${rec.patient_viewable ? 'badge-active' : 'badge-deactivated'}">${rec.patient_viewable ? 'Visible' : 'Internal Only'}</span>
+      </td>
+    `;
+    tbody.insertBefore(tr, tbody.firstChild);
+  }
+
+
+
+  document.addEventListener('DOMContentLoaded', () => {
+      initClientTablePager('tbody-dentist-assigned', 'pager-dentist-assigned', 5);
+      initClientTablePager('tbody-dentist-unassigned', 'pager-dentist-unassigned', 5);
+      initClientTablePager('tbody-dentist-records', 'pager-dentist-records', 5);
+  });
+</script>
+{% endblock %}

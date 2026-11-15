@@ -1,0 +1,139 @@
+{% extends 'superadmin/base.html' %}
+
+{% block title %}Supplies & Inventory{% endblock %}
+{% block page_title %}Clinic Supplies & Inventory Monitoring{% endblock %}
+
+{% block header_actions %}
+  <a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline btn-sm">
+    <i data-lucide="arrow-left"></i>
+    <span>Dashboard</span>
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Summary Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Total Monitored Supplies</div>
+      <div class="stat-value">{{ total_items }}</div>
+      <div class="stat-sub">Active Clinical Inventory</div>
+    </div>
+    <div class="stat-icon blue">
+      <i data-lucide="boxes"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Restock Alerts</div>
+      <div class="stat-value" {% if low_stock_count > 0 %}style="color:var(--accent);"{% endif %}>{{ low_stock_count }}</div>
+      <div class="stat-sub">Items at or below reorder threshold</div>
+    </div>
+    <div class="stat-icon {% if low_stock_count > 0 %}coral{% else %}green{% endif %}">
+      <i data-lucide="alert-triangle"></i>
+    </div>
+  </div>
+</div>
+
+{% if low_stock_items %}
+<div class="card" style="border-left: 4px solid var(--accent);">
+  <div class="card-header" style="background:#fff7f6;">
+    <h2 class="card-title" style="color:var(--accent);">
+      <i data-lucide="alert-circle" style="color:var(--accent);"></i>
+      <span>Action Needed: Low Stock Supplies</span>
+    </h2>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Item Name</th>
+            <th>Category</th>
+            <th>Current Quantity</th>
+            <th>Reorder Level</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in low_stock_items %}
+          <tr>
+            <td style="font-weight:600; color:var(--primary);">{{ item.name }}</td>
+            <td><span class="badge badge-secondary">{{ item.get_category_display|default:item.category }}</span></td>
+            <td style="font-weight:700; color:var(--error);">{{ item.quantity }} {{ item.unit }}</td>
+            <td>{{ item.reorder_level }} {{ item.unit }}</td>
+            <td>
+              {% if item.is_out_of_stock %}
+                <span class="badge badge-danger">Out of Stock</span>
+              {% else %}
+                <span class="badge badge-warning">Low Stock Warning</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Full Inventory Table -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <i data-lucide="boxes"></i>
+      <span>All Clinical Supplies & Materials</span>
+    </h2>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Item Name</th>
+            <th>SKU</th>
+            <th>Category</th>
+            <th>Quantity on Hand</th>
+            <th>Reorder Threshold</th>
+            <th>Stock Status</th>
+            <th>Unit Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td style="font-weight:600; color:var(--primary);">{{ item.name }}</td>
+            <td style="font-family:monospace; font-size:0.8rem; color:var(--muted);">{{ item.sku|default:"N/A" }}</td>
+            <td><span class="badge badge-secondary">{{ item.get_category_display|default:item.category }}</span></td>
+            <td>
+              <span style="font-weight:600;">{{ item.quantity }}</span> {{ item.unit }}
+            </td>
+            <td>{{ item.reorder_level }} {{ item.unit }}</td>
+            <td>
+              {% if item.is_out_of_stock %}
+                <span class="badge badge-danger">Out of Stock</span>
+              {% elif item.is_low_stock %}
+                <span class="badge badge-warning">Low Stock</span>
+              {% else %}
+                <span class="badge badge-success">Adequate Stock</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if item.unit_price %}₱{{ item.unit_price }}{% else %}—{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" style="text-align:center; padding:3rem; color:var(--muted);">
+              No inventory supplies found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

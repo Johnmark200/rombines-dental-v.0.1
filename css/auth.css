@@ -1,0 +1,282 @@
+/* ==========================================================================
+   Rombines Dental Clinic - Authentication Stylesheet (Sign In / Sign Up)
+   ========================================================================== */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  background-image: 
+    radial-gradient(circle at 10% 20%, rgba(62, 119, 116, 0.05) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(201, 109, 98, 0.05) 0%, transparent 40%);
+}
+
+.auth-main {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 3rem 1.25rem 4rem;
+}
+
+.auth-container {
+  width: 100%;
+  max-width: 480px;
+}
+
+.auth-container.wide {
+  max-width: 560px;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: clamp(1.8rem, 5vw, 2.8rem);
+}
+
+.auth-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+  text-decoration: none;
+}
+
+.auth-title {
+  font-size: 1.85rem;
+  margin-bottom: 0.45rem;
+  color: var(--primary);
+}
+
+.auth-subtitle {
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin-bottom: 0;
+}
+
+/* Demo Credentials Hint Box */
+.demo-banner {
+  background: #f0f6f4;
+  border: 1px dashed #3e7774;
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.84rem;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.75rem;
+}
+
+.demo-banner-content strong {
+  color: var(--secondary);
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.demo-banner-content span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  display: block;
+}
+
+.btn-fill-demo {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid var(--secondary);
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn-fill-demo:hover {
+  background: var(--secondary);
+  color: #fff;
+}
+
+/* Form Styles */
+.auth-form {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.form-group label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #38515b;
+  margin-bottom: 0.4rem;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-wrapper input {
+  width: 100%;
+  padding: 0.82rem 1rem;
+  border: 1px solid #cbd5cf;
+  border-radius: var(--radius-sm);
+  background: #fffefa;
+  color: var(--text);
+  font-size: 0.95rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.input-wrapper input:focus {
+  border-color: var(--secondary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(62, 119, 116, 0.15);
+}
+
+.input-wrapper input.error {
+  border-color: var(--error);
+  background: #fffbfa;
+}
+
+.input-wrapper .toggle-password {
+  position: absolute;
+  right: 0.85rem;
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  display: grid;
+  place-items: center;
+}
+
+.input-wrapper .toggle-password:hover {
+  color: var(--primary);
+}
+
+.field-validation-msg {
+  display: none;
+  font-size: 0.78rem;
+  color: var(--error);
+  margin-top: 0.35rem;
+  font-weight: 500;
+}
+
+.field-validation-msg.show {
+  display: block;
+}
+
+/* Checkbox and Helper Row */
+.form-row-utility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.link-muted {
+  color: var(--secondary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link-muted:hover {
+  text-decoration: underline;
+}
+
+/* Submit Button & Spinner */
+.btn-auth-submit {
+  width: 100%;
+  margin-top: 0.5rem;
+  position: relative;
+}
+
+.btn-auth-submit .spinner {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: spin 0.75s linear infinite;
+}
+
+.btn-auth-submit.loading .spinner {
+  display: inline-block;
+}
+
+.btn-auth-submit.loading .btn-text {
+  opacity: 0.7;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Auth Card Footer */
+.auth-footer {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.auth-footer a {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.auth-footer a:hover {
+  color: var(--accent);
+}
+
+.auth-back-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 1.25rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.auth-back-link:hover {
+  color: var(--primary);
+}

@@ -1,0 +1,123 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Staff Dashboard{% endblock %}
+
+{% block content %}
+<div class="dash-banner">
+  <div>
+    <h1>Staff Dashboard</h1>
+    <p class="dash-subtitle">Clinic operations, daily appointments, and patient registration.</p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-primary" href="/api/dashboard/staff">Open Staff Dashboard</a>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="dash-card">
+    <h2>Daily Appointments</h2>
+    <p class="dash-note">Schedule, reschedule, and cancel appointments per clinic policy.</p>
+    <div class="dash-body" id="staff-appt-list">
+      <table class="data-table">
+        <thead><tr><th>Patient</th><th>Dentist</th><th>Service</th><th>Status</th><th>Requested</th></tr></thead>
+        <tbody>
+          <tr><td colspan="5" class="dash-skeleton">Loading appointments...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>Patient Registration</h2>
+    <p class="dash-note">Register new patients and maintain permitted profile information.</p>
+    <div class="dash-body">
+      <form class="auth-form" id="staff-register-form">
+        <div class="form-group">
+          <label>Full name *</label>
+          <input class="form-input" name="name" placeholder="e.g. Michael Chen" required>
+        </div>
+        <div class="form-group">
+          <label>Email *</label>
+          <input class="form-input" name="email" type="email" placeholder="name@example.com" required>
+        </div>
+        <div class="form-row">
+          <label>Username</label>
+          <input class="form-input" name="username" placeholder="michael_chen">
+        </div>
+        <div class="form-row">
+          <label>Password (min 8)</label>
+          <input class="form-input" name="password" type="password" minlength="8" required>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Register Patient</button>
+        </div>
+      </form>
+      <div id="staff-register-alert" class="form-alert" role="alert"></div>
+    </div>
+  </section>
+
+  <section class="dash-card">
+    <h2>Patient Search &amp; Views</h2>
+    <p class="dash-note">Search for and view patient records necessary for administrative tasks.</p>
+    <div class="dash-body">
+      <div class="form-row">
+        <label>Search patient (email)</label>
+        <input class="form-input" id="staff-search" placeholder="patient@rombines.com">
+      </div>
+      <button class="btn btn-outline" id="btn-search-patient">Search</button>
+      <div id="staff-patient-info" class="dash-body" style="margin-top:1rem;"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const AUTH = (window.rombinesAuth = window.rombinesAuth || {});
+
+  function loadJSON(url, cb) {
+    const x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.onload = function () { if (x.status >= 200 && x.status < 300) { try { cb(JSON.parse(x.responseText)); } catch (e) {} } };
+    x.send();
+  }
+
+  function renderAppts(data) {
+    const t = document.getElementById('staff-appt-list');
+    t.innerHTML = data.rows.map(a =>
+      `<tr><td>${h(a.patient_name || '-')}</td><td>${h(a.dentist_name || '-')}</td>
+       <td>${h(a.service || '-')}</td><td><span class="status-pill status-${a.status === 'confirmed' ? 'success' : 'warning' : 'neutral'}">${h(a.status)}</span></td>
+       <td>${h(a.requested_at || '-')}</td></tr>`
+    ).join('');
+  }
+
+  function h(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  loadJSON('/api/appointments', renderAppts);
+
+  document.getElementById('staff-register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const body = {name: f.name.value, email: f.email.value, username: f.username.value, password: f.password.value};
+    const res = await fetch('/api/auth/signup', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const out = await res.json();
+    const al = document.getElementById('staff-register-alert');
+    al.className = 'form-alert ' + (out.status === 'ok' ? 'success' : 'error');
+    al.textContent = out.message || out.status;
+  });
+
+  document.getElementById('btn-search-patient').addEventListener('click', async () => {
+    const term = document.getElementById('staff-search').value;
+    if (!term) return;
+    const res = await fetch('/api/users?search=' + encodeURIComponent(term));
+    const out = await res.json();
+    const box = document.getElementById('staff-patient-info');
+    if (out.status === 'error') { box.textContent = out.message; return; }
+    box.innerHTML = out.users.map(u =>
+      `<div class="form-row"><strong>${h(u.display_name || u.email)}</strong><br>${h(u.email)} · ${h(u.role_label || u.role)} · ${h(u.status)}</div>`
+    ).join('');
+  });
+})();
+</script>
+{% endblock %}

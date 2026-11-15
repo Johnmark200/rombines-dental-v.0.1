@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %} | Rombines Dental Clinic</title>
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Great+Vibes&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg">
+  <link rel="stylesheet" href="/static/css/walkthrough.css">
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #102c3e;
+      --primary-hover: #173e56;
+      --secondary: #3e7774;
+      --secondary-hover: #2e5957;
+      --secondary-soft: #e7f0ec;
+      --accent: #c96d62;
+      --accent-hover: #b85b50;
+      --bg: #f7f2e9;
+      --surface: #fffdf8;
+      --text: #163140;
+      --muted: #64747a;
+      --border: #dce1da;
+      --success: #26745d;
+      --success-bg: #e7f4ed;
+      --warning: #a76824;
+      --warning-bg: #fdf5ea;
+      --error: #af493f;
+      --error-bg: #fff0ee;
+      --radius-sm: 0.5rem;
+      --radius-md: 0.85rem;
+      --radius-lg: 1.25rem;
+      --shadow-sm: 0 4px 14px rgba(16, 44, 62, 0.05);
+      --shadow-md: 0 10px 30px rgba(16, 44, 62, 0.09);
+      --font-serif: "Fraunces", Georgia, serif;
+      --font-sans: "Libre Franklin", system-ui, sans-serif;
+      --font-script: "Great Vibes", "Allura", "Alex Brush", cursive;
+      --base-font-size: 16px;
+
+      {% if request.user.is_authenticated %}
+        {% if request.user.font_size %}
+          --base-font-size: {{ request.user.font_size }}px;
+        {% endif %}
+        {% if request.user.font_family == 'arial' %}
+          --font-sans: Arial, Helvetica, sans-serif;
+        {% elif request.user.font_family == 'inter' %}
+          --font-sans: 'Inter', system-ui, sans-serif;
+        {% elif request.user.font_family == 'roboto' %}
+          --font-sans: 'Roboto', system-ui, sans-serif;
+        {% elif request.user.font_family == 'open-sans' %}
+          --font-sans: 'Open Sans', system-ui, sans-serif;
+        {% elif request.user.font_family == 'system' %}
+          --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        {% endif %}
+        {% if request.user.custom_accent %}
+          --accent: {{ request.user.custom_accent }};
+          --accent-hover: {{ request.user.custom_accent }};
+        {% endif %}
+      {% endif %}
+    }
+
+    .brand-name {
+      font-family: var(--font-script, "Great Vibes", cursive) !important;
+      font-size: 1.7rem !important;
+      font-weight: 400 !important;
+      letter-spacing: 0.02em !important;
+      color: var(--primary) !important;
+      line-height: 1.05 !important;
+    }
+
+    /* Dark Theme Token Overrides */
+    body.theme-dark {
+      --bg: #0b1520 !important;
+      --surface: #13222e !important;
+      --text: #e6edf3 !important;
+      --muted: #8b9eb0 !important;
+      --border: #23384a !important;
+      --primary: #38bdf8 !important;
+      --primary-hover: #7dd3fc !important;
+      --secondary: #2dd4bf !important;
+      --secondary-hover: #14b8a6 !important;
+      --secondary-soft: #16363c !important;
+      color: #e6edf3 !important;
+      background: #0b1520 !important;
+    }
+    body.theme-dark .portal-sidebar {
+      background: #0f1c26 !important;
+      border-right-color: #23384a !important;
+    }
+    body.theme-dark .sidebar-brand-wrapper {
+      background: #0d1821 !important;
+      border-bottom-color: #23384a !important;
+    }
+    body.theme-dark .sidebar-user-summary {
+      background: #13222e !important;
+      border-bottom-color: #23384a !important;
+    }
+    body.theme-dark .portal-desktop-header {
+      background: #13222e !important;
+      border-bottom-color: #23384a !important;
+    }
+    body.theme-dark .card {
+      background: #13222e !important;
+      border-color: #23384a !important;
+      color: #e6edf3 !important;
+    }
+    body.theme-dark .card-header {
+      border-bottom-color: #23384a !important;
+    }
+    body.theme-dark .portal-table th {
+      background: #172a39 !important;
+      color: #e6edf3 !important;
+      border-bottom-color: #23384a !important;
+    }
+    body.theme-dark .portal-table td {
+      border-bottom-color: #23384a !important;
+      color: #e6edf3 !important;
+    }
+    body.theme-dark .portal-table tr:hover td {
+      background: #192e3e !important;
+    }
+    body.theme-dark .stat-card {
+      background: #13222e !important;
+      border-color: #23384a !important;
+    }
+    body.theme-dark .form-control {
+      background: #172a39 !important;
+      border-color: #2d4559 !important;
+      color: #e6edf3 !important;
+    }
+    body.theme-dark .header-dropdown-menu {
+      background: #13222e !important;
+      border-color: #23384a !important;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4) !important;
+    }
+    body.theme-dark .dropdown-item {
+      color: #e6edf3 !important;
+    }
+    body.theme-dark .dropdown-item:hover {
+      background: #192e3e !important;
+    }
+    body.theme-dark .modal-box {
+      background: #13222e !important;
+      color: #e6edf3 !important;
+      border: 1px solid #23384a !important;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-size: var(--base-font-size, 16px);
+      {% if request.user.is_authenticated and request.user.is_bold %}font-weight: 600 !important;{% endif %}
+      {% if request.user.is_authenticated and request.user.is_italic %}font-style: italic !important;{% endif %}
+    }
+    a { color: var(--secondary); text-decoration: none; transition: color 0.18s; }
+    a:hover { color: var(--secondary-hover); }
+
+    /* Sidebar & Portal Layout */
+    .portal-layout {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+      position: relative;
+    }
+
+    .portal-sidebar {
+      width: 260px;
+      min-width: 260px;
+      max-width: 260px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      height: 100vh;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 2px 0 16px rgba(16, 44, 62, 0.04);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .sidebar-brand-wrapper {
+      padding: 1.25rem 1.25rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .brand-mark {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-serif);
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .brand-name {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--primary);
+    }
+    .brand-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--secondary);
+      text-transform: uppercase;
+      margin-top: 0.15rem;
+    }
+
+    .sidebar-close-btn {
+      display: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      color: var(--muted);
+      padding: 0.35rem;
+      line-height: 1;
+    }
+    .sidebar-close-btn:hover {
+      background: #eee;
+      color: var(--primary);
+    }
+
+    .sidebar-user-summary {
+      padding: 1.15rem 1rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.45rem;
+      background: rgba(247, 242, 233, 0.55);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .user-avatar {
+      width: 3.5rem;
+      height: 3.5rem;
+      border-radius: 50%;
+      background: var(--secondary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1.35rem;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(16, 44, 62, 0.12);
+      border: 2px solid #fff;
+      overflow: hidden;
+      margin-bottom: 0.2rem;
+    }
+    .user-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .user-details {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      min-width: 0;
+      width: 100%;
+    }
+    .user-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .user-role-pill {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.15rem 0.6rem;
+      border-radius: var(--radius-pill);
+      margin-top: 0.25rem;
+      width: fit-content;
+    }
+    .role-admin { background: #e3e9ee; color: var(--primary); }
+    .role-dentist { background: #e7f0ec; color: var(--secondary); }
+    .role-staff { background: #fdf5ea; color: var(--warning); }
+    .role-patient { background: #f0eef9; color: #5a4db2; }
+
+    .portal-nav {
+      flex: 1;
+      padding: 0.85rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      overflow-y: auto;
+    }
+    .portal-nav::-webkit-scrollbar {
+      width: 4px;
+    }
+    .portal-nav::-webkit-scrollbar-thumb {
+      background: rgba(16, 44, 62, 0.12);
+      border-radius: 4px;
+    }
+    .nav-section-title {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      padding: 0.7rem 0.65rem 0.3rem;
+    }
+    .portal-nav a {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #455a64;
+      text-decoration: none;
+      transition: all 0.18s ease;
+      border-left: 3px solid transparent;
+    }
+    .portal-nav a i, .portal-nav a svg {
+      width: 1.1rem;
+      height: 1.1rem;
+      stroke-width: 2.1;
+      color: #607d8b;
+      flex-shrink: 0;
+      transition: color 0.18s ease;
+    }
+    .portal-nav a:hover {
+      background: #f0f4f1;
+      color: var(--primary);
+      border-left-color: var(--secondary);
+    }
+    .portal-nav a:hover i, .portal-nav a:hover svg {
+      color: var(--secondary);
+    }
+    .portal-nav a.active {
+      background: var(--primary);
+      color: #ffffff !important;
+      font-weight: 700;
+      border-left-color: var(--accent);
+      box-shadow: 0 3px 10px rgba(16, 44, 62, 0.15);
+    }
+    .portal-nav a.active i, .portal-nav a.active svg {
+      color: #ffffff !important;
+    }
+
+    .sidebar-footer {
+      padding: 0.85rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      background: #fff;
+      flex-shrink: 0;
+      margin-top: auto;
+    }
+    .sidebar-footer-btn, .sidebar-footer-link, .sidebar-logout-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.18s;
+      cursor: pointer;
+      border: 1px solid transparent;
+      width: 100%;
+      text-align: left;
+    }
+    .sidebar-footer-btn {
+      background: linear-gradient(135deg, rgba(201,109,98,0.12), rgba(62,119,116,0.12));
+      color: var(--accent);
+      border: 1px dashed rgba(201,109,98,0.35);
+    }
+    .sidebar-footer-btn:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .sidebar-footer-btn i, .sidebar-footer-btn svg {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+    .sidebar-footer-link {
+      color: var(--muted);
+      background: transparent;
+    }
+    .sidebar-footer-link:hover {
+      background: #f0f4f1;
+      color: var(--primary);
+    }
+    .sidebar-footer-link i, .sidebar-footer-link svg {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+    .sidebar-logout-btn {
+      color: var(--error);
+      background: var(--error-bg);
+      border-color: #ffd8d5;
+    }
+    .sidebar-logout-btn:hover {
+      background: var(--error);
+      color: #fff;
+      border-color: var(--error);
+    }
+    .sidebar-logout-btn i, .sidebar-logout-btn svg {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+
+    /* Main Container */
+    .portal-content-wrapper {
+      margin-left: 260px;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      background: var(--bg);
+      transition: margin-left 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Desktop Top Header Bar */
+    .portal-desktop-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      box-shadow: 0 1px 3px rgba(16, 44, 62, 0.04);
+      flex-shrink: 0;
+    }
+    .header-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .portal-breadcrumb-tag {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--radius-pill);
+    }
+    .header-right-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .header-profile-dropdown-wrapper {
+      position: relative;
+    }
+    .header-profile-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 0.35rem 0.65rem;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      color: var(--primary);
+    }
+    .header-profile-btn:hover,
+    .header-profile-btn[aria-expanded="true"] {
+      background: var(--secondary-soft);
+      border-color: var(--border);
+    }
+    .header-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--secondary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .header-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .header-user-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-chevron {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      transition: transform 0.2s ease;
+    }
+    .header-profile-btn[aria-expanded="true"] .header-chevron {
+      transform: rotate(180deg);
+    }
+    .header-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 230px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      display: none;
+      flex-direction: column;
+      padding: 0.45rem;
+      z-index: 150;
+      animation: menuFadeIn 0.18s ease;
+    }
+    .header-dropdown-menu.active {
+      display: flex;
+    }
+    @keyframes menuFadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .dropdown-user-header {
+      padding: 0.6rem 0.75rem 0.5rem;
+    }
+    .dropdown-name {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.2;
+    }
+    .dropdown-email {
+      font-size: 0.75rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dropdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0.35rem 0;
+    }
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+      background: none;
+      border: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dropdown-item i, .dropdown-item svg {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .dropdown-item:hover {
+      background: #f0f4f1;
+      color: var(--primary);
+    }
+    .dropdown-item:hover i, .dropdown-item:hover svg {
+      color: var(--secondary);
+    }
+    .dropdown-item-danger {
+      color: var(--error);
+    }
+    .dropdown-item-danger:hover {
+      background: var(--error-bg);
+      color: var(--error);
+    }
+    .dropdown-item-danger:hover i {
+      color: var(--error);
+    }
+
+    .portal-messages-container {
+      max-width: 1320px;
+      width: 100%;
+      margin: 1.5rem auto 0;
+      padding: 0 1.5rem;
+    }
+    .portal-main {
+      flex: 1;
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    .portal-footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 1.25rem 1.5rem;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: auto;
+    }
+
+    /* Mobile Header & Backdrop */
+    .portal-mobile-topbar {
+      display: none;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      box-shadow: var(--shadow-sm);
+    }
+    .sidebar-toggle-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.45rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--primary);
+    }
+    .sidebar-toggle-btn:hover {
+      background: #f0f4f1;
+    }
+    .mobile-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .mobile-brand .brand-mark {
+      width: 1.9rem;
+      height: 1.9rem;
+      font-size: 1rem;
+    }
+    .mobile-brand .brand-name {
+      font-size: 0.96rem;
+    }
+    .mobile-user-avatar {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: var(--secondary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    .portal-sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 44, 62, 0.45);
+      backdrop-filter: blur(3px);
+      z-index: 98;
+    }
+
+    /* Banner */
+    .portal-banner {
+      background: linear-gradient(135deg, var(--primary) 0%, #1e455a 100%);
+      color: #fff;
+      border-radius: var(--radius-lg);
+      padding: 2rem 2.25rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      box-shadow: var(--shadow-md);
+    }
+    .portal-banner h1 {
+      font-family: var(--font-serif);
+      font-size: 1.85rem;
+      color: #fff;
+      margin-bottom: 0.35rem;
+    }
+    .portal-banner p {
+      color: #dbe7e4;
+      font-size: 0.95rem;
+    }
+
+    /* Stat Cards */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.4rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 1.15rem;
+    }
+    .stat-icon {
+      width: 3rem;
+      height: 3rem;
+      border-radius: var(--radius-sm);
+      display: grid;
+      place-items: center;
+      background: var(--secondary-soft);
+      color: var(--secondary);
+      flex-shrink: 0;
+    }
+    .stat-meta {
+      display: flex;
+      flex-direction: column;
+    }
+    .stat-num {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.1;
+    }
+    .stat-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 0.2rem;
+    }
+
+    /* Section Grids */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    .grid-full {
+      grid-column: 1 / -1;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.6rem;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 1.5rem;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title {
+      font-family: var(--font-serif);
+      font-size: 1.25rem;
+      color: var(--primary);
+    }
+
+    /* Tables */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .portal-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .portal-table th {
+      text-align: left;
+      padding: 0.75rem 0.85rem;
+      background: #f3f6f4;
+      color: #3b5059;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+    .portal-table td {
+      padding: 0.85rem 0.85rem;
+      border-bottom: 1px solid #edf1ee;
+      vertical-align: middle;
+    }
+    .portal-table tr:hover td {
+      background: #fafcfb;
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-block;
+      padding: 0.22rem 0.6rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-pending { background: var(--warning-bg); color: var(--warning); border: 1px solid #ebdcc5; }
+    .badge-confirmed { background: var(--success-bg); color: var(--success); border: 1px solid #c9e4d6; }
+    .badge-completed { background: #eef1f3; color: #556872; border: 1px solid #d8e0e5; }
+    .badge-cancelled { background: var(--error-bg); color: var(--error); border: 1px solid #f2cfcc; }
+    .badge-active { background: var(--success-bg); color: var(--success); }
+    .badge-deactivated { background: var(--error-bg); color: var(--error); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.18s;
+      text-decoration: none;
+    }
+    .btn-sm {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.78rem;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); color: #fff; }
+    .btn-secondary { background: var(--secondary); color: #fff; }
+    .btn-secondary:hover { background: var(--secondary-hover); color: #fff; }
+    .btn-coral { background: var(--accent); color: #fff; }
+    .btn-coral:hover { background: var(--accent-hover); color: #fff; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--primary); }
+    .btn-outline:hover { background: #f0f4f1; }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 0.35rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #38515b;
+    }
+    .form-control {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid #cbd5cf;
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+      background: #fffefa;
+      color: var(--text);
+      font-family: inherit;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px rgba(62, 119, 116, 0.16);
+    }
+    textarea.form-control {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 44, 62, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: none;
+      place-items: center;
+      padding: 1.25rem;
+    }
+    .modal-overlay.open { display: grid; }
+    .modal-box {
+      width: min(540px, 100%);
+      background: var(--surface);
+      border-radius: var(--radius-md);
+      padding: 1.75rem;
+      box-shadow: var(--shadow-md);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box.modal-lg {
+      width: min(720px, 100%);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Visual Image Card Dropdown / Selector */
+    .image-select-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 0.5rem;
+      margin: 0.35rem 0 0.75rem;
+    }
+    .image-select-card {
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      padding: 0.45rem 0.65rem 0.45rem 0.5rem;
+      gap: 0.65rem;
+      min-height: 54px;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      user-select: none;
+      outline: none;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .image-select-card:hover {
+      transform: translateY(-1.5px);
+      border-color: var(--secondary);
+      box-shadow: 0 4px 12px rgba(16, 44, 62, 0.08);
+    }
+    .image-select-card:focus-visible {
+      box-shadow: 0 0 0 3px rgba(62, 119, 116, 0.3);
+      border-color: var(--secondary);
+    }
+    .image-select-card.selected {
+      border-color: var(--secondary) !important;
+      background: #f2f8f6;
+      box-shadow: 0 0 0 2px rgba(62, 119, 116, 0.22), 0 4px 12px rgba(16, 44, 62, 0.08);
+    }
+    .image-select-card.card-urgent.selected {
+      border-color: #cf1322 !important;
+      background: #fff1f0;
+      box-shadow: 0 0 0 2px rgba(207, 19, 34, 0.22), 0 4px 12px rgba(207, 19, 34, 0.1);
+    }
+    .card-img-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #edf2f0;
+      flex-shrink: 0;
+    }
+    .card-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.25s ease;
+    }
+    .image-select-card:hover .card-img-wrap img {
+      transform: scale(1.08);
+    }
+    .card-badge {
+      display: none;
+    }
+    .card-check {
+      position: static;
+      width: 1.25rem;
+      height: 1.25rem;
+      min-width: 1.25rem;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: transparent;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+    .image-select-card.selected .card-check {
+      background: var(--secondary) !important;
+      border-color: var(--secondary) !important;
+      color: #fff !important;
+    }
+    .image-select-card.card-urgent.selected .card-check {
+      background: #cf1322 !important;
+      border-color: #cf1322 !important;
+      color: #fff !important;
+    }
+    .card-check i, .card-check svg {
+      width: 11px;
+      height: 11px;
+      stroke-width: 3;
+    }
+    .card-body {
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      flex: 1;
+      min-width: 0;
+    }
+    .card-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Custom Visual Image Dropdown Component */
+    .custom-image-select-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .custom-select-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.75rem;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm, 8px);
+      background: var(--surface, #ffffff);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      font-family: inherit;
+      color: var(--text);
+      min-height: 52px;
+    }
+    .custom-select-trigger:hover,
+    .custom-select-trigger:focus-visible {
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px rgba(62, 119, 116, 0.15);
+    }
+    .custom-select-trigger.active {
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px rgba(62, 119, 116, 0.2);
+    }
+    .custom-select-trigger-content {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+      flex: 1;
+    }
+    .custom-select-trigger-img {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border-radius: 6px;
+      object-fit: cover;
+      display: block;
+      flex-shrink: 0;
+      background: #edf2f0;
+    }
+    .custom-select-trigger-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .custom-select-trigger-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+    .custom-select-trigger-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+    .custom-select-trigger-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+      margin-left: 0.5rem;
+      color: var(--muted);
+    }
+    .custom-select-trigger-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #edf4f0;
+      color: #3e7774;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+    .custom-select-trigger-chevron {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s ease;
+      stroke-width: 2.2;
+    }
+    .custom-select-trigger.active .custom-select-trigger-chevron {
+      transform: rotate(180deg);
+    }
+    .custom-image-select-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(16, 44, 62, 0.16);
+      z-index: 1050;
+      max-height: 280px;
+      overflow-y: auto;
+      padding: 0.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    /* Priority / Triage Level Radio Cards */
+    .priority-select-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.65rem;
+      margin: 0.35rem 0 0.65rem;
+    }
+    .priority-select-card {
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 0.65rem 0.85rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      transition: all 0.18s ease;
+      user-select: none;
+    }
+    .priority-select-card:hover {
+      border-color: var(--secondary);
+      background: #f7faf8;
+    }
+    .priority-select-card.selected {
+      border-color: var(--secondary);
+      background: var(--secondary-soft);
+      box-shadow: 0 0 0 2px rgba(62, 119, 116, 0.15);
+    }
+    .priority-select-card.priority-urgent.selected {
+      border-color: #cf1322;
+      background: #fff1f0;
+      box-shadow: 0 0 0 2px rgba(207, 19, 34, 0.15);
+    }
+    .priority-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .priority-normal .priority-dot { background: #26745d; }
+    .priority-high .priority-dot { background: #d97706; }
+    .priority-urgent .priority-dot { background: #dc2626; }
+    .priority-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    /* Alert Messages */
+    .alert-banner {
+      padding: 0.85rem 1.25rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1.5rem;
+      font-size: 0.88rem;
+    }
+    .alert-success { background: var(--success-bg); color: var(--success); border: 1px solid #cce5d7; }
+    .alert-error { background: var(--error-bg); color: var(--error); border: 1px solid #f6d1ce; }
+
+    /* Footer */
+    .portal-footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 1.25rem 1.5rem;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: auto;
+    }
+
+    /* Table Pagers (5 items per page) */
+    .pager-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0.25rem 0.25rem;
+      border-top: 1px solid var(--border);
+      margin-top: 0.75rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .pager-page-btn {
+      padding: 0.25rem 0.55rem !important;
+      font-size: 0.78rem !important;
+      min-width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pager-page-btn:hover {
+      background: #f0f4f1;
+      border-color: #cbd5cf;
+    }
+    .pager-page-btn.active {
+      background: var(--primary) !important;
+      color: #fff !important;
+      border-color: var(--primary) !important;
+      font-weight: 700;
+    }
+    .pager-btn-disabled {
+      opacity: 0.45 !important;
+      cursor: not-allowed !important;
+      pointer-events: none !important;
+    }
+
+    @media (max-width: 991px) {
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .portal-banner { padding: 1.5rem; }
+      .portal-mobile-topbar { display: flex; }
+      .portal-sidebar {
+        transform: translateX(-100%);
+        z-index: 999;
+        width: 275px;
+        max-width: 85vw;
+      }
+      .portal-sidebar.sidebar-open {
+        transform: translateX(0);
+      }
+      .sidebar-close-btn {
+        display: flex;
+      }
+      .portal-sidebar-backdrop.active {
+        display: block;
+      }
+      .portal-content-wrapper {
+        margin-left: 0;
+        width: 100%;
+      }
+    }
+
+    /* TV Kiosk Mode Fullscreen overrides */
+    body.tv-kiosk-mode .portal-sidebar,
+    body.tv-kiosk-mode .portal-mobile-topbar,
+    body.tv-kiosk-mode .portal-footer,
+    body.tv-kiosk-mode .portal-sidebar-backdrop {
+      display: none !important;
+    }
+    body.tv-kiosk-mode .portal-content-wrapper {
+      margin-left: 0 !important;
+      width: 100% !important;
+    }
+    body.tv-kiosk-mode .portal-main {
+      max-width: 100% !important;
+      padding: 1.5rem !important;
+    }
+
+    /* Real-Time Live Toast & Row Highlights */
+    @keyframes toastSlideIn {
+      from { transform: translateX(110%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes toastFadeOut {
+      from { transform: translateX(0); opacity: 1; }
+      to { transform: translateX(110%); opacity: 0; }
+    }
+    @keyframes liveRowFlash {
+      0% { background-color: rgba(62, 119, 116, 0.22); }
+      50% { background-color: rgba(201, 109, 98, 0.18); }
+      100% { background-color: transparent; }
+    }
+    .row-live-highlight {
+      animation: liveRowFlash 2.5s ease-out;
+    }
+    .live-toast {
+      pointer-events: auto;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--secondary);
+      border-radius: var(--radius-md);
+      padding: 0.95rem 1.15rem;
+      box-shadow: 0 10px 25px -5px rgba(16, 44, 62, 0.18), 0 8px 10px -6px rgba(16, 44, 62, 0.1);
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      animation: toastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      transition: all 0.25s ease;
+    }
+    .live-toast.toast-success { border-left-color: #137333; }
+    .live-toast.toast-coral { border-left-color: var(--coral); }
+    .live-toast.toast-urgent { border-left-color: #c5221f; }
+    .live-toast .toast-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 0.15rem;
+    }
+    .live-toast .toast-body {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .live-toast .toast-close {
+      margin-left: auto;
+      background: none;
+      border: none;
+      font-size: 1.1rem;
+      cursor: pointer;
+      color: var(--muted);
+      line-height: 1;
+      padding: 0 0.2rem;
+    }
+    .live-toast .toast-close:hover {
+      color: var(--primary);
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% if request.user.is_authenticated and request.user.theme == 'dark' %}theme-dark{% endif %}" style="font-size: var(--base-font-size, 16px); {% if request.user.is_authenticated and request.user.is_bold %}font-weight: 600;{% endif %} {% if request.user.is_authenticated and request.user.is_italic %}font-style: italic;{% endif %}">
+  <!-- Mobile Topbar for Smaller Screens -->
+  <header class="portal-mobile-topbar" role="banner">
+    <button type="button" class="sidebar-toggle-btn" id="portal-sidebar-toggle" aria-label="Open navigation sidebar">
+      <i data-lucide="menu"></i>
+    </button>
+    <a class="mobile-brand" href="/" title="Back to Public Website">
+      <span class="brand-mark" aria-hidden="true">R</span>
+      <span class="brand-name">Rombines Dental</span>
+    </a>
+    <div class="mobile-user-avatar" title="{{ request.user.get_full_name|default:request.user.username }}">
+      {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+    </div>
+  </header>
+
+  <!-- Mobile Backdrop Overlay -->
+  <div class="portal-sidebar-backdrop" id="portal-sidebar-backdrop"></div>
+
+  <div class="portal-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="portal-sidebar" id="portal-sidebar" role="navigation" aria-label="Portal Navigation">
+      <!-- Sidebar Brand Header -->
+      <div class="sidebar-brand-wrapper">
+        <a class="brand" href="/" title="Back to Public Website">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <div class="brand-text">
+            <span class="brand-name">Rombines Dental</span>
+            <span class="brand-badge">Clinical Portal</span>
+          </div>
+        </a>
+        <button type="button" class="sidebar-close-btn" id="portal-sidebar-close" aria-label="Close sidebar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <!-- User Role Identity Card -->
+      <div class="sidebar-user-summary">
+        <div class="user-avatar" aria-hidden="true">
+          {% if request.user.avatar %}
+            <img src="{{ request.user.avatar.url }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
+          {% else %}
+            {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+          {% endif %}
+        </div>
+        <div class="user-details">
+          <span class="user-name" title="{{ request.user.get_full_name|default:request.user.username }}">
+            {{ request.user.get_full_name|default:request.user.username }}
+          </span>
+          <span class="user-role-pill role-{{ request.user.role }}">
+            {{ request.user.get_role_display }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Role-Aware Sidebar Navigation Links -->
+      <nav class="portal-nav" aria-label="Portal Navigation">
+        {% if request.user.is_admin %}
+          <div class="nav-section-title">Core Operations</div>
+          <a href="{% url 'admin_dashboard' %}" class="{% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Overview</span>
+          </a>
+          <a href="{% url 'queue_portal' %}" class="{% if request.resolver_match.url_name == 'queue_portal' %}active{% endif %}">
+            <i data-lucide="monitor-play"></i>
+            <span>Queuing Portal</span>
+          </a>
+          <a href="{% url 'appointment_list' %}" class="{% if request.resolver_match.url_name == 'appointment_list' %}active{% endif %}">
+            <i data-lucide="calendar"></i>
+            <span>Appointments</span>
+          </a>
+          <a href="{% url 'record_list' %}" class="{% if request.resolver_match.url_name == 'record_list' or request.resolver_match.url_name == 'record_detail' %}active{% endif %}">
+            <i data-lucide="clipboard-list"></i>
+            <span>Dental Records</span>
+          </a>
+          <a href="{% url 'inventory_dashboard' %}" class="{% if request.resolver_match.url_name == 'inventory_dashboard' %}active{% endif %}">
+            <i data-lucide="boxes"></i>
+            <span>Inventory</span>
+          </a>
+
+          <div class="nav-section-title">Administration</div>
+          <a href="{% url 'manage_users' %}" class="{% if request.resolver_match.url_name == 'manage_users' %}active{% endif %}">
+            <i data-lucide="users"></i>
+            <span>Users &amp; Roles</span>
+          </a>
+          <a href="{% url 'audit_logs' %}" class="{% if request.resolver_match.url_name == 'audit_logs' %}active{% endif %}">
+            <i data-lucide="shield-check"></i>
+            <span>Audit Logs</span>
+          </a>
+
+        {% elif request.user.is_dentist %}
+          <div class="nav-section-title">Doctor Workspace</div>
+          <a href="{% url 'dentist_dashboard' %}" class="{% if request.resolver_match.url_name == 'dentist_dashboard' %}active{% endif %}">
+            <i data-lucide="stethoscope"></i>
+            <span>Consultations</span>
+          </a>
+          <a href="{% url 'queue_portal' %}" class="{% if request.resolver_match.url_name == 'queue_portal' %}active{% endif %}">
+            <i data-lucide="monitor-play"></i>
+            <span>Queuing Portal</span>
+          </a>
+          <a href="{% url 'record_list' %}" class="{% if request.resolver_match.url_name == 'record_list' or request.resolver_match.url_name == 'record_detail' %}active{% endif %}">
+            <i data-lucide="clipboard-list"></i>
+            <span>Dental Records</span>
+          </a>
+          <a href="{% url 'patient_list' %}" class="{% if request.resolver_match.url_name == 'patient_list' %}active{% endif %}">
+            <i data-lucide="users"></i>
+            <span>Patient Directory</span>
+          </a>
+          <a href="{% url 'inventory_dashboard' %}" class="{% if request.resolver_match.url_name == 'inventory_dashboard' %}active{% endif %}">
+            <i data-lucide="boxes"></i>
+            <span>Inventory</span>
+          </a>
+
+        {% elif request.user.is_staff_member %}
+          <div class="nav-section-title">Front Desk Operations</div>
+          <a href="{% url 'staff_dashboard' %}" class="{% if request.resolver_match.url_name == 'staff_dashboard' %}active{% endif %}">
+            <i data-lucide="calendar-clock"></i>
+            <span>Daily Schedule</span>
+          </a>
+          <a href="{% url 'queue_portal' %}" class="{% if request.resolver_match.url_name == 'queue_portal' %}active{% endif %}">
+            <i data-lucide="monitor-play"></i>
+            <span>Queuing Portal</span>
+          </a>
+          <a href="{% url 'appointment_list' %}" class="{% if request.resolver_match.url_name == 'appointment_list' %}active{% endif %}">
+            <i data-lucide="calendar"></i>
+            <span>All Appointments</span>
+          </a>
+          <a href="{% url 'patient_list' %}" class="{% if request.resolver_match.url_name == 'patient_list' %}active{% endif %}">
+            <i data-lucide="users"></i>
+            <span>Patient Directory</span>
+          </a>
+          <a href="{% url 'inventory_dashboard' %}" class="{% if request.resolver_match.url_name == 'inventory_dashboard' %}active{% endif %}">
+            <i data-lucide="boxes"></i>
+            <span>Inventory</span>
+          </a>
+
+        {% elif request.user.is_patient %}
+          <div class="nav-section-title">Patient Portal</div>
+          <a href="{% url 'patient_dashboard' %}" class="{% if request.resolver_match.url_name == 'patient_dashboard' %}active{% endif %}">
+            <i data-lucide="heart-pulse"></i>
+            <span>My Care</span>
+          </a>
+          <a href="{% url 'appointment_list' %}" class="{% if request.resolver_match.url_name == 'appointment_list' %}active{% endif %}">
+            <i data-lucide="calendar"></i>
+            <span>My Visits</span>
+          </a>
+          <a href="{% url 'record_list' %}" class="{% if request.resolver_match.url_name == 'record_list' or request.resolver_match.url_name == 'record_detail' %}active{% endif %}">
+            <i data-lucide="clipboard-list"></i>
+            <span>Clinical Records</span>
+          </a>
+          <a href="{% url 'patient_profile' %}" class="{% if request.resolver_match.url_name == 'patient_profile' %}active{% endif %}">
+            <i data-lucide="user"></i>
+            <span>My Profile</span>
+          </a>
+        {% endif %}
+
+        <!-- Universal Settings Item in Navigation for Every Portal -->
+        <div class="nav-section-title">Personalization</div>
+        <a href="{% url 'portal_settings' %}" class="{% if request.resolver_match.url_name == 'portal_settings' or request.resolver_match.url_name == 'dashboard_settings' %}active{% endif %}">
+          <i data-lucide="settings"></i>
+          <span>Settings</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-footer-btn" id="btn-portal-tour" aria-label="System Walkthrough" title="Start System Walkthrough">
+          <i data-lucide="compass"></i>
+          <span>Walkthrough</span>
+        </button>
+        <a href="/" class="sidebar-footer-link" title="Back to Public Clinic Website">
+          <i data-lucide="globe"></i>
+          <span>Public Website</span>
+        </a>
+        <a href="{% url 'logout' %}" class="sidebar-logout-btn" title="Sign Out">
+          <i data-lucide="log-out"></i>
+          <span>Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="portal-content-wrapper">
+      <!-- Desktop Header Bar with Profile Dropdown -->
+      <header class="portal-desktop-header" role="banner">
+        <div class="header-breadcrumb">
+          {% block breadcrumb %}
+            <span class="portal-breadcrumb-tag">{{ request.user.get_role_display }} Workspace</span>
+          {% endblock %}
+        </div>
+
+        <div class="header-right-actions">
+          <!-- Profile Dropdown Trigger -->
+          <div class="header-profile-dropdown-wrapper" id="profile-dropdown-wrapper">
+            <button type="button" class="header-profile-btn" id="profile-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="User profile menu">
+              <div class="header-avatar">
+                {% if request.user.avatar %}
+                  <img src="{{ request.user.avatar.url }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
+                {% else %}
+                  {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                {% endif %}
+              </div>
+              <span class="header-user-name">{{ request.user.first_name|default:request.user.username }}</span>
+              <i data-lucide="chevron-down" class="header-chevron"></i>
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div class="header-dropdown-menu" id="header-profile-menu" role="menu">
+              <div class="dropdown-user-header">
+                <div class="dropdown-name">{{ request.user.get_full_name|default:request.user.username }}</div>
+                <div class="dropdown-email">{{ request.user.email }}</div>
+              </div>
+              <div class="dropdown-divider"></div>
+              
+              {% if request.user.is_patient %}
+                <a href="{% url 'patient_profile' %}" class="dropdown-item" role="menuitem">
+                  <i data-lucide="user"></i>
+                  <span>My Profile</span>
+                </a>
+              {% else %}
+                <a href="{% url 'portal_settings' %}" class="dropdown-item" role="menuitem">
+                  <i data-lucide="user"></i>
+                  <span>Profile</span>
+                </a>
+              {% endif %}
+
+              <a href="{% url 'portal_settings' %}" class="dropdown-item" role="menuitem">
+                <i data-lucide="settings"></i>
+                <span>Settings</span>
+              </a>
+
+              <button type="button" class="dropdown-item" role="menuitem" onclick="openAccountInfoModal()">
+                <i data-lucide="info"></i>
+                <span>Account Information</span>
+              </button>
+
+              <div class="dropdown-divider"></div>
+              <a href="{% url 'logout' %}" class="dropdown-item dropdown-item-danger" role="menuitem">
+                <i data-lucide="log-out"></i>
+                <span>Sign Out</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Account Information Modal -->
+      <div class="modal-overlay" id="modal-account-info" role="dialog" aria-modal="true" aria-labelledby="account-info-title">
+        <div class="modal-box" style="max-width: 480px;">
+          <div class="modal-header">
+            <h3 class="modal-title" id="account-info-title" style="display: flex; align-items: center; gap: 0.5rem;">
+              <i data-lucide="shield-check" style="color: var(--secondary);"></i>
+              <span>Account Credentials &amp; Details</span>
+            </h3>
+            <button type="button" class="modal-close-btn" onclick="closeAccountInfoModal()" aria-label="Close modal">&times;</button>
+          </div>
+          <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem; padding: 0.75rem 0;">
+            <div style="display: flex; align-items: center; gap: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border);">
+              <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--secondary); color: #fff; display: grid; place-items: center; font-size: 1.4rem; font-weight: 700; overflow: hidden; border: 2px solid var(--border);">
+                {% if request.user.avatar %}
+                  <img src="{{ request.user.avatar.url }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                  {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                {% endif %}
+              </div>
+              <div>
+                <div style="font-size: 1.05rem; font-weight: 700; color: var(--primary);">{{ request.user.get_full_name|default:request.user.username }}</div>
+                <span class="user-role-pill role-{{ request.user.role }}">{{ request.user.get_role_display }}</span>
+              </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+              <span style="color: var(--muted);">Username:</span>
+              <span style="font-weight: 600;">@{{ request.user.username }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+              <span style="color: var(--muted);">Email:</span>
+              <span style="font-weight: 600;">{{ request.user.email }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+              <span style="color: var(--muted);">Contact Phone:</span>
+              <span style="font-weight: 600;">{{ request.user.phone|default:"None listed" }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+              <span style="color: var(--muted);">Account Status:</span>
+              <span class="badge badge-{{ request.user.status }}">{{ request.user.get_status_display }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+              <span style="color: var(--muted);">Date Registered:</span>
+              <span style="font-weight: 600;">{{ request.user.date_joined|date:"M d, Y" }}</span>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; margin-top: 1rem; gap: 0.5rem;">
+            <a href="{% url 'portal_settings' %}" class="btn btn-secondary btn-sm">
+              <i data-lucide="settings" style="width: 14px; height: 14px;"></i> Open Full Settings
+            </a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeAccountInfoModal()">Close</button>
+          </div>
+        </div>
+      </div>
+      <!-- Messages -->
+      {% if messages %}
+        <div class="portal-messages-container">
+          {% for message in messages %}
+            <div class="alert-banner alert-{{ message.tags|default:'success' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <!-- Main Content -->
+      <main class="portal-main">
+        {% block content %}{% endblock %}
+      </main>
+
+      <!-- Footer -->
+      <footer class="portal-footer" role="contentinfo">
+        <span>&copy; 2026 Rombines Dental Clinic. Cloud-Based Dental Records and Appointment System. Role-Based Access Control Active.</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // Toggle sidebar on mobile devices
+      const sidebarToggle = document.getElementById('portal-sidebar-toggle');
+      const sidebarClose = document.getElementById('portal-sidebar-close');
+      const sidebarBackdrop = document.getElementById('portal-sidebar-backdrop');
+      const sidebar = document.getElementById('portal-sidebar');
+
+      function openSidebar() {
+        if (sidebar) sidebar.classList.add('sidebar-open');
+        if (sidebarBackdrop) sidebarBackdrop.classList.add('active');
+        document.body.style.overflow = 'hidden';
+      }
+      function closeSidebar() {
+        if (sidebar) sidebar.classList.remove('sidebar-open');
+        if (sidebarBackdrop) sidebarBackdrop.classList.remove('active');
+        document.body.style.overflow = '';
+      }
+
+      if (sidebarToggle) sidebarToggle.addEventListener('click', openSidebar);
+      if (sidebarClose) sidebarClose.addEventListener('click', closeSidebar);
+      if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeSidebar);
+
+      // Auto-highlight active link based on current URL path if not already active
+      const currentPath = window.location.pathname;
+      document.querySelectorAll('.portal-nav a').forEach(link => {
+        const href = link.getAttribute('href');
+        if (href && (currentPath === href || (href !== '/' && currentPath.startsWith(href)))) {
+          link.classList.add('active');
+        }
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    });
+  </script>
+
+
+
+  {% if user.is_staff_member or user.is_admin %}
+  <!-- Global Staff Appointment Notification Watcher -->
+  <div id="global-appointment-toast-container" style="position:fixed; top:1.25rem; right:1.25rem; z-index:99999; display:flex; flex-direction:column; gap:0.65rem; max-width:400px; width:calc(100vw - 2.5rem); pointer-events:none;"></div>
+  <script>
+  (function () {
+    // Skip if already on the dedicated Staff Operations dashboard which has its own rich handler
+    if (window.isStaffDashboard) return;
+
+    let baseAudioCtx = null;
+    function playGlobalChime() {
+      try {
+        baseAudioCtx = baseAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (baseAudioCtx.state === 'suspended') baseAudioCtx.resume();
+        const now = baseAudioCtx.currentTime;
+        const playTone = (freq, start, dur, gainVal) => {
+          const osc = baseAudioCtx.createOscillator(), g = baseAudioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(freq, start);
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.linearRampToValueAtTime(gainVal, start + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          osc.connect(g); g.connect(baseAudioCtx.destination);
+          osc.start(start); osc.stop(start + dur);
+        };
+        playTone(587.33, now, 0.5, 0.2);
+        playTone(880.00, now + 0.16, 0.7, 0.22);
+      } catch (e) {}
+    }
+
+    let lastKnownId = null;
+    async function checkPendingAppts() {
+      if (window.isStaffDashboard) return;
+      try {
+        const url = lastKnownId === null
+          ? '/appointments/api/pending-updates/'
+          : `/appointments/api/pending-updates/?since_id=${lastKnownId}`;
+        const res = await fetch(url, { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === 'ok') {
+          if (lastKnownId === null) {
+            lastKnownId = data.latest_id || 0;
+            return;
+          }
+          if (data.has_new && data.new_appointments && data.new_appointments.length > 0) {
+            lastKnownId = data.latest_id;
+            playGlobalChime();
+            const container = document.getElementById('global-appointment-toast-container');
+            if (container) {
+              data.new_appointments.forEach(appt => {
+                const toast = document.createElement('div');
+                toast.style.cssText = "background:#fff; border-radius:10px; padding:0.9rem 1.1rem; box-shadow:0 10px 30px rgba(16,44,62,0.22); border-left:5px solid var(--accent, #c96d62); pointer-events:auto; font-size:0.86rem; transition:all .3s ease;";
+                const isUrgent = appt.priority === 'URGENT';
+                if (isUrgent) toast.style.borderLeftColor = '#dc2626';
+                toast.innerHTML = `
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+                    <div style="font-weight:700; color:var(--primary); display:flex; align-items:center; gap:0.4rem;">
+                      <span>🔔</span> New Appointment Received
+                    </div>
+                    <span style="font-size:0.72rem; color:var(--muted);">${appt.created_at || 'Just now'}</span>
+                  </div>
+                  <div><strong>${appt.patient_name}</strong> - ${appt.service}</div>
+                  <div style="font-size:0.78rem; color:var(--muted); margin:0.2rem 0;">Requested: ${appt.preferred_date} (${appt.preferred_time})</div>
+                  <div style="margin-bottom:0.45rem;"><span class="badge" style="background:${isUrgent ? '#fde8e8' : '#e0f2fe'}; color:${isUrgent ? '#9b1c1c' : '#0369a1'};">${appt.priority_display || appt.priority}</span></div>
+                  <div style="display:flex; gap:0.4rem; justify-content:flex-end;">
+                    <a href="{% url 'staff_dashboard' %}" class="btn btn-sm btn-primary" style="font-size:0.75rem; padding:0.25rem 0.6rem;">Go to Front Desk</a>
+                    <button type="button" class="btn btn-sm btn-outline" style="font-size:0.75rem; padding:0.25rem 0.5rem;" onclick="this.closest('div').parentElement.remove()">Dismiss</button>
+                  </div>
+                `;
+                container.appendChild(toast);
+                setTimeout(() => { if (toast.parentNode) toast.remove(); }, 12000);
+              });
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    setTimeout(() => {
+      checkPendingAppts();
+      setInterval(checkPendingAppts, 4000);
+    }, 1500);
+  })();
+  </script>
+  {% endif %}
+  <script>
+  // Top Header Profile Dropdown & Modal Logic
+  document.addEventListener('DOMContentLoaded', () => {
+    const profileBtn = document.getElementById('profile-menu-btn');
+    const profileMenu = document.getElementById('header-profile-menu');
+    if (profileBtn && profileMenu) {
+      profileBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = profileMenu.classList.contains('active');
+        profileMenu.classList.toggle('active', !isOpen);
+        profileBtn.setAttribute('aria-expanded', String(!isOpen));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!profileBtn.contains(e.target) && !profileMenu.contains(e.target)) {
+          profileMenu.classList.remove('active');
+          profileBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && profileMenu.classList.contains('active')) {
+          profileMenu.classList.remove('active');
+          profileBtn.setAttribute('aria-expanded', 'false');
+          profileBtn.focus();
+        }
+      });
+    }
+
+    // Auto attach 10-record pagination to portal tables with data-paginate or class paginated-table
+    document.querySelectorAll('table.paginated-table, table[data-paginate]').forEach(table => {
+      const ps = parseInt(table.getAttribute('data-page-size')) || 10;
+      autoAttachTablePager(table, ps);
+    });
+  });
+
+  window.openAccountInfoModal = function() {
+    const modal = document.getElementById('modal-account-info');
+    if (modal) modal.classList.add('open');
+    const profileMenu = document.getElementById('header-profile-menu');
+    const profileBtn = document.getElementById('profile-menu-btn');
+    if (profileMenu) {
+      profileMenu.classList.remove('active');
+      if (profileBtn) profileBtn.setAttribute('aria-expanded', 'false');
+    }
+  };
+
+  window.closeAccountInfoModal = function() {
+    const modal = document.getElementById('modal-account-info');
+    if (modal) modal.classList.remove('open');
+  };
+
+  function initClientTablePager(tbodyId, pagerId, pageSize = 10) {
+      const tbody = typeof tbodyId === 'string' ? document.getElementById(tbodyId) : tbodyId;
+      const pagerEl = typeof pagerId === 'string' ? document.getElementById(pagerId) : pagerId;
+      if (!tbody || !pagerEl) return null;
+
+      const rows = Array.from(tbody.querySelectorAll('tr:not(.empty-row)'));
+      if (rows.length === 0) {
+          pagerEl.style.display = 'none';
+          return null;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+      let currentPage = 1;
+
+      const infoEl = pagerEl.querySelector('.pager-info');
+      const prevBtn = pagerEl.querySelector('.pager-btn-prev');
+      const nextBtn = pagerEl.querySelector('.pager-btn-next');
+      const pagesContainer = pagerEl.querySelector('.pager-pages');
+
+      function renderPage(page) {
+          if (page < 1) page = 1;
+          if (page > totalPages) page = totalPages;
+          currentPage = page;
+
+          const startIdx = (currentPage - 1) * pageSize;
+          const endIdx = Math.min(startIdx + pageSize, rows.length);
+
+          rows.forEach((r, idx) => {
+              r.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
+          });
+
+          if (infoEl) {
+              infoEl.textContent = `Page ${currentPage} of ${totalPages} · Showing ${startIdx + 1}–${endIdx} of ${rows.length} records`;
+          }
+
+          if (prevBtn) {
+              if (currentPage <= 1) {
+                  prevBtn.classList.add('pager-btn-disabled');
+                  prevBtn.disabled = true;
+              } else {
+                  prevBtn.classList.remove('pager-btn-disabled');
+                  prevBtn.disabled = false;
+              }
+          }
+
+          if (nextBtn) {
+              if (currentPage >= totalPages) {
+                  nextBtn.classList.add('pager-btn-disabled');
+                  nextBtn.disabled = true;
+              } else {
+                  nextBtn.classList.remove('pager-btn-disabled');
+                  nextBtn.disabled = false;
+              }
+          }
+
+          if (pagesContainer) {
+              pagesContainer.innerHTML = '';
+              for (let i = 1; i <= totalPages; i++) {
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.className = 'pager-page-btn' + (i === currentPage ? ' active' : '');
+                  btn.textContent = i;
+                  btn.setAttribute('aria-label', `Page ${i}`);
+                  btn.addEventListener('click', () => renderPage(i));
+                  pagesContainer.appendChild(btn);
+              }
+          }
+
+          if (typeof lucide !== 'undefined') {
+              try { lucide.createIcons(); } catch(e) {}
+          }
+      }
+
+      if (prevBtn) {
+          prevBtn.addEventListener('click', () => renderPage(currentPage - 1));
+      }
+      if (nextBtn) {
+          nextBtn.addEventListener('click', () => renderPage(currentPage + 1));
+      }
+
+      pagerEl.style.display = 'flex';
+      renderPage(1);
+
+      return {
+          renderPage,
+          refresh: () => renderPage(currentPage)
+      };
+  }
+
+  function autoAttachTablePager(tableEl, pageSize = 10) {
+      if (!tableEl) return null;
+      const tbody = tableEl.querySelector('tbody');
+      if (!tbody) return null;
+      const rows = Array.from(tbody.querySelectorAll('tr:not(.empty-row)'));
+      if (rows.length === 0) return null;
+
+      // Avoid duplicating pager
+      if (tableEl.nextElementSibling && tableEl.nextElementSibling.classList.contains('pager-footer')) {
+          return null;
+      }
+
+      const pagerDiv = document.createElement('div');
+      pagerDiv.className = 'pager-footer';
+      pagerDiv.innerHTML = `
+          <div class="pager-info" style="font-weight:600; font-size:0.82rem; color:var(--muted);"></div>
+          <div style="display:flex; align-items:center; gap:0.35rem;">
+              <button type="button" class="pager-page-btn pager-btn-prev" aria-label="Previous Page">
+                  <i data-lucide="chevron-left" style="width:14px; height:14px;"></i>
+              </button>
+              <div class="pager-pages" style="display:flex; gap:0.25rem;"></div>
+              <button type="button" class="pager-page-btn pager-btn-next" aria-label="Next Page">
+                  <i data-lucide="chevron-right" style="width:14px; height:14px;"></i>
+              </button>
+          </div>
+      `;
+      tableEl.parentNode.insertBefore(pagerDiv, tableEl.nextSibling);
+      if (typeof lucide !== 'undefined') {
+          try { lucide.createIcons(); } catch(e) {}
+      }
+      return initClientTablePager(tbody, pagerDiv, pageSize);
+  }
+  </script>
+  <script src="/static/js/walkthrough.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      if (window.RombinesWalkthrough) {
+        window.portalWalkthrough = new window.RombinesWalkthrough({
+          role: '{{ request.user.role|default:"guest" }}',
+          userName: '{{ request.user.first_name|default:request.user.username|escapejs }}',
+          isAuthenticated: {{ request.user.is_authenticated|yesno:"true,false" }}
+        });
+      }
+    });
+  </script>
+  <!-- Live Real-Time Toast Alerts Container -->
+  <div id="portal-live-toast-container" style="position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 99999; display: flex; flex-direction: column; gap: 0.75rem; pointer-events: none; max-width: 380px; width: 90%;"></div>
+  <script>
+    function showLiveToast(title, message, type = 'success', duration = 6500) {
+      const container = document.getElementById('portal-live-toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      toast.className = `live-toast toast-${type}`;
+      
+      let icon = '🔔';
+      if (type === 'success') icon = '✅';
+      if (type === 'coral') icon = '🎟️';
+      if (type === 'urgent') icon = '🚨';
+
+      toast.innerHTML = `
+        <div style="font-size: 1.3rem; line-height: 1;">${icon}</div>
+        <div style="flex: 1;">
+          <div class="toast-title">${title}</div>
+          <div class="toast-body">${message}</div>
+        </div>
+        <button type="button" class="toast-close" onclick="this.closest('.live-toast').remove()">&times;</button>
+      `;
+
+      container.appendChild(toast);
+
+      if (duration > 0) {
+        setTimeout(() => {
+          toast.style.animation = 'toastFadeOut 0.35s ease forwards';
+          setTimeout(() => toast.remove(), 350);
+        }, duration);
+      }
+    }
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

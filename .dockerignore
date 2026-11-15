@@ -1,0 +1,55 @@
+# ==============================================================================
+# ROMBINES DENTAL CLINIC - DOCKER IGNORE CONFIGURATION
+# ==============================================================================
+# Never bake .env files, secrets, local databases, or git history into images!
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Local Databases & Backups
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+*.sqlite3.backup
+*.db
+db/*.db
+backups/
+*.sqlite3.gz
+*.sql
+*.bak
+
+# Git & IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+.postman/
+postman/
+
+# Python Cache & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local Media & Debug Files
+staticfiles/
+media/avatars/
+*.log
+error_page.html
+grok_logs.csv
+*.docx
+*.pdf

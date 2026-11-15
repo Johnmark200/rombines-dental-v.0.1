@@ -1,0 +1,214 @@
+/* ==========================================================================
+   Rombines Dental Clinic - Navigation Stylesheet
+   ========================================================================== */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid var(--border-light);
+  background: rgba(255, 253, 248, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.site-header.scrolled {
+  box-shadow: 0 4px 20px rgba(16, 44, 62, 0.05);
+}
+
+.header-inner {
+  min-height: 4.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 2.15rem;
+  height: 2.15rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.brand:hover .brand-mark {
+  transform: scale(1.05);
+}
+
+.brand-name {
+  font-family: var(--font-script, "Great Vibes", "Allura", "Alex Brush", cursive);
+  font-size: 1.85rem;
+  font-weight: 400;
+  color: var(--primary);
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  text-rendering: optimizeLegibility;
+}
+
+.desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+}
+
+.nav-link {
+  padding: 0.4rem 0;
+  color: #53646b;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+  transition: color 0.18s ease, border-color 0.18s ease;
+  position: relative;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--primary);
+  border-color: var(--accent);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.nav-action {
+  padding: 0.55rem 0.85rem;
+  color: var(--primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.nav-action:hover {
+  background: #eef3ee;
+}
+
+.nav-action.signup {
+  background: var(--primary);
+  color: #fff;
+}
+
+.nav-action.signup:hover {
+  background: var(--primary-hover);
+  color: #fff;
+}
+
+.nav-action.dashboard-link {
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.nav-action.dashboard-link:hover {
+  background: #d9e8e2;
+}
+
+/* User Status Navigation Badge */
+.user-nav-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--secondary-soft);
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.18s ease;
+}
+
+.user-nav-badge:hover {
+  background: #d8e6e0;
+}
+
+.nav-avatar {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Mobile Navigation */
+.menu-toggle {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  padding: 0.5rem;
+  cursor: pointer;
+  border-radius: 0.4rem;
+}
+
+.menu-toggle:hover {
+  background: #eef3ee;
+}
+
+.mobile-panel {
+  display: none;
+  border-top: 1px solid var(--border);
+  padding: 1rem 1.25rem 1.5rem;
+  background: var(--surface);
+  box-shadow: 0 10px 25px rgba(16, 44, 62, 0.08);
+}
+
+.mobile-panel.open {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.mobile-panel .nav-link {
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid rgba(220, 225, 218, 0.4);
+  font-size: 0.95rem;
+}
+
+.mobile-panel .nav-link:last-of-type {
+  border-bottom: none;
+}
+
+.mobile-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 1rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.mobile-actions .btn {
+  width: 100%;
+}

@@ -1,0 +1,303 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}{{ record.title }} | Dental Record{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>{{ record.title }}</h1>
+    <p>Authored by Dr. {{ record.dentist.get_full_name|default:record.dentist.username }} on {{ record.created_at|date:"F d, Y" }}</p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; align-items: center;">
+    {% if not request.user.is_patient and record.status != 'cancelled' %}
+      {% if request.user.is_admin or request.user == record.dentist %}
+        <button type="button" class="btn btn-outline" style="color: #fff; border-color: rgba(255,255,255,0.4);" onclick="openEditRecordModal()">
+          <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i> Edit Record
+        </button>
+        <button type="button" class="btn btn-coral" onclick="cancelTreatmentRecord()">
+          <i data-lucide="x-circle" style="width: 14px; height: 14px;"></i> Cancel Treatment &amp; Return Supplies
+        </button>
+      {% endif %}
+    {% endif %}
+    <a href="{% url 'record_list' %}" class="btn btn-outline" style="color: #fff; border-color: rgba(255,255,255,0.4);">
+      ← Back to Records
+    </a>
+  </div>
+</div>
+
+<div class="card" style="max-width: 860px; margin: 0 auto 1.5rem;">
+  <div class="card-header">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <h2 class="card-title" style="margin: 0;">Clinical Findings &amp; Treatment Summary</h2>
+      {% if record.status == 'cancelled' %}
+        <span class="badge" style="background: #fce8e6; color: #c5221f; font-weight: 700;">Cancelled / Voided</span>
+      {% elif record.status == 'in_progress' %}
+        <span class="badge" style="background: #fef7e0; color: #b06000; font-weight: 700;">In Progress</span>
+      {% else %}
+        <span class="badge" style="background: #e6f4ea; color: #137333; font-weight: 600;">Completed</span>
+      {% endif %}
+    </div>
+    <span class="badge" style="background: #e7f0ec; color: var(--secondary);">{{ record.get_record_type_display }}</span>
+  </div>
+
+  <div style="display: grid; gap: 1.25rem;">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+      <div>
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Patient</span>
+        <div style="font-size: 1.05rem; font-weight: 700; color: var(--primary);">{{ record.patient.get_full_name|default:record.patient.email }}</div>
+        <div style="font-size: 0.8rem; color: var(--muted);">{{ record.patient.email }}</div>
+      </div>
+
+      <div>
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Attending Dentist</span>
+        <div style="font-size: 1.05rem; font-weight: 700; color: var(--primary);">Dr. {{ record.dentist.get_full_name|default:record.dentist.username }}</div>
+        {% if record.appointment %}
+          <div style="font-size: 0.8rem; color: var(--secondary); margin-top: 0.2rem;">
+            Visit Ref: <code>{{ record.appointment.appointment_ref }}</code> ({{ record.appointment.service }})
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if record.tooth_number %}
+      <div>
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Tooth / Area of Focus</span>
+        <div style="font-family: monospace; font-size: 1rem; color: var(--secondary); font-weight: 700;">{{ record.tooth_number }}</div>
+      </div>
+    {% endif %}
+
+    <div>
+      <span style="font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Clinical Observations &amp; Notes</span>
+      <div style="padding: 1rem; background: #fafaf8; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 0.35rem; line-height: 1.7;">
+        {{ record.clinical_notes }}
+      </div>
+    </div>
+
+    {% if record.treatment_plan %}
+      <div>
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase;">Prescribed Treatment Plan &amp; Home Care</span>
+        <div style="padding: 1rem; background: var(--secondary-soft); border-radius: var(--radius-sm); margin-top: 0.35rem; line-height: 1.7; color: var(--primary);">
+          {{ record.treatment_plan }}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Dental Supplies Consumed in this Treatment (Traceable Integration) -->
+<div class="card" style="max-width: 860px; margin: 0 auto 2rem;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" style="margin: 0;">Dental Supplies Consumed</h2>
+      <span style="font-size: 0.8rem; color: var(--secondary);">Automatically deducted from clinic inventory upon procedure completion</span>
+    </div>
+    <span class="badge" style="background: #e7f0ec; color: var(--secondary); font-weight: 600;">
+      {{ consumptions.count }} items recorded
+    </span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th>Supply Item</th>
+          <th>SKU Code</th>
+          <th>Quantity Consumed</th>
+          <th>Status</th>
+          <th>Recorded By</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in consumptions %}
+          <tr>
+            <td><strong>{{ c.item.name }}</strong></td>
+            <td><code>{{ c.item.sku }}</code></td>
+            <td>
+              <strong style="color: var(--primary);">{{ c.quantity }}</strong>
+              <span style="font-size: 0.8rem; color: var(--muted);">{{ c.item.unit }}</span>
+            </td>
+            <td>
+              {% if c.is_reversed %}
+                <span class="badge" style="background: #fef7e0; color: #b06000; font-weight: 600;">Restored / Reversed</span>
+              {% else %}
+                <span class="badge" style="background: #e6f4ea; color: #137333; font-weight: 600;">Deducted from Stock</span>
+              {% endif %}
+            </td>
+            <td>{{ c.recorded_by.get_full_name|default:c.recorded_by.username }}</td>
+            <td style="font-size: 0.8rem; color: var(--muted);">{{ c.created_at|date:"M d, Y H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr class="empty-row">
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+              No dental supplies recorded for this clinical record.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Edit Record Modal -->
+{% if not request.user.is_patient %}
+<div id="modal-edit-record" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="font-family: var(--font-serif); font-size: 1.35rem;">Edit Clinical Treatment Record</h3>
+      <button type="button" class="btn-signout" onclick="closeEditRecordModal()">✕</button>
+    </div>
+    <form id="form-edit-record">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Clinical Title *</label>
+        <input type="text" name="title" class="form-control" value="{{ record.title }}" required>
+      </div>
+
+      <div class="form-group">
+        <label>Tooth / Area of Focus</label>
+        <input type="text" name="tooth_number" class="form-control" value="{{ record.tooth_number }}">
+      </div>
+
+      <div class="form-group">
+        <label>Clinical Observations &amp; Notes *</label>
+        <textarea name="clinical_notes" class="form-control" required rows="4">{{ record.clinical_notes }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Treatment Plan</label>
+        <textarea name="treatment_plan" class="form-control" rows="3">{{ record.treatment_plan }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Record Status</label>
+        <select name="status" class="form-control">
+          <option value="completed" {% if record.status == 'completed' %}selected{% endif %}>Completed</option>
+          <option value="in_progress" {% if record.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+          <option value="cancelled" {% if record.status == 'cancelled' %}selected{% endif %}>Cancelled (Restores consumed supplies to inventory)</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+        <input type="checkbox" name="patient_viewable" id="chk-edit-viewable" {% if record.patient_viewable %}checked{% endif %}>
+        <label for="chk-edit-viewable" style="margin: 0; font-weight: normal;">Allow patient to view in their portal</label>
+      </div>
+
+      <div id="edit-record-alert" class="alert-banner" style="display: none;"></div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="closeEditRecordModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-edit-record">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openEditRecordModal() {
+    const modal = document.getElementById('modal-edit-record');
+    if (modal) modal.classList.add('open');
+}
+
+function closeEditRecordModal() {
+    const modal = document.getElementById('modal-edit-record');
+    if (modal) modal.classList.remove('open');
+}
+
+function cancelTreatmentRecord() {
+    if (!confirm("Are you sure you want to cancel this treatment record? Consumed supplies will be automatically returned to inventory.")) {
+        return;
+    }
+    const reason = prompt("Please enter cancellation reason:", "Procedure cancelled / corrected");
+    if (reason === null) return;
+
+    fetch("{% url 'cancel_record' record.id %}", {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie('csrftoken'),
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ reason: reason })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'ok') {
+            alert(data.message);
+            window.location.reload();
+        } else {
+            alert(data.message || "Failed to cancel treatment record.");
+        }
+    })
+    .catch(() => alert("Network error. Please try again."));
+}
+
+const editForm = document.getElementById('form-edit-record');
+if (editForm) {
+    editForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-save-edit-record');
+        const alertBox = document.getElementById('edit-record-alert');
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+
+        const payload = {
+            title: this.title.value,
+            tooth_number: this.tooth_number.value,
+            clinical_notes: this.clinical_notes.value,
+            treatment_plan: this.treatment_plan.value,
+            status: this.status.value,
+            patient_viewable: this.patient_viewable.checked
+        };
+
+        fetch("{% url 'update_record' record.id %}", {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": getCookie('csrftoken'),
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                alertBox.className = 'alert-banner alert-success';
+                alertBox.textContent = data.message;
+                alertBox.style.display = 'block';
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                alertBox.className = 'alert-banner alert-error';
+                alertBox.textContent = data.message || "Failed to update record.";
+                alertBox.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = "Save Changes";
+            }
+        })
+        .catch(() => {
+            alertBox.className = 'alert-banner alert-error';
+            alertBox.textContent = "Network error. Please try again.";
+            alertBox.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = "Save Changes";
+        });
+    });
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}

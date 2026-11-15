@@ -1,0 +1,84 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Patient Directory{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Patient Masterfile Directory</h1>
+    <p>Authorized patient demographic, contact, and emergency records.</p>
+  </div>
+  <div>
+    <a href="{% url 'patient_records_pdf' %}" class="btn btn-coral" target="_blank" download>
+      <i data-lucide="file-text" style="width: 16px; height: 16px;"></i> Compile All Records (PDF)
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Registered Patients</h2>
+    <form method="GET" style="display: flex; gap: 0.5rem;">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search name, email, ID..." class="form-control" style="font-size: 0.84rem; padding: 0.4rem 0.75rem; width: 220px;">
+      <button type="submit" class="btn btn-sm btn-primary">Search</button>
+      {% if query %}<a href="{% url 'patient_list' %}" class="btn btn-sm btn-outline">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="portal-table paginated-table" data-page-size="10" id="table-patients-dir-list">
+      <thead>
+        <tr>
+          <th>Patient ID</th>
+          <th>Full Name</th>
+          <th>Email Address</th>
+          <th>Phone</th>
+          <th>Emergency Contact</th>
+          <th>Profile &amp; Dossier</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-patients-dir-list">
+        {% for p in patients %}
+          <tr>
+            <td><code>{{ p.patient_id }}</code></td>
+            <td><strong>{{ p.user.get_full_name|default:p.user.username }}</strong></td>
+            <td>{{ p.user.email }}</td>
+            <td>{{ p.user.phone|default:"None" }}</td>
+            <td style="font-size: 0.8rem; color: var(--muted);">
+              {{ p.emergency_contact_name|default:"--" }} ({{ p.emergency_contact_phone|default:"--" }})
+            </td>
+            <td>
+              <div style="display: flex; gap: 0.4rem; align-items: center;">
+                <a href="{% url 'patient_profile_detail' p.id %}" class="btn btn-sm btn-outline">View Details</a>
+                <a href="{% url 'patient_records_pdf' %}?patient_id={{ p.patient_id }}" class="btn btn-sm btn-outline" title="Export PDF Dossier" target="_blank">
+                  <i data-lucide="file-down" style="width: 13px; height: 13px;"></i> PDF
+                </a>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr class="empty-row">
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 2rem;">No matching patient records found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pager-footer" id="pager-patients-dir-list" style="display: none;">
+    <span class="pager-info"></span>
+    <div class="pager-controls" style="display: flex; gap: 0.35rem; align-items: center;">
+      <button type="button" class="btn btn-sm btn-outline pager-btn-prev" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Prev</button>
+      <div class="pager-pages" style="display: inline-flex; gap: 0.25rem;"></div>
+      <button type="button" class="btn btn-sm btn-outline pager-btn-next" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;">Next</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    initClientTablePager('tbody-patients-dir-list', 'pager-patients-dir-list', 5);
+});
+</script>
+{% endblock %}

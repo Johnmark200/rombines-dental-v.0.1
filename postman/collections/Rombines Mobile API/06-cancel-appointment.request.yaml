@@ -1,0 +1,22 @@
+$kind: http-request
+name: '06 Cancel own appointment'
+method: POST
+url: '{{base_url}}/appointments/{{appointment_id}}/status/'
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Accept
+    value: application/json
+body:
+  type: json
+  content: |-
+    { "status": "CANCELLED", "cancellation_reason": "postman contract test" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('status is CANCELLED', () => pm.expect(pm.response.json().new_status).to.eql('CANCELLED'));

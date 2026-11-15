@@ -1,0 +1,6 @@
+$kind: collection
+name: Rombines Mobile API
+description: Patient-flow contract tests for the Django backend (bearer-token auth). Run in order. Set patient_identifier / patient_password in your environment (never commit real credentials).
+variables:
+  - key: base_url
+    value: 'http://127.0.0.1:8000'

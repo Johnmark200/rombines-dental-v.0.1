@@ -1,0 +1,39 @@
+$kind: http-request
+name: '04 Create appointment'
+method: POST
+url: '{{base_url}}/appointments/create/'
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Accept
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "service": "Cosmetic consultation",
+      "preferredDate": "{{appt_date}}",
+      "preferredTime": "Any available time",
+      "message": "postman contract test"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Next Monday-Saturday at least 2 days ahead (clinic is closed Sundays).
+      const d = new Date(); d.setDate(d.getDate() + 2);
+      if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+      pm.variables.set('appt_date', d.toISOString().slice(0, 10));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const j = pm.response.json();
+      pm.test('created as PENDING with QR token', () => {
+        pm.expect(j.appointment.status).to.eql('PENDING');
+        pm.expect(j.appointment.qr_token).to.be.a('string').and.not.empty;
+      });
+      pm.environment.set('appointment_id', String(j.appointment.id));

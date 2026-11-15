@@ -1,0 +1,71 @@
+{% extends 'superadmin/base.html' %}
+
+{% block title %}Audit Trail{% endblock %}
+{% block page_title %}Clinic Activity & Security Audit Trail{% endblock %}
+
+{% block header_actions %}
+  <a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline btn-sm">
+    <i data-lucide="arrow-left"></i>
+    <span>Dashboard</span>
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <i data-lucide="shield-check"></i>
+      <span>Security and Operational Logs</span>
+    </h2>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Action</th>
+            <th>User</th>
+            <th>IP Address</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td style="font-size:0.8rem; color:var(--muted); white-space:nowrap;">
+              {{ log.created_at|date:"Y-m-d H:i:s" }}
+            </td>
+            <td>
+              <span class="badge {% if 'LOGIN' in log.action or 'AUTH' in log.action %}badge-info{% elif 'CREATE' in log.action %}badge-success{% elif 'DELETE' in log.action or 'DEACTIVATED' in log.action or 'FAILED' in log.action %}badge-danger{% else %}badge-secondary{% endif %}">
+                {{ log.action }}
+              </span>
+            </td>
+            <td>
+              {% if log.user %}
+                <div style="font-weight:600; color:var(--primary);">{{ log.user.username }}</div>
+                <div style="font-size:0.75rem; color:var(--muted);">{{ log.user.get_role_display }}</div>
+              {% else %}
+                <span style="color:var(--muted); font-size:0.8rem;">System / Anonymous</span>
+              {% endif %}
+            </td>
+            <td style="font-family:monospace; font-size:0.8rem; color:var(--muted);">
+              {{ log.ip_address|default:"—" }}
+            </td>
+            <td style="font-size:0.84rem; color:var(--text); max-width:400px; line-height:1.4;">
+              {{ log.details|default:"No additional notes" }}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" style="text-align:center; padding:3rem; color:var(--muted);">
+              No audit logs recorded yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

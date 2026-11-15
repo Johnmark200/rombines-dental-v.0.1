@@ -1,0 +1,724 @@
+{% extends 'superadmin/base.html' %}
+
+{% block title %}Superadmin Settings & Personalization{% endblock %}
+{% block page_title %}Superadmin Profile, Appearance &amp; Security Settings{% endblock %}
+
+{% block header_actions %}
+  <a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline btn-sm">
+    <i data-lucide="arrow-left"></i>
+    <span>Dashboard</span>
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Two-Column Superadmin Settings Layout with Dedicated Section Navigation -->
+<div class="settings-shell" style="display: grid; grid-template-columns: minmax(220px, 260px) 1fr; gap: 1.5rem; align-items: start;">
+
+  <!-- Left: Settings Navigation Menu -->
+  <aside class="card" style="padding: 0.75rem; position: sticky; top: 1.5rem;">
+    <div style="padding: 0.5rem 0.75rem 0.75rem; border-bottom: 1px solid var(--border); margin-bottom: 0.5rem;">
+      <span style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.06em; color: var(--muted);">Superadmin Settings</span>
+    </div>
+    <nav class="settings-nav" style="display: flex; flex-direction: column; gap: 0.35rem;" role="tablist">
+      <button type="button" class="settings-nav-item active" data-target="appearance" role="tab" aria-selected="true">
+        <i data-lucide="layout" style="width: 18px; height: 18px;"></i>
+        <span>Appearance</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="font" role="tab" aria-selected="false">
+        <i data-lucide="type" style="width: 18px; height: 18px;"></i>
+        <span>Font &amp; Typography</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="theme" role="tab" aria-selected="false">
+        <i data-lucide="sun-moon" style="width: 18px; height: 18px;"></i>
+        <span>Theme &amp; Colors</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="customization" role="tab" aria-selected="false">
+        <i data-lucide="palette" style="width: 18px; height: 18px;"></i>
+        <span>Customization</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="profile" role="tab" aria-selected="false">
+        <i data-lucide="user" style="width: 18px; height: 18px;"></i>
+        <span>Profile Details</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="notifications" role="tab" aria-selected="false">
+        <i data-lucide="bell" style="width: 18px; height: 18px;"></i>
+        <span>Alert Preferences</span>
+      </button>
+      <button type="button" class="settings-nav-item" data-target="security" role="tab" aria-selected="false">
+        <i data-lucide="key-round" style="width: 18px; height: 18px;"></i>
+        <span>Account Security</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- Right: Dedicated Contextual Settings Panels -->
+  <main class="settings-content-area" style="min-width: 0;">
+
+    <!-- ==========================================
+         SECTION 1: APPEARANCE OVERVIEW
+         ========================================== -->
+    <section class="settings-section" id="panel-appearance" role="tabpanel" style="display: block;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <i data-lucide="layout"></i>
+            <span>Superadmin Appearance Overview</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <div style="background: rgba(0,0,0,0.02); border-radius: var(--radius-md); padding: 1.25rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+            <h3 style="font-size: 1rem; font-weight: 700; color: var(--primary); margin: 0 0 0.5rem;">Current Superadmin Workspace Style</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+              <div>
+                <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Theme</span>
+                <strong style="color: var(--secondary); text-transform: capitalize;">{{ active_user.theme|default:"Clinic Classic" }}</strong>
+              </div>
+              <div>
+                <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Typography</span>
+                <strong style="color: var(--secondary); text-transform: capitalize;">{{ active_user.font_family|default:"System" }} ({{ active_user.font_size|default:16 }}px)</strong>
+              </div>
+              <div>
+                <span style="font-size: 0.74rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block;">Custom Accent</span>
+                <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-family: monospace; font-size: 0.88rem; font-weight: 600;">
+                  <span style="width: 14px; height: 14px; border-radius: 50%; background: {{ active_user.custom_accent|default:'#c96d62' }}; border: 1px solid #ccc;"></span>
+                  {{ active_user.custom_accent|default:"#c96d62 (Default Coral)" }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" onclick="switchToSection('font')">
+              <i data-lucide="type"></i> Configure Font &amp; Typography
+            </button>
+            <button type="button" class="btn btn-outline" onclick="switchToSection('theme')">
+              <i data-lucide="sun-moon"></i> Configure Theme Palette
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 2: FONT & TYPOGRAPHY
+         ========================================== -->
+    <section class="settings-section" id="panel-font" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <h2 class="card-title">
+            <i data-lucide="type"></i>
+            <span>Typography &amp; Font Controls</span>
+          </h2>
+          <span class="badge badge-info" id="badge-font-preview" style="display: none;">Unsaved Preview Active</span>
+        </div>
+        <div class="card-body">
+          <form id="form-superadmin-font" method="POST" action="{% url 'superadmin_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_font">
+            <input type="hidden" name="section" value="font">
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+              <!-- Font Size Slider -->
+              <div style="background: rgba(0,0,0,0.02); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                  <label for="super-font-size-slider" style="font-weight: 700; color: var(--primary); margin: 0;">Font Size</label>
+                  <span id="super-font-size-val" style="font-weight: 700; color: var(--secondary); font-size: 1rem;">
+                    {{ active_user.font_size|default:16 }}px
+                  </span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem;">
+                  <span style="font-size: 0.75rem; color: var(--muted);">12px</span>
+                  <input type="range" id="super-font-size-slider" name="font_size" min="12" max="24" step="1"
+                         value="{{ active_user.font_size|default:16 }}" class="form-range" style="flex: 1; cursor: pointer;">
+                  <span style="font-size: 0.75rem; color: var(--muted);">24px</span>
+                </div>
+              </div>
+
+              <!-- Font Family Selector -->
+              <div style="background: rgba(0,0,0,0.02); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <label for="super-font-family-select" style="font-weight: 700; color: var(--primary); margin-bottom: 0.35rem; display: block;">Font Family</label>
+                <select id="super-font-family-select" name="font_family" class="form-control" style="background: #fff; cursor: pointer;">
+                  <option value="system" {% if active_user.font_family == 'system' %}selected{% endif %}>System Default (Native UI)</option>
+                  <option value="arial" {% if active_user.font_family == 'arial' %}selected{% endif %}>Arial (Clean Standard)</option>
+                  <option value="inter" {% if active_user.font_family == 'inter' %}selected{% endif %}>Inter (Modern Sans)</option>
+                  <option value="roboto" {% if active_user.font_family == 'roboto' %}selected{% endif %}>Roboto (Balanced Geometric)</option>
+                  <option value="open-sans" {% if active_user.font_family == 'open-sans' %}selected{% endif %}>Open Sans (Neutral &amp; Open)</option>
+                </select>
+              </div>
+
+              <!-- Text Weight Toggles -->
+              <div style="background: rgba(0,0,0,0.02); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <label style="font-weight: 700; color: var(--primary); margin-bottom: 0.35rem; display: block;">Text Weight &amp; Emphasis</label>
+                <div style="display: flex; gap: 1.5rem; margin-top: 0.65rem;">
+                  <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                    <input type="checkbox" id="super-font-bold" name="is_bold" value="true" {% if active_user.is_bold %}checked{% endif %}>
+                    <span>Bold Text</span>
+                  </label>
+                  <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem; font-weight: 600;">
+                    <input type="checkbox" id="super-font-italic" name="is_italic" value="true" {% if active_user.is_italic %}checked{% endif %}>
+                    <span style="font-style: italic;">Italic Text</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Real-Time Font Preview Box -->
+            <div id="super-font-sandbox" style="border: 2px dashed var(--secondary); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1.5rem; background: #fff;">
+              <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary); display: block; margin-bottom: 0.5rem;">
+                Real-Time Typography Sandbox
+              </span>
+              <h3 id="super-font-heading" style="color: var(--primary); margin-bottom: 0.4rem; font-size: 1.25rem;">
+                Superadmin System Management &bull; Preview
+              </h3>
+              <p id="super-font-body" style="color: var(--text); line-height: 1.6; margin-bottom: 1rem;">
+                Clinical masterfiles, database backups, staff audit events, and directive tasks render using these exact typographical dimensions.
+              </p>
+              <button type="button" class="btn btn-primary btn-sm">Sample Action Button</button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+              <div style="display: flex; gap: 0.65rem;">
+                <button type="button" class="btn btn-outline" onclick="cancelSuperFont()">
+                  <i data-lucide="rotate-ccw"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-outline" style="color: var(--error);" onclick="resetSuperFont()">
+                  <i data-lucide="refresh-cw"></i> Reset to Default
+                </button>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save"></i> Save Font Settings
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 3: THEME & COLORS
+         ========================================== -->
+    <section class="settings-section" id="panel-theme" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <h2 class="card-title">
+            <i data-lucide="sun-moon"></i>
+            <span>Theme &amp; Palette Selection</span>
+          </h2>
+          <span class="badge badge-info" id="badge-theme-preview" style="display: none;">Unsaved Preview Active</span>
+        </div>
+        <div class="card-body">
+          <form id="form-superadmin-theme" method="POST" action="{% url 'superadmin_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_theme">
+            <input type="hidden" name="section" value="theme">
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+              <!-- Theme Card: Default -->
+              <label class="theme-card-option {% if active_user.theme == 'default' or not active_user.theme %}theme-card-selected{% endif %}" data-theme="default" style="cursor: pointer; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: #fffdf8; transition: all 0.2s ease; display: block;">
+                <input type="radio" name="theme" value="default" {% if active_user.theme == 'default' or not active_user.theme %}checked{% endif %} style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-weight: 700; color: #102c3e; font-size: 0.95rem;">Clinic Classic</span>
+                  <span style="width: 12px; height: 12px; border-radius: 50%; background: #102c3e; display: inline-block;"></span>
+                </div>
+                <p style="font-size: 0.74rem; color: var(--muted); margin: 0;">Traditional warm medical aesthetic with balanced contrast.</p>
+              </label>
+
+              <!-- Theme Card: Light -->
+              <label class="theme-card-option {% if active_user.theme == 'light' %}theme-card-selected{% endif %}" data-theme="light" style="cursor: pointer; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: #ffffff; transition: all 0.2s ease; display: block;">
+                <input type="radio" name="theme" value="light" {% if active_user.theme == 'light' %}checked{% endif %} style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Crisp Light</span>
+                  <span style="width: 12px; height: 12px; border-radius: 50%; background: #2563eb; display: inline-block;"></span>
+                </div>
+                <p style="font-size: 0.74rem; color: var(--muted); margin: 0;">Clean modern white background with sharp slate typography.</p>
+              </label>
+
+              <!-- Theme Card: Dark -->
+              <label class="theme-card-option {% if active_user.theme == 'dark' %}theme-card-selected{% endif %}" data-theme="dark" style="cursor: pointer; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: #1e293b; color: #fff; transition: all 0.2s ease; display: block;">
+                <input type="radio" name="theme" value="dark" {% if active_user.theme == 'dark' %}checked{% endif %} style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-weight: 700; color: #38bdf8; font-size: 0.95rem;">Midnight Dark</span>
+                  <span style="width: 12px; height: 12px; border-radius: 50%; background: #38bdf8; display: inline-block;"></span>
+                </div>
+                <p style="font-size: 0.74rem; color: #94a3b8; margin: 0;">Eye-comfort dark theme designed for low-light environments.</p>
+              </label>
+            </div>
+
+            <!-- Theme Preview Sandbox -->
+            <div id="super-theme-sandbox" style="border: 2px dashed var(--secondary); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1.5rem; background: var(--surface);">
+              <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary); display: block; margin-bottom: 0.5rem;">
+                Real-Time Theme Sandbox
+              </span>
+              <h3 id="super-theme-heading" style="color: var(--primary); margin-bottom: 0.4rem; font-size: 1.25rem;">
+                Theme Preview Sandbox
+              </h3>
+              <p id="super-theme-body" style="color: var(--text); line-height: 1.6; margin-bottom: 1rem;">
+                Workspace panels, buttons, cards, and modal dialogs reflect the active theme selection immediately.
+              </p>
+              <button type="button" class="btn btn-primary btn-sm" id="super-theme-btn">Action Button</button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+              <div style="display: flex; gap: 0.65rem;">
+                <button type="button" class="btn btn-outline" onclick="cancelSuperTheme()">
+                  <i data-lucide="rotate-ccw"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-outline" style="color: var(--error);" onclick="resetSuperTheme()">
+                  <i data-lucide="refresh-cw"></i> Reset to Default
+                </button>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save"></i> Save Theme Palette
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 4: CUSTOMIZATION
+         ========================================== -->
+    <section class="settings-section" id="panel-customization" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <i data-lucide="palette"></i>
+            <span>Workspace Customization</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="form-superadmin-customization" method="POST" action="{% url 'superadmin_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_customization">
+            <input type="hidden" name="section" value="customization">
+
+            <div style="background: rgba(0,0,0,0.02); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
+              <label for="super-accent-input" style="font-weight: 700; color: var(--primary); margin-bottom: 0.35rem; display: block;">
+                Custom Accent Color
+              </label>
+              <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                <input type="color" id="super-accent-input" name="custom_accent" value="{{ active_user.custom_accent|default:'#c96d62' }}" style="width: 44px; height: 44px; border: none; cursor: pointer; background: transparent;">
+                <span id="super-accent-val" style="font-family: monospace; font-size: 0.92rem; color: var(--muted); font-weight: 600;">
+                  {{ active_user.custom_accent|default:'#c96d62' }}
+                </span>
+                <div style="display: flex; gap: 0.4rem; align-items: center;">
+                  <button type="button" class="super-accent-chip" data-color="#c96d62" style="width: 24px; height: 24px; border-radius: 50%; background: #c96d62; border: 2px solid #fff; cursor: pointer;"></button>
+                  <button type="button" class="super-accent-chip" data-color="#2563eb" style="width: 24px; height: 24px; border-radius: 50%; background: #2563eb; border: 2px solid #fff; cursor: pointer;"></button>
+                  <button type="button" class="super-accent-chip" data-color="#16a34a" style="width: 24px; height: 24px; border-radius: 50%; background: #16a34a; border: 2px solid #fff; cursor: pointer;"></button>
+                  <button type="button" class="super-accent-chip" data-color="#7c3aed" style="width: 24px; height: 24px; border-radius: 50%; background: #7c3aed; border: 2px solid #fff; cursor: pointer;"></button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save"></i> Save Custom Accent
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 5: PROFILE
+         ========================================== -->
+    <section class="settings-section" id="panel-profile" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <i data-lucide="user"></i>
+            <span>Superadmin Profile Details</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{% url 'superadmin_settings' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_profile">
+            <input type="hidden" name="section" value="profile">
+
+            <div style="display: grid; grid-template-columns: minmax(180px, 220px) 1fr; gap: 2rem; align-items: start;">
+              <div style="display: flex; flex-direction: column; align-items: center; text-align: center; background: rgba(0,0,0,0.02); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                <div style="position: relative; margin-bottom: 1rem;">
+                  {% if active_user.avatar %}
+                    <img id="super-avatar-img" src="{{ active_user.avatar_url }}" alt="Superadmin" style="width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 3px solid var(--secondary);">
+                  {% else %}
+                    <div id="super-avatar-fallback" style="width: 110px; height: 110px; border-radius: 50%; background: var(--secondary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: 700;">
+                      {{ active_user.first_name|default:active_user.username|slice:":1"|upper }}
+                    </div>
+                    <img id="super-avatar-img" src="" alt="Preview" style="display: none; width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 3px solid var(--secondary);">
+                  {% endif %}
+                </div>
+                <label for="super-avatar-file" class="btn btn-sm btn-outline" style="cursor: pointer;">
+                  <i data-lucide="camera"></i> Choose Photo
+                </label>
+                <input type="file" id="super-avatar-file" name="avatar" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="previewSuperAvatar(this)">
+              </div>
+
+              <div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                  <div class="form-group">
+                    <label>First Name</label>
+                    <input type="text" name="first_name" value="{{ active_user.first_name }}" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label>Last Name</label>
+                    <input type="text" name="last_name" value="{{ active_user.last_name }}" class="form-control">
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+                  <div class="form-group">
+                    <label>Contact Phone</label>
+                    <input type="text" name="phone" value="{{ active_user.phone }}" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" value="{{ active_user.email }}" class="form-control" disabled style="background: #eef2f0; cursor: not-allowed;">
+                  </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+                  <button type="submit" class="btn btn-primary">
+                    <i data-lucide="save"></i> Save Profile Details
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 6: NOTIFICATIONS
+         ========================================== -->
+    <section class="settings-section" id="panel-notifications" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <i data-lucide="bell"></i>
+            <span>Superadmin Alert &amp; Audit Preferences</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{% url 'superadmin_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_notifications">
+            <input type="hidden" name="section" value="notifications">
+
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: rgba(0,0,0,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                <div>
+                  <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Clinic Appointment Queue Alerts</strong>
+                  <span style="font-size: 0.78rem; color: var(--muted);">Real-time alerts when appointments are requested, approved, completed, or cancelled.</span>
+                </div>
+                <input type="checkbox" name="notif_appointment_alerts" value="true" {% if user_notifs.appointment_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: rgba(0,0,0,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                <div>
+                  <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Inventory Low-Stock Threshold Alerts</strong>
+                  <span style="font-size: 0.78rem; color: var(--muted);">Instant notification when critical supplies, anesthetic carpules, or sterile kits hit low stock.</span>
+                </div>
+                <input type="checkbox" name="notif_low_stock_alerts" value="true" {% if user_notifs.low_stock_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: rgba(0,0,0,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                <div>
+                  <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Task &amp; Directive Completion Updates</strong>
+                  <span style="font-size: 0.78rem; color: var(--muted);">Notify when dentists or clinic staff mark supervisory directives as resolved.</span>
+                </div>
+                <input type="checkbox" name="notif_task_updates" value="true" {% if user_notifs.task_updates != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: rgba(0,0,0,0.02); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                <div>
+                  <strong style="color: var(--primary); display: block; font-size: 0.92rem;">Security &amp; Audit Trail Alerts</strong>
+                  <span style="font-size: 0.78rem; color: var(--muted);">Notify on administrative user creations, privilege elevations, and login security events.</span>
+                </div>
+                <input type="checkbox" name="notif_system_alerts" value="true" {% if user_notifs.system_alerts != False %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer;">
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save"></i> Save Notification Preferences
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SECTION 7: SECURITY & PASSWORD
+         ========================================== -->
+    <section class="settings-section" id="panel-security" role="tabpanel" style="display: none;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <i data-lucide="key-round"></i>
+            <span>Change Superadmin Password</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{% url 'superadmin_settings' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_password">
+            <input type="hidden" name="section" value="security">
+
+            <div style="display: flex; flex-direction: column; gap: 1rem; max-width: 480px;">
+              <div class="form-group">
+                <label>Current Password *</label>
+                <input type="password" name="current_password" class="form-control" required placeholder="Verify current password">
+              </div>
+              <div class="form-group">
+                <label>New Password * (Min 8 Characters)</label>
+                <input type="password" name="new_password" class="form-control" required placeholder="Choose a secure new password">
+              </div>
+              <div class="form-group">
+                <label>Confirm New Password *</label>
+                <input type="password" name="confirm_password" class="form-control" required placeholder="Re-type new password">
+              </div>
+              <div style="display: flex; justify-content: flex-start; margin-top: 0.5rem;">
+                <button type="submit" class="btn btn-primary">
+                  <i data-lucide="lock"></i> Update Account Password
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<style>
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.settings-nav-item:hover {
+  background: rgba(0,0,0,0.04);
+  color: var(--primary);
+}
+.settings-nav-item.active {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+.settings-nav-item.active svg {
+  color: #ffffff !important;
+}
+.theme-card-option.theme-card-selected {
+  border-color: var(--secondary) !important;
+  box-shadow: 0 0 0 2px var(--secondary-soft);
+}
+@media (max-width: 768px) {
+  .settings-shell {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const superSavedConfig = {
+  fontSize: parseInt("{{ active_user.font_size|default:16 }}") || 16,
+  fontFamily: "{{ active_user.font_family|default:'system' }}",
+  isBold: {% if active_user.is_bold %}true{% else %}false{% endif %},
+  isItalic: {% if active_user.is_italic %}true{% else %}false{% endif %},
+  theme: "{{ active_user.theme|default:'default' }}",
+  customAccent: "{{ active_user.custom_accent|default:'#c96d62' }}"
+};
+
+function switchToSection(targetSection) {
+  const navItems = document.querySelectorAll('.settings-nav-item');
+  const sections = document.querySelectorAll('.settings-section');
+
+  navItems.forEach(item => {
+    const isMatch = item.getAttribute('data-target') === targetSection;
+    item.classList.toggle('active', isMatch);
+    item.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+  });
+
+  sections.forEach(sec => {
+    sec.style.display = (sec.id === `panel-${targetSection}`) ? 'block' : 'none';
+  });
+
+  if (history.replaceState) {
+    const newUrl = window.location.pathname + '?section=' + encodeURIComponent(targetSection);
+    history.replaceState(null, '', newUrl);
+  }
+
+  if (window.lucide) window.lucide.createIcons();
+}
+
+// Superadmin Font Controls
+const superFontSizeSlider = document.getElementById('super-font-size-slider');
+const superFontSizeVal = document.getElementById('super-font-size-val');
+const superFontFamilySelect = document.getElementById('super-font-family-select');
+const superFontBold = document.getElementById('super-font-bold');
+const superFontItalic = document.getElementById('super-font-italic');
+const superFontSandbox = document.getElementById('super-font-sandbox');
+const badgeFontPreview = document.getElementById('badge-font-preview');
+
+function updateSuperFontPreview() {
+  if (!superFontSandbox) return;
+  const size = superFontSizeSlider ? superFontSizeSlider.value : superSavedConfig.fontSize;
+  const fam = superFontFamilySelect ? superFontFamilySelect.value : superSavedConfig.fontFamily;
+  const bold = superFontBold ? superFontBold.checked : superSavedConfig.isBold;
+  const italic = superFontItalic ? superFontItalic.checked : superSavedConfig.isItalic;
+
+  if (superFontSizeVal) superFontSizeVal.textContent = `${size}px`;
+  superFontSandbox.style.fontSize = `${size}px`;
+  superFontSandbox.style.fontWeight = bold ? '700' : '400';
+  superFontSandbox.style.fontStyle = italic ? 'italic' : 'normal';
+
+  let fontCss = 'system-ui, -apple-system, sans-serif';
+  if (fam === 'arial') fontCss = 'Arial, Helvetica, sans-serif';
+  else if (fam === 'inter') fontCss = '"Inter", sans-serif';
+  else if (fam === 'roboto') fontCss = '"Roboto", sans-serif';
+  else if (fam === 'open-sans') fontCss = '"Open Sans", sans-serif';
+  superFontSandbox.style.fontFamily = fontCss;
+
+  const isDirty = (parseInt(size) !== superSavedConfig.fontSize || fam !== superSavedConfig.fontFamily || bold !== superSavedConfig.isBold || italic !== superSavedConfig.isItalic);
+  if (badgeFontPreview) badgeFontPreview.style.display = isDirty ? 'inline-block' : 'none';
+}
+
+if (superFontSizeSlider) superFontSizeSlider.addEventListener('input', updateSuperFontPreview);
+if (superFontFamilySelect) superFontFamilySelect.addEventListener('change', updateSuperFontPreview);
+if (superFontBold) superFontBold.addEventListener('change', updateSuperFontPreview);
+if (superFontItalic) superFontItalic.addEventListener('change', updateSuperFontPreview);
+
+function cancelSuperFont() {
+  if (superFontSizeSlider) superFontSizeSlider.value = superSavedConfig.fontSize;
+  if (superFontFamilySelect) superFontFamilySelect.value = superSavedConfig.fontFamily;
+  if (superFontBold) superFontBold.checked = superSavedConfig.isBold;
+  if (superFontItalic) superFontItalic.checked = superSavedConfig.isItalic;
+  updateSuperFontPreview();
+}
+
+function resetSuperFont() {
+  if (superFontSizeSlider) superFontSizeSlider.value = 16;
+  if (superFontFamilySelect) superFontFamilySelect.value = 'system';
+  if (superFontBold) superFontBold.checked = false;
+  if (superFontItalic) superFontItalic.checked = false;
+  updateSuperFontPreview();
+}
+
+// Superadmin Theme Controls
+const superThemeCards = document.querySelectorAll('.theme-card-option');
+const superThemeSandbox = document.getElementById('super-theme-sandbox');
+const badgeThemePreview = document.getElementById('badge-theme-preview');
+const superThemeHeading = document.getElementById('super-theme-heading');
+const superThemeBody = document.getElementById('super-theme-body');
+const superThemeBtn = document.getElementById('super-theme-btn');
+
+function applySuperThemePreview(themeName) {
+  superThemeCards.forEach(card => {
+    const isSelected = card.getAttribute('data-theme') === themeName;
+    card.classList.toggle('theme-card-selected', isSelected);
+    const radio = card.querySelector('input[type="radio"]');
+    if (radio) radio.checked = isSelected;
+  });
+
+  if (superThemeSandbox) {
+    if (themeName === 'dark') {
+      superThemeSandbox.style.background = '#1e293b';
+      superThemeSandbox.style.borderColor = '#38bdf8';
+      if (superThemeHeading) superThemeHeading.style.color = '#38bdf8';
+      if (superThemeBody) superThemeBody.style.color = '#cbd5e1';
+      if (superThemeBtn) { superThemeBtn.style.background = '#38bdf8'; superThemeBtn.style.color = '#0f172a'; }
+    } else if (themeName === 'light') {
+      superThemeSandbox.style.background = '#ffffff';
+      superThemeSandbox.style.borderColor = '#2563eb';
+      if (superThemeHeading) superThemeHeading.style.color = '#0f172a';
+      if (superThemeBody) superThemeBody.style.color = '#334155';
+      if (superThemeBtn) { superThemeBtn.style.background = '#2563eb'; superThemeBtn.style.color = '#ffffff'; }
+    } else {
+      superThemeSandbox.style.background = '#fffdf8';
+      superThemeSandbox.style.borderColor = '#3e7774';
+      if (superThemeHeading) superThemeHeading.style.color = '#102c3e';
+      if (superThemeBody) superThemeBody.style.color = '#163140';
+      if (superThemeBtn) { superThemeBtn.style.background = '#102c3e'; superThemeBtn.style.color = '#ffffff'; }
+    }
+  }
+
+  const isDirty = (themeName !== superSavedConfig.theme);
+  if (badgeThemePreview) badgeThemePreview.style.display = isDirty ? 'inline-block' : 'none';
+}
+
+superThemeCards.forEach(card => {
+  card.addEventListener('click', () => {
+    applySuperThemePreview(card.getAttribute('data-theme'));
+  });
+});
+
+function cancelSuperTheme() {
+  applySuperThemePreview(superSavedConfig.theme);
+}
+
+function resetSuperTheme() {
+  applySuperThemePreview('default');
+}
+
+// Superadmin Accent
+const superAccentInput = document.getElementById('super-accent-input');
+const superAccentVal = document.getElementById('super-accent-val');
+if (superAccentInput) {
+  superAccentInput.addEventListener('input', (e) => {
+    if (superAccentVal) superAccentVal.textContent = e.target.value;
+  });
+}
+document.querySelectorAll('.super-accent-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const color = chip.getAttribute('data-color');
+    if (superAccentInput) superAccentInput.value = color;
+    if (superAccentVal) superAccentVal.textContent = color;
+  });
+});
+
+function previewSuperAvatar(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = document.getElementById('super-avatar-img');
+      const fallback = document.getElementById('super-avatar-fallback');
+      if (img) { img.src = e.target.result; img.style.display = 'block'; }
+      if (fallback) fallback.style.display = 'none';
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.settings-nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchToSection(btn.getAttribute('data-target'));
+    });
+  });
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialSection = urlParams.get('section') || "{{ active_section|default:'appearance' }}";
+  switchToSection(initialSection);
+
+  updateSuperFontPreview();
+  applySuperThemePreview(superSavedConfig.theme);
+});
+</script>
+{% endblock %}

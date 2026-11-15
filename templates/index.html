@@ -1,0 +1,1374 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rombines Dental Clinic | Cloud-Based Dental Records & Appointment System</title>
+  <meta name="description" content="Rombines Dental Clinic provides gentle, comprehensive dental care backed by a modern cloud-based appointment request system and interactive clinic FAQ.">
+  <meta property="og:title" content="Rombines Dental Clinic | Cloud-Based Dental Records & Appointments">
+  <meta property="og:description" content="Confident care for every smile. Request appointments online, access dental records, and get instant answers with our interactive clinic FAQ.">
+  <meta property="og:type" content="website">
+
+  <!-- Typography: Fraunces & Libre Franklin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Great+Vibes&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Modular Stylesheets -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+  <link rel="stylesheet" href="{% static 'css/walkthrough.css' %}">
+  <link rel="stylesheet" href="{% static 'css/faq.css' %}">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}">
+
+  <!-- Lucide Icons -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="site-shell">
+    <!-- Main Header & Navigation -->
+    <header class="site-header" role="banner">
+      <div class="page-width header-inner">
+        <a class="brand" href="#home" aria-label="Rombines Dental Clinic home">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="brand-name">Rombines Dental Clinic</span>
+        </a>
+
+        <!-- Desktop Navigation Links -->
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a class="nav-link active" href="#home">Home</a>
+          <a class="nav-link" href="#about">About the Clinic</a>
+          <a class="nav-link" href="#services">Dental Services</a>
+          <a class="nav-link" href="#how-it-works">How It Works</a>
+          <a class="nav-link" href="#faq">FAQ</a>
+          <a class="nav-link" href="#contact">Contact</a>
+        </nav>
+
+        <!-- Dynamic Auth & Action Buttons -->
+        <div class="nav-actions">
+          <button type="button" class="btn-walkthrough-header" id="btn-home-tour" title="Interactive System Walkthrough">
+            <i data-lucide="compass"></i>
+            <span>Interactive Tour</span>
+          </button>
+          <a href="signin.html" class="nav-action" data-auth-action="signin">Sign In</a>
+          <button type="button" class="btn btn-coral btn-sm nav-book-btn" onclick="openAppointmentModal()">Book an Appointment</button>
+        </div>
+
+        <!-- Mobile Menu Toggle Button -->
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-controls="mobile-menu" aria-expanded="false" aria-label="Open navigation menu">
+          <i data-lucide="menu"></i>
+        </button>
+      </div>
+
+      <!-- Mobile Navigation Drawer -->
+      <nav id="mobile-menu" class="mobile-panel" aria-label="Mobile navigation">
+        <a class="nav-link" href="#home">Home</a>
+        <a class="nav-link" href="#about">About the Clinic</a>
+        <a class="nav-link" href="#services">Dental Services</a>
+        <a class="nav-link" href="#how-it-works">How It Works</a>
+        <a class="nav-link" href="#faq">FAQ</a>
+        <a class="nav-link" href="#contact">Contact</a>
+        <div class="mobile-actions">
+          <button type="button" class="btn-walkthrough-header" id="btn-home-tour-mobile" style="width: 100%; justify-content: center;">
+            <i data-lucide="compass"></i>
+            <span>Interactive Tour</span>
+          </button>
+          <button type="button" class="btn btn-coral" style="width: 100%;" onclick="openAppointmentModal(); document.getElementById('mobile-menu')?.classList.remove('open'); document.body.classList.remove('menu-open');">Book an Appointment</button>
+          <a href="signin.html" class="btn btn-outline">Sign In</a>
+          <a href="signup.html" class="btn btn-primary">Sign Up</a>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Hero Section with Background Media & Clear Value Proposition -->
+      <section id="home" class="hero" aria-label="Rombines Dental Clinic introduction">
+        <div id="hero-media" class="hero-media">
+          <video id="background-video" autoplay muted playsinline loop preload="auto" poster="https://images.pexels.com/photos/3845983/pexels-photo-3845983.jpeg?auto=compress&cs=tinysrgb&w=1280"></video>
+          <script>window.videoConfig = { videoSrc: "{% static 'assets/videos/hero.mp4' %}" };</script>
+
+          <img class="canva-image" loading="eager" src="https://images.pexels.com/photos/3845983/pexels-photo-3845983.jpeg?auto=compress&cs=tinysrgb&w=1280" alt="Dentist consulting male patient sitting comfortably in modern clinic chair">
+        </div>
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <p class="hero-eyebrow reveal">Rombines Dental Clinic &bull; Cloud Healthcare System</p>
+          <h1 class="reveal">Modern Dental Care, Effortless Appointments</h1>
+          <p class="hero-copy reveal">A serene clinical space backed by a cloud-connected dental records and appointment system. Submit visit requests online, manage oral health, and explore our interactive clinic FAQs.</p>
+          <div class="hero-actions reveal">
+            <button type="button" class="btn btn-coral" onclick="openAppointmentModal()">Book an Appointment</button>
+            <a class="btn btn-secondary" href="#services">Explore Dental Services</a>
+          </div>
+          <div class="mt-3 reveal" style="display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.85rem; color: #e4eee9;">
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+              <i data-lucide="check-circle-2" style="width: 16px; height: 16px; color: #34d399;"></i> Online Request &amp; Staff Confirmation
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+              <i data-lucide="shield-check" style="width: 16px; height: 16px; color: #34d399;"></i> Cloud-Secured Dental Records
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+              <i data-lucide="help-circle" style="width: 16px; height: 16px; color: #34d399;"></i> Interactive Clinic FAQ
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- About Section -->
+      <section id="about" class="section" aria-labelledby="about-heading">
+        <div class="page-width about-grid">
+          <div>
+            <p class="section-kicker">About the clinic</p>
+            <h2 id="about-heading" class="section-title">A considered approach to your dental care</h2>
+            <p class="section-intro">At Rombines Dental Clinic, we believe dentistry should feel calm, transparent, and respectful. Our team is dedicated to listening first, thoroughly explaining diagnostic findings, and tailoring treatment plans that honor your comfort, time, and budget.</p>
+            <div class="mt-3">
+              <a href="about.html" class="text-action">
+                Read our full clinic philosophy and meet the team <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i>
+              </a>
+            </div>
+          </div>
+          <img class="about-image" loading="lazy" src="https://images.pexels.com/photos/3762453/pexels-photo-3762453.jpeg?auto=compress&cs=tinysrgb&w=800" alt="Bright, healthy smile showcasing confident oral health care">
+        </div>
+      </section>
+
+      <!-- Purpose, Mission, Vision, and Core Values -->
+      <section class="section" style="padding-top: 0;" aria-labelledby="purpose-title">
+        <div class="page-width">
+          <p class="section-kicker">Our purpose</p>
+          <h2 id="purpose-title" class="section-title">Clear principles guiding our clinical practice</h2>
+          <div class="editorial-grid">
+            <article class="editorial-item">
+              <h3>Mission</h3>
+              <p>To provide accessible, compassionate, and evidence-based dental care that empowers patients with lifelong oral health and lasting self-confidence.</p>
+            </article>
+            <article class="editorial-item">
+              <h3>Vision</h3>
+              <p>To redefine the dental experience through clinical gentleness, cutting-edge preventive methods, and an environment where every patient feels genuinely heard.</p>
+            </article>
+            <article class="editorial-item">
+              <h3>Core Values</h3>
+              <p>The core values that shape our clinical standards, consultations, and day-to-day patient interactions:</p>
+              <div class="values-list" aria-label="Core values list">
+                <span class="value-chip">Respect</span>
+                <span class="value-chip">Clarity</span>
+                <span class="value-chip">Care</span>
+                <span class="value-chip">Transparency</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dental Services Section -->
+      <section id="services" class="section notice-wrap" aria-labelledby="services-title">
+        <div class="page-width">
+          <p class="section-kicker">Dental Services</p>
+          <h2 id="services-title" class="section-title">Care options tailored to your needs</h2>
+          <p class="section-intro">From routine prevention to advanced restorative and cosmetic treatments, our practice offers comprehensive care under one welcoming roof.</p>
+          <div class="services-grid">
+            <!-- Preventive Card -->
+            <article class="service-card">
+              <div class="service-icon" aria-hidden="true">
+                <i data-lucide="sparkles"></i>
+              </div>
+              <h3>Preventive care</h3>
+              <p>Routine check-ups, gentle hygiene scaling, digital diagnostics, and proactive discussions about long-term dental health.</p>
+              <button class="text-action" type="button" data-service="preventive">
+                <span>Explore this care</span> <i data-lucide="arrow-up-right" style="width: 16px; height: 16px;"></i>
+              </button>
+            </article>
+
+            <!-- Restorative Card -->
+            <article class="service-card">
+              <div class="service-icon" aria-hidden="true">
+                <i data-lucide="shield-plus"></i>
+              </div>
+              <h3>Restorative dentistry</h3>
+              <p>Tooth-colored composite restorations, crowns, bridges, and durable restorative plans designed to return natural tooth strength.</p>
+              <button class="text-action" type="button" data-service="restorative">
+                <span>Explore this care</span> <i data-lucide="arrow-up-right" style="width: 16px; height: 16px;"></i>
+              </button>
+            </article>
+
+            <!-- Cosmetic Card -->
+            <article class="service-card">
+              <div class="service-icon" aria-hidden="true">
+                <i data-lucide="scan-face"></i>
+              </div>
+              <h3>Cosmetic consultations</h3>
+              <p>Smile-focused consultations, safe teeth whitening, aesthetic bonding, and tooth alignment discussions customized to your goals.</p>
+              <button class="text-action" type="button" data-service="cosmetic">
+                <span>Explore this care</span> <i data-lucide="arrow-up-right" style="width: 16px; height: 16px;"></i>
+              </button>
+            </article>
+
+            <!-- General Consultation Card -->
+            <article class="service-card">
+              <div class="service-icon" aria-hidden="true">
+                <i data-lucide="stethoscope"></i>
+              </div>
+              <h3>General consultation</h3>
+              <p>Comprehensive oral evaluations, diagnostic treatment planning, digital radiography review, and personalized preventative care.</p>
+              <button class="text-action" type="button" data-service="general">
+                <span>Explore this care</span> <i data-lucide="arrow-up-right" style="width: 16px; height: 16px;"></i>
+              </button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How the System Works Section -->
+      <section id="how-it-works" class="section" aria-labelledby="how-it-works-title">
+        <div class="page-width">
+          <p class="section-kicker">System Workflow</p>
+          <h2 id="how-it-works-title" class="section-title">How the appointment &amp; records system works</h2>
+          <p class="section-intro">Our cloud-based system connects patients with clinic care coordinators seamlessly, ensuring transparent communication and zero scheduling conflicts.</p>
+
+          <div class="workflow-grid">
+            <!-- Step 1 -->
+            <article class="workflow-card">
+              <div class="workflow-header">
+                <span class="workflow-step-num">01</span>
+                <div class="workflow-step-icon" aria-hidden="true">
+                  <i data-lucide="compass"></i>
+                </div>
+              </div>
+              <h3>Explore Services &amp; Guidelines</h3>
+              <p>Browse our clinical service descriptions, operating hours, and pre-visit recommendations to understand what care suits your needs.</p>
+            </article>
+
+            <!-- Step 2 -->
+            <article class="workflow-card">
+              <div class="workflow-header">
+                <span class="workflow-step-num">02</span>
+                <div class="workflow-step-icon" aria-hidden="true">
+                  <i data-lucide="calendar-plus"></i>
+                </div>
+              </div>
+              <h3>Submit an Appointment Request</h3>
+              <p>Submit your preferred service, date, and dental concerns via our web form or log into your Patient Portal for faster booking.</p>
+            </article>
+
+            <!-- Step 3 -->
+            <article class="workflow-card">
+              <div class="workflow-header">
+                <span class="workflow-step-num">03</span>
+                <div class="workflow-step-icon" aria-hidden="true">
+                  <i data-lucide="calendar-check-2"></i>
+                </div>
+              </div>
+              <h3>Receive Staff Confirmation</h3>
+              <p>Clinic coordinators review chair availability and dentist schedules, then contact you directly to confirm your official appointment time.</p>
+            </article>
+
+            <!-- Step 4 -->
+            <article class="workflow-card">
+              <div class="workflow-header">
+                <span class="workflow-step-num">04</span>
+                <div class="workflow-step-icon" aria-hidden="true">
+                  <i data-lucide="bot"></i>
+                </div>
+              </div>
+              <h3>Get 24/7 AI Assistance</h3>
+              <p>Have quick questions about clinic hours, procedures, or visit preparation? Consult our virtual assistant anytime for instant guidance.</p>
+            </article>
+          </div>
+
+          <!-- Distinction Callout -->
+          <div class="workflow-notice" role="note">
+            <i data-lucide="info" style="width: 22px; height: 22px;"></i>
+            <div>
+              <strong>Understanding Appointment Status:</strong>
+              Online requests are submitted directly to our clinic queue as <span style="font-weight: 700; color: #a76824;">Under Review</span>. To prevent chair scheduling conflicts, visits become <span style="font-weight: 700; color: #26745d;">Confirmed</span> only after our clinic secretary verifies dentist availability and contacts you.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Static Interactive FAQ Section (Matching Design) -->
+      <section id="faq" class="faq-clean-page-section" aria-labelledby="faq-main-title">
+        <!-- Top Hero Search Banner (Pale Cyan / Light Blue Background) -->
+        <div class="faq-hero-banner">
+          <div class="page-width" style="max-width: 800px; margin: 0 auto; text-align: center;">
+            <h2 id="faq-main-title" class="faq-hero-title">How can we help?</h2>
+            
+            <div class="faq-hero-search-box">
+              <input type="search" 
+                     id="faq-search-input" 
+                     class="faq-hero-search-input" 
+                     placeholder="Ask a question" 
+                     aria-label="Ask a question" 
+                     autocomplete="off">
+              <span class="faq-hero-search-icon" aria-hidden="true">
+                <i data-lucide="search"></i>
+              </span>
+              <button type="button" 
+                      id="faq-search-clear" 
+                      class="faq-hero-search-clear" 
+                      style="display: none;" 
+                      title="Clear search query" 
+                      aria-label="Clear search query">✕</button>
+            </div>
+
+            <!-- Category Filter Pills (Subtle Pills Beneath Search) -->
+            <div class="faq-hero-pills-row">
+              <div id="faq-category-pills" class="faq-category-pills" role="toolbar" aria-label="FAQ Category Filters"></div>
+            </div>
+            <div id="faq-result-count" class="faq-hero-result-count" aria-live="polite" style="display: none;"></div>
+          </div>
+        </div>
+
+        <div class="page-width faq-main-container">
+          <!-- Featured Support Articles (3-Column Grid) -->
+          <div class="faq-featured-section">
+            <h3 class="faq-section-heading">Featured support articles</h3>
+            <div class="faq-featured-grid">
+              <div class="faq-article-card">
+                <div class="faq-article-img-wrap">
+                  <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=600&q=80" alt="New Patient &amp; Checkup Guide">
+                </div>
+                <h4 class="faq-article-title">Featured article title</h4>
+                <p class="faq-article-blurb">Short blurb or introduction to the article's subject matter.</p>
+              </div>
+
+              <div class="faq-article-card">
+                <div class="faq-article-img-wrap">
+                  <img src="https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=600&q=80" alt="Dental Care &amp; Prevention">
+                </div>
+                <h4 class="faq-article-title">Featured article title</h4>
+                <p class="faq-article-blurb">Short blurb or introduction to the article's subject matter.</p>
+              </div>
+
+              <div class="faq-article-card">
+                <div class="faq-article-img-wrap">
+                  <img src="https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=600&q=80" alt="Insurance &amp; Payment Options">
+                </div>
+                <h4 class="faq-article-title">Featured article title</h4>
+                <p class="faq-article-blurb">Short blurb or introduction to the article's subject matter.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ Accordion List -->
+          <div class="faq-list-section">
+            <h3 class="faq-section-heading">FAQ</h3>
+            
+            <div id="faq-accordion" class="faq-clean-accordion" role="region" aria-label="Frequently Asked Questions"></div>
+
+            <!-- Helpful Empty State when no questions match search -->
+            <div id="faq-empty-state" class="faq-empty-state" style="display: none;" role="status" aria-live="polite">
+              <div class="faq-empty-icon">
+                <i data-lucide="search-x" style="width: 24px; height: 24px;"></i>
+              </div>
+              <h4 class="faq-empty-title">No matching questions found</h4>
+              <p class="faq-empty-copy">
+                We couldn't find any questions matching <span id="faq-empty-query" style="font-weight: 700; color: var(--primary);"></span>. Try searching with different keywords or browse our categories above.
+              </p>
+              <button type="button" id="faq-reset-btn" class="btn btn-outline btn-sm" style="margin-top: 0.5rem;">
+                <i data-lucide="rotate-ccw" style="width: 14px; height: 14px; margin-right: 5px;"></i> Reset Search &amp; Filters
+              </button>
+            </div>
+          </div>
+
+          <!-- Talk to an expert Banner (Matching Bottom Banner in Image) -->
+          <div class="faq-expert-banner">
+            <div class="faq-expert-content">
+              <h3 class="faq-expert-title">Talk to an expert</h3>
+              <p class="faq-expert-subtitle">We are here to answer all your questions.</p>
+              <button type="button" class="faq-expert-btn" onclick="openConversationModal()">Contact support</button>
+            </div>
+            <div class="faq-expert-img-wrap">
+              <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=480&q=80" alt="Dental Support Specialist">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Floating Chat Bubble at bottom-right (Matches Chat Icon in Image) -->
+      <button type="button" class="floating-chat-bubble" id="btn-floating-chat" aria-label="Start with a conversation" title="Start with a conversation" onclick="openConversationModal()">
+        <i data-lucide="message-square"></i>
+      </button>
+
+      <!-- Announcements Section -->
+      <section id="announcements" class="section notice-wrap" aria-labelledby="announcements-title">
+        <div class="page-width">
+          <p class="section-kicker">Announcements</p>
+          <h2 id="announcements-title" class="section-title">Useful clinic updates</h2>
+          <p class="section-intro">Keep informed with timely clinic notices, seasonal hours, and practical oral health advisories.</p>
+          <div id="announcement-list" class="content-grid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Events Section -->
+      <section id="events" class="section" aria-labelledby="events-title">
+        <div class="page-width">
+          <p class="section-kicker">Events</p>
+          <h2 id="events-title" class="section-title">Community and clinic activities</h2>
+          <p class="section-intro">Educational sessions, community dental screenings, and clinic activities open to all.</p>
+          <div id="event-list" class="content-grid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Contact & Appointment Request Section -->
+      <section id="contact" class="section notice-wrap" aria-labelledby="contact-title">
+        <div class="page-width contact-shell">
+          <div>
+            <p class="section-kicker">Contact &amp; Scheduling</p>
+            <h2 id="contact-title" class="section-title">Start with a conversation</h2>
+            <p class="section-intro">Send an appointment request or general inquiry. Our clinic care coordinator will promptly review chair availability and follow up to confirm your schedule.</p>
+            <div id="contact-details" class="contact-list"></div>
+          </div>
+
+          <!-- Contact & Scheduling Action Card -->
+          <div class="form-card" style="background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1.5px solid rgba(255, 255, 255, 0.95); box-shadow: 0 20px 50px rgba(16, 44, 62, 0.10); border-radius: 20px; padding: 2.25rem 2rem; display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #edf4f0; color: #3e7774;">
+                  <i data-lucide="calendar-check" style="width: 18px; height: 18px;"></i>
+                </span>
+                <span style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary);">Patient Care &amp; Scheduling</span>
+              </div>
+              <h3 style="font-size: 1.5rem; font-family: var(--font-serif); color: var(--primary); margin: 0 0 0.5rem; line-height: 1.3;">Ready to visit Rombines?</h3>
+              <p style="color: var(--muted); font-size: 0.92rem; line-height: 1.5; margin: 0 0 1.5rem;">
+                Book an appointment online with our interactive glassmorphic scheduling card, or start a live conversation with our clinic care coordinators for immediate questions and guidance.
+              </p>
+
+              <div style="display: flex; flex-direction: column; gap: 0.85rem; margin-bottom: 1.5rem;">
+                <button type="button" class="btn btn-coral" onclick="openAppointmentModal()" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.9rem 1.25rem; font-size: 0.98rem; font-weight: 700; border-radius: 12px; width: 100%; box-shadow: 0 8px 24px rgba(235, 107, 86, 0.3);">
+                  <i data-lucide="calendar" style="width: 18px; height: 18px;"></i>
+                  <span>Book an Appointment</span>
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="openConversationModal()" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.9rem 1.25rem; font-size: 0.98rem; font-weight: 700; border-radius: 12px; width: 100%;">
+                  <i data-lucide="message-square" style="width: 18px; height: 18px;"></i>
+                  <span>Start with a Conversation</span>
+                </button>
+
+              </div>
+            </div>
+
+            <div style="border-top: 1px solid rgba(16, 44, 62, 0.08); padding-top: 1.25rem; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.82rem; color: var(--muted);">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <i data-lucide="shield-check" style="width: 16px; height: 16px; color: var(--secondary);"></i>
+                <span>Direct cloud sync with Patient Health Portal</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <i data-lucide="clock" style="width: 16px; height: 16px; color: var(--secondary);"></i>
+                <span>Fast response within 1 hour during clinic hours</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Site Footer -->
+    <footer class="site-footer" role="contentinfo">
+      <div class="page-width">
+        <div class="footer-grid">
+          <div>
+            <a class="brand footer-brand" href="#home">
+              <span class="brand-mark" aria-hidden="true">R</span>
+              <span>Rombines Dental Clinic</span>
+            </a>
+            <p class="footer-copy">Dedicated to thoughtful, comfortable, and comprehensive dentistry. Providing confident care for every patient and every smile through our modern cloud records system.</p>
+          </div>
+          <div>
+            <h3 class="footer-heading">Explore</h3>
+            <nav class="footer-links" aria-label="Footer navigation">
+              <a href="#home">Home</a>
+              <a href="#about">About the Clinic</a>
+              <a href="#services">Dental Services</a>
+              <a href="#how-it-works">How It Works</a>
+              <a href="#faq">Frequently Asked Questions</a>
+              <a href="#announcements">Announcements</a>
+              <a href="#events">Events</a>
+              <a href="#contact">Contact &amp; Scheduling</a>
+            </nav>
+          </div>
+          <div>
+            <h3 class="footer-heading">Patient Account &amp; Legal</h3>
+            <nav class="footer-links" aria-label="Portal and legal navigation">
+              <a href="signin.html">Patient Sign In</a>
+              <a href="signup.html">Create New Account</a>
+              <a href="dashboard.html">Patient Portal</a>
+              <a href="privacy.html">Privacy Policy</a>
+              <a href="terms.html">Terms of Service</a>
+            </nav>
+          </div>
+        </div>
+        <div class="footer-base">
+          <span>&copy; 2026 Rombines Dental Clinic. All rights reserved.</span>
+          <span>Cloud-Based Dental Records and Appointment System with Interactive FAQ.</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==========================================================================
+       Glassmorphism Modal 1: Appointment Booking Popup (media_1792480613178.png)
+       ========================================================================== -->
+  <div id="modal-appointment-booking" class="glass-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="appointment-modal-title">
+    <div class="glass-card-modal" role="document">
+      <button type="button" class="glass-modal-close" onclick="closeAppointmentModal()" aria-label="Close appointment booking dialog">
+        <i data-lucide="x"></i>
+      </button>
+
+      <div class="glass-card-header">
+        <h2 id="appointment-modal-title" class="glass-card-title">Request an appointment</h2>
+        <p class="glass-card-desc">Complete this short form to submit your booking request directly to our scheduling queue.</p>
+      </div>
+
+      <form id="contact-form" novalidate>
+        <div class="field-grid">
+          <div class="field">
+            <label for="contact-name">Full name *</label>
+            <input id="contact-name" name="name" type="text" autocomplete="name" required placeholder="e.g. Sarah Jenkins" value="{% if request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.username }}{% endif %}">
+          </div>
+          <div class="field">
+            <label for="contact-email">Email address *</label>
+            <input id="contact-email" name="email" type="email" autocomplete="email" required placeholder="e.g. sarah@example.com" value="{% if request.user.is_authenticated %}{{ request.user.email }}{% endif %}">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="contact-phone">Phone number</label>
+          <input id="contact-phone" name="phone" type="tel" autocomplete="tel" placeholder="e.g. 09654851397" value="{% if request.user.is_authenticated and request.user.phone %}{{ request.user.phone }}{% endif %}">
+        </div>
+
+        <!-- Care Service Selection with Visual Image Picker -->
+        <div class="field custom-image-select-wrapper" id="wrap-public-booking-services" style="margin-top: 0.5rem; margin-bottom: 0.75rem; position: relative;">
+          <label for="contact-subject" style="font-weight: 700; color: var(--primary); display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+            <span>Care Service Selection *</span>
+            <span style="font-size: 0.74rem; font-weight: normal; color: var(--muted);">Click to change service</span>
+          </label>
+
+          <!-- Hidden Native Select for FormData & sync -->
+          <select id="contact-subject" name="subject" required style="position: absolute; opacity: 0; pointer-events: none; height: 0; width: 0;">
+            <option value="Preventive care" selected>Preventive care &amp; Routine checkup</option>
+            <option value="Restorative dentistry">Restorative dentistry (Fillings/Crowns)</option>
+            <option value="Cosmetic consultations">Cosmetic consultation</option>
+            <option value="General enquiry">General inquiry</option>
+          </select>
+
+          <!-- Compact Trigger Button Box -->
+          <button type="button" class="custom-select-trigger" id="contact-subject-trigger" aria-haspopup="listbox" aria-expanded="false" style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0.75rem; border: 1.5px solid var(--border); border-radius: 8px; background: #ffffff; cursor: pointer; text-align: left; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+            <div style="display: flex; align-items: center; gap: 0.65rem; min-width: 0; flex: 1;">
+              <img class="custom-select-trigger-img" src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=120&q=80" alt="Selected Service" style="width: 36px; height: 36px; min-width: 36px; border-radius: 6px; object-fit: cover; display: block; flex-shrink: 0;">
+              <div style="display: flex; flex-direction: column; min-width: 0; overflow: hidden;">
+                <strong class="custom-select-trigger-title" style="font-size: 0.86rem; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;">Preventive Care</strong>
+                <span class="custom-select-trigger-desc" style="font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gentle hygiene scaling, cleanings &amp; 6-month checkup</span>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; margin-left: 0.5rem; color: var(--muted);">
+              <span class="custom-select-trigger-badge" style="font-size: 0.65rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.15rem 0.45rem; border-radius: 999px;">Routine</span>
+              <i data-lucide="chevron-down" style="width: 16px; height: 16px; transition: transform 0.2s ease;"></i>
+            </div>
+          </button>
+
+          <!-- Floating Visual Dropdown Menu -->
+          <div class="custom-image-select-menu" id="public-booking-services" role="listbox" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #ffffff; border: 1.5px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(16, 44, 62, 0.14); z-index: 1000; max-height: 270px; overflow-y: auto; padding: 0.4rem;">
+            <div class="image-select-card selected" data-value="Preventive care" role="option" aria-selected="true" tabindex="0" style="display: flex; align-items: center; gap: 0.65rem; padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; border: 1.5px solid #3e7774; background: #f2f8f6; margin-bottom: 0.25rem;">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px; border-radius: 6px; overflow: hidden; background: #edf2f0; flex-shrink: 0;">
+                <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=120&q=80" alt="Preventive Care" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+              </div>
+              <div class="card-body" style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title" style="font-size: 0.85rem; font-weight: 700; color: var(--primary);">Preventive Care</span>
+                  <span class="card-badge" style="font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Routine</span>
+                </div>
+                <span class="card-desc" style="font-size: 0.72rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gentle hygiene scaling, cleanings &amp; 6-month checkup</span>
+              </div>
+              <span class="card-check" style="width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--secondary); color: #fff;">
+                <i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i>
+              </span>
+            </div>
+
+            <div class="image-select-card" data-value="Restorative dentistry" role="option" aria-selected="false" tabindex="0" style="display: flex; align-items: center; gap: 0.65rem; padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; border: 1.5px solid transparent; background: #ffffff; margin-bottom: 0.25rem;">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px; border-radius: 6px; overflow: hidden; background: #edf2f0; flex-shrink: 0;">
+                <img src="https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=120&q=80" alt="Restorative dentistry Fillings and Crowns" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+              </div>
+              <div class="card-body" style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title" style="font-size: 0.85rem; font-weight: 700; color: var(--primary);">Restorative Dentistry</span>
+                  <span class="card-badge" style="font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Repair</span>
+                </div>
+                <span class="card-desc" style="font-size: 0.72rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tooth-colored fillings, crowns, bridges &amp; repair</span>
+              </div>
+              <span class="card-check" style="width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: #edf2ee; color: transparent;">
+                <i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i>
+              </span>
+            </div>
+
+            <div class="image-select-card" data-value="Cosmetic consultations" role="option" aria-selected="false" tabindex="0" style="display: flex; align-items: center; gap: 0.65rem; padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; border: 1.5px solid transparent; background: #ffffff; margin-bottom: 0.25rem;">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px; border-radius: 6px; overflow: hidden; background: #edf2f0; flex-shrink: 0;">
+                <img src="https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=120&q=80" alt="Cosmetic Smile Design &amp; Whitening" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+              </div>
+              <div class="card-body" style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title" style="font-size: 0.85rem; font-weight: 700; color: var(--primary);">Cosmetic Dentistry</span>
+                  <span class="card-badge" style="font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Aesthetic</span>
+                </div>
+                <span class="card-desc" style="font-size: 0.72rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Teeth whitening, aesthetic veneers &amp; smile makeover</span>
+              </div>
+              <span class="card-check" style="width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: #edf2ee; color: transparent;">
+                <i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i>
+              </span>
+            </div>
+
+            <div class="image-select-card" data-value="General enquiry" role="option" aria-selected="false" tabindex="0" style="display: flex; align-items: center; gap: 0.65rem; padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; transition: background 0.15s ease; border: 1.5px solid transparent; background: #ffffff;">
+              <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px; border-radius: 6px; overflow: hidden; background: #edf2f0; flex-shrink: 0;">
+                <img src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=120&q=80" alt="General Dental Consultation" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+              </div>
+              <div class="card-body" style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span class="card-title" style="font-size: 0.85rem; font-weight: 700; color: var(--primary);">General Consultation</span>
+                  <span class="card-badge" style="font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Consult</span>
+                </div>
+                <span class="card-desc" style="font-size: 0.72rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Comprehensive evaluation &amp; expert advice</span>
+              </div>
+              <span class="card-check" style="width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: #edf2ee; color: transparent;">
+                <i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="contact-date">Preferred date</label>
+            <input id="contact-date" name="preferredDate" type="date">
+          </div>
+          <div class="field">
+            <label for="contact-time">Preferred time window</label>
+            <select id="contact-time" name="preferredTime">
+              <option value="Morning (9:00 AM - 12:00 PM)">Morning (9:00 AM - 12:00 PM)</option>
+              <option value="Afternoon (1:00 PM - 5:00 PM)">Afternoon (1:00 PM - 5:00 PM)</option>
+              <option value="Any available time">Any available time</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="contact-message">Message / Dental Concerns *</label>
+          <textarea id="contact-message" name="message" required placeholder="Let us know what you would like to address during your visit..."></textarea>
+        </div>
+
+        <div id="form-error" class="form-alert error" role="alert"></div>
+        <div id="form-success" class="form-alert success" role="status"></div>
+
+        <button id="contact-submit" class="btn btn-primary" type="submit" style="width: 100%;">
+          Submit appointment request
+        </button>
+        <p class="developer-note" style="margin-top: 0.75rem; text-align: center;">
+          Submitted requests are saved and automatically synchronized with the <a href="dashboard.html" style="text-decoration: underline; color: var(--secondary);">Patient Portal</a>.
+        </p>
+        <div style="text-align: center; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed rgba(16,44,62,0.15); font-size: 0.84rem; color: var(--muted);">
+          Have a quick question first? <button type="button" onclick="switchToConversationModal()" style="background: none; border: none; color: var(--secondary); font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0;">Start a conversation &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       Glassmorphism Modal 2: Start with a Conversation Popup (media_1792480621458.png)
+       ========================================================================== -->
+  <div id="modal-conversation-contact" class="glass-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="conversation-modal-title">
+    <div class="glass-card-modal" role="document">
+      <button type="button" class="glass-modal-close" onclick="closeConversationModal()" aria-label="Close conversation dialog">
+        <i data-lucide="x"></i>
+      </button>
+
+      <div class="glass-card-header">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+          <span style="width: 32px; height: 32px; border-radius: 8px; background: #edf4f0; color: #3e7774; display: grid; place-items: center;">
+            <i data-lucide="headphones" style="width: 18px; height: 18px;"></i>
+          </span>
+          <span style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary);">Clinic Direct Contact</span>
+        </div>
+        <h2 id="conversation-modal-title" class="glass-card-title">Contact Rombines Dental</h2>
+        <p class="glass-card-desc">Choose your preferred channel below. Phone assistance is available during clinic duty hours, while email inquiries are open 24/7.</p>
+      </div>
+
+      <!-- Segmented Contact Mode Tabs (Phone vs Email) -->
+      <div style="display: flex; gap: 0.5rem; background: #eef2f5; padding: 0.35rem; border-radius: 12px; margin-bottom: 1.35rem;" role="tablist">
+        <button type="button" id="tab-btn-phone" onclick="switchContactTab('phone')" role="tab" aria-selected="false" style="flex: 1; padding: 0.65rem 0.75rem; border: none; border-radius: 8px; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.45rem; background: transparent; color: var(--muted); transition: all 0.2s ease;">
+          <i data-lucide="phone" style="width: 16px; height: 16px;"></i>
+          <span>Phone Call</span>
+          <span style="font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 999px; background: rgba(16,44,62,0.08); color: var(--primary);">8am-5pm PHT</span>
+        </button>
+        <button type="button" id="tab-btn-email" onclick="switchContactTab('email')" role="tab" aria-selected="true" style="flex: 1; padding: 0.65rem 0.75rem; border: none; border-radius: 8px; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.45rem; background: #ffffff; color: var(--primary); box-shadow: 0 2px 6px rgba(16,44,62,0.08); transition: all 0.2s ease;">
+          <i data-lucide="mail" style="width: 16px; height: 16px;"></i>
+          <span>Email Inquiry</span>
+          <span style="font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 999px; background: #e6f7ed; color: #1e7e48;">24/7 Active</span>
+        </button>
+      </div>
+
+      <!-- PANEL 1: PHONE CALL WORKFLOW -->
+      <div id="contact-panel-phone" style="display: none;" role="tabpanel">
+        {% if not request.user.is_authenticated %}
+          <!-- Unauthenticated Gatekeeper Prompt (Requirement 7.1) -->
+          <div style="background: #fdf8f0; border: 1.5px solid #f2d9a6; border-radius: 12px; padding: 1.5rem; text-align: center;">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: #fbeacf; color: #b7791f; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem;">
+              <i data-lucide="lock" style="width: 24px; height: 24px;"></i>
+            </div>
+            <h3 style="font-size: 1.15rem; color: #744210; margin: 0 0 0.5rem 0; font-family: var(--font-sans); font-weight: 700;">Patient Sign In Required</h3>
+            <p style="font-size: 0.88rem; color: #975a16; margin: 0 0 1.25rem 0; line-height: 1.55;">
+              Direct phone contact with clinic doctors and front-desk coordinators is reserved for authenticated patients to protect patient privacy and verify medical history records.
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+              <a href="{% url 'login' %}?next=/?action=phone" class="btn btn-primary" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.75rem;">
+                <i data-lucide="log-in" style="width: 17px; height: 17px;"></i>
+                <span>Sign In to Access Phone Line</span>
+              </a>
+              <button type="button" class="btn btn-outline" onclick="switchContactTab('email')" style="font-size: 0.85rem; padding: 0.65rem;">
+                <span>Or Send an Email Inquiry (No sign-in required)</span>
+              </button>
+            </div>
+          </div>
+        {% else %}
+          <!-- Authenticated Phone Contact Workflow -->
+          <div id="phone-hours-banner" style="display: none; background: #fff5f5; border: 1.5px solid #fed7d7; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem;">
+            <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
+              <span style="font-size: 1.5rem; line-height: 1;">⏰</span>
+              <div>
+                <strong style="color: #c53030; font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">Phone Lines Currently Closed</strong>
+                <p style="font-size: 0.85rem; color: #742a2a; margin: 0 0 0.75rem; line-height: 1.5;">
+                  Phone contact is strictly available during the clinic's duty hours: <strong>8:00 AM to 5:00 PM, Philippine Local Time (Asia/Manila), Monday to Saturday</strong>. The clinic is closed on Sundays.
+                </p>
+                <button type="button" class="btn btn-sm btn-primary" onclick="switchContactTab('email')">
+                  <i data-lucide="mail" style="width: 14px; height: 14px;"></i> Switch to 24/7 Email Inquiry
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <form id="form-phone-initiate" onsubmit="handlePhoneInitiateSubmit(event)">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding: 0.5rem 0.85rem; background: #edf4f0; border-radius: 8px;">
+              <span style="font-size: 0.82rem; font-weight: 700; color: #2e6461; display: flex; align-items: center; gap: 0.4rem;">
+                <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i> Signed in as: {{ request.user.get_full_name|default:request.user.username }}
+              </span>
+              <span id="phone-live-hours-badge" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.15rem 0.5rem; border-radius: 999px; background: #c6f6d5; color: #22543d;">Checking hours...</span>
+            </div>
+
+            <div class="field" style="margin-bottom: 0.85rem;">
+              <label for="phone-category" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">Inquiry Category *</label>
+              <select id="phone-category" class="form-control" style="width: 100%; padding: 0.65rem; border: 1.5px solid var(--border); border-radius: 8px;" required>
+                <option value="Appointment Rescheduling">Appointment Rescheduling / Inquiries</option>
+                <option value="Treatment Consultation">Treatment Consultation & Care Advice</option>
+                <option value="Billing & HMO">Billing, HMO & Payment Details</option>
+                <option value="Post-Procedure Care">Post-Procedure Care & Medications</option>
+                <option value="General Clinic Information">General Clinic Information</option>
+              </select>
+            </div>
+
+            <div class="field" style="margin-bottom: 1rem;">
+              <label for="phone-purpose" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">Purpose of Call *</label>
+              <input type="text" id="phone-purpose" class="form-control" placeholder="Briefly specify what you are calling to discuss..." required minlength="3" style="width: 100%; padding: 0.65rem; border: 1.5px solid var(--border); border-radius: 8px;">
+            </div>
+
+            <div id="phone-call-feedback" style="display: none; margin-bottom: 1rem;" class="alert-banner"></div>
+
+            <div id="phone-details-box" style="display: none; background: #edf9f3; border: 1.5px solid #a8e3cb; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; text-align: center;">
+              <span style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; color: #237856; letter-spacing: 0.05em; display: block; margin-bottom: 0.4rem;">Clinic Contact Line Verified</span>
+              <h4 style="font-size: 1.35rem; color: var(--primary); margin: 0 0 0.85rem 0; font-family: var(--font-sans); font-weight: 700;" id="phone-display-primary">{{ clinic_phone|default:"09654851397" }}</h4>
+              <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                <a id="phone-dial-btn" href="tel:{{ clinic_phone|default:'09654851397' }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                  <i data-lucide="phone"></i> Call Clinic: {{ clinic_phone|default:"09654851397" }}
+                </a>
+                <a id="mobile-dial-btn" href="tel:{{ clinic_mobile|default:'09654851397' }}" class="btn btn-outline" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                  <i data-lucide="smartphone"></i> Call Mobile: {{ clinic_mobile|default:"09654851397" }}
+                </a>
+              </div>
+            </div>
+
+            <button type="submit" id="btn-phone-submit" class="btn btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+              <i data-lucide="phone-outgoing" style="width: 17px; height: 17px;"></i>
+              <span>Verify &amp; Connect to Clinic Phone</span>
+            </button>
+          </form>
+        {% endif %}
+      </div>
+
+      <!-- PANEL 2: EMAIL INQUIRY WORKFLOW (24/7 Available) -->
+      <div id="contact-panel-email" role="tabpanel">
+        <form id="form-contact-email" onsubmit="handleContactEmailSubmit(event)">
+          <!-- Recipient: official configured clinic email (read-only) -->
+          <div class="field" style="margin-bottom: 0.85rem;">
+            <label style="font-weight: 700; font-size: 0.86rem; color: var(--primary); display: flex; justify-content: space-between;">
+              <span>Official Recipient (Configured Clinic Address)</span>
+              <span style="font-size: 0.72rem; color: var(--muted); font-weight: normal;">Automated Delivery</span>
+            </label>
+            <input type="text" id="email-recipient" class="form-control" value="{{ clinic_email }}" readonly style="background: #f7fafc; color: var(--primary); font-weight: 600; cursor: not-allowed; width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px;">
+          </div>
+
+          <div class="field-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
+            <div class="field">
+              <label for="email-sender-name" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">Your Name *</label>
+              <input type="text" id="email-sender-name" class="form-control" required placeholder="Full Name" value="{% if request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.username }}{% endif %}" oninput="autoDraftEmailMessage()" style="width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px;">
+            </div>
+            <div class="field">
+              <label for="email-sender-email" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">Your Email *</label>
+              <input type="email" id="email-sender-email" class="form-control" required placeholder="name@example.com" value="{% if request.user.is_authenticated %}{{ request.user.email }}{% endif %}" style="width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px;">
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom: 0.85rem;">
+            <label for="email-sender-phone" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">Phone Number (Optional)</label>
+            <input type="tel" id="email-sender-phone" class="form-control" placeholder="e.g. 0965 485 1397" style="width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px;">
+          </div>
+
+          <div class="field" style="margin-bottom: 0.85rem;">
+            <label for="email-purpose-topic" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">Inquiry Purpose Category *</label>
+            <select id="email-purpose-topic" class="form-control" onchange="autoDraftEmailMessage()" style="width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px;">
+              <option value="General Consultation">General Dental Question</option>
+              <option value="Treatment Guidance & Pricing">Treatment Guidance & Estimates</option>
+              <option value="Appointment Follow-up">Appointment Scheduling & Follow-up</option>
+              <option value="Insurance Coverage & HMO">Insurance & HMO Coverage</option>
+              <option value="Post-Treatment Care & Advice">Post-Treatment Care Advice</option>
+            </select>
+          </div>
+
+          <div class="field" style="margin-bottom: 0.85rem;">
+            <label for="email-user-purpose" style="font-weight: 700; font-size: 0.86rem; color: var(--primary);">What would you like to discuss with the clinic or dentist? *</label>
+            <textarea id="email-user-purpose" class="form-control" rows="2" placeholder="Briefly describe what you'd like to ask or discuss..." required oninput="autoDraftEmailMessage()" style="width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit;"></textarea>
+          </div>
+
+          <!-- Auto-generated Subject (Editable) -->
+          <div class="field" style="margin-bottom: 0.85rem;">
+            <label for="email-generated-subject" style="font-weight: 700; font-size: 0.86rem; color: var(--primary); display: flex; justify-content: space-between;">
+              <span>Email Subject (Editable) *</span>
+              <span style="font-size: 0.72rem; color: var(--secondary); font-weight: 600;">Auto-generated draft</span>
+            </label>
+            <input type="text" id="email-generated-subject" class="form-control" required style="width: 100%; padding: 0.6rem; border: 1.5px solid var(--border); border-radius: 8px;">
+          </div>
+
+          <!-- Auto-generated Professional Message Draft (Editable) -->
+          <div class="field" style="margin-bottom: 1rem;">
+            <label for="email-generated-message" style="font-weight: 700; font-size: 0.86rem; color: var(--primary); display: flex; justify-content: space-between;">
+              <span>Professional Message Draft (Review &amp; Edit) *</span>
+              <span style="font-size: 0.72rem; color: var(--secondary); font-weight: 600;">Auto-drafted from your input</span>
+            </label>
+            <textarea id="email-generated-message" class="form-control" rows="5" required style="width: 100%; padding: 0.65rem; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit; line-height: 1.5;"></textarea>
+          </div>
+
+          <div id="email-send-status-alert" style="display: none; margin-bottom: 1rem;" class="alert-banner"></div>
+
+          <button type="submit" id="btn-send-email-inquiry" class="btn btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+            <i data-lucide="send" style="width: 16px; height: 16px;"></i>
+            <span>Confirm &amp; Send Email Inquiry</span>
+          </button>
+        </form>
+      </div>
+
+      <div style="text-align: center; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px dashed rgba(16,44,62,0.15); font-size: 0.84rem; color: var(--muted);">
+        Ready to schedule your clinic chair visit? <button type="button" onclick="switchToAppointmentModal()" style="background: none; border: none; color: var(--secondary); font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0;">Book an Appointment &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable Service & Event Detail Modal Dialog -->
+  <div id="detail-modal-backdrop" class="modal-backdrop" role="presentation">
+    <section id="detail-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <div class="modal-head">
+        <h2 id="modal-title" class="modal-title"></h2>
+        <button id="modal-close" class="modal-close" type="button" aria-label="Close dialog">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-copy"></div>
+      <div id="modal-actions" class="modal-actions"></div>
+    </section>
+  </div>
+
+  <!-- Modular Scripts -->
+  <script src="{% static 'js/video-background.js' %}"></script>
+  <script src="{% static 'js/auth.js' %}"></script>
+  <script src="{% static 'js/navigation.js' %}"></script>
+  <script src="{% static 'js/forms.js' %}"></script>
+  <script src="{% static 'js/main.js' %}"></script>
+  <script src="{% static 'js/faq.js' %}"></script>
+
+  <script>
+    // Intercept contact form dropdown & visual image cards
+    document.addEventListener('DOMContentLoaded', () => {
+        const subjectSelect = document.getElementById('contact-subject');
+        const submitBtn = document.getElementById('contact-submit');
+        const serviceGrid = document.getElementById('public-booking-services');
+        const triggerBtn = document.getElementById('contact-subject-trigger');
+        
+        if (serviceGrid && subjectSelect) {
+            const cards = serviceGrid.querySelectorAll('.image-select-card');
+
+            function syncTriggerFromCard(card) {
+                if (!triggerBtn || !card) return;
+                const img = card.querySelector('img');
+                const title = card.querySelector('.card-title');
+                const badge = card.querySelector('.card-badge');
+                const desc = card.querySelector('.card-desc');
+                const triggerImg = triggerBtn.querySelector('.custom-select-trigger-img');
+                const triggerTitle = triggerBtn.querySelector('.custom-select-trigger-title');
+                const triggerBadge = triggerBtn.querySelector('.custom-select-trigger-badge');
+                const triggerDesc = triggerBtn.querySelector('.custom-select-trigger-desc');
+                if (triggerImg && img) {
+                    triggerImg.src = img.src;
+                    triggerImg.alt = img.alt;
+                }
+                if (triggerTitle && title) triggerTitle.textContent = title.textContent.trim();
+                if (triggerDesc && desc) triggerDesc.textContent = desc.textContent.trim();
+                if (triggerBadge && badge) {
+                    triggerBadge.textContent = badge.textContent.trim();
+                    if (card.classList.contains('card-urgent')) {
+                        triggerBadge.style.background = '#fff1f0';
+                        triggerBadge.style.color = '#cf1322';
+                    } else {
+                        triggerBadge.style.background = '#edf4f0';
+                        triggerBadge.style.color = '#3e7774';
+                    }
+                }
+            }
+
+            function updateCardVisuals(activeCard) {
+                cards.forEach(c => {
+                    const isSelected = (c === activeCard);
+                    c.classList.toggle('selected', isSelected);
+                    c.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+                    const check = c.querySelector('.card-check');
+                    if (isSelected) {
+                        const isUrgent = c.classList.contains('card-urgent');
+                        c.style.borderColor = isUrgent ? '#cf1322' : '#3e7774';
+                        c.style.background = isUrgent ? '#fff1f0' : '#f2f8f6';
+                        if (check) {
+                            check.style.background = isUrgent ? '#cf1322' : 'var(--secondary)';
+                            check.style.color = '#fff';
+                        }
+                    } else {
+                        c.style.borderColor = 'transparent';
+                        c.style.background = '#ffffff';
+                        if (check) {
+                            check.style.background = '#edf2ee';
+                            check.style.color = 'transparent';
+                        }
+                    }
+                });
+            }
+
+            if (triggerBtn) {
+                triggerBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isOpen = serviceGrid.style.display !== 'none';
+                    serviceGrid.style.display = isOpen ? 'none' : 'block';
+                    triggerBtn.setAttribute('aria-expanded', !isOpen);
+                    triggerBtn.classList.toggle('active', !isOpen);
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!triggerBtn.contains(e.target) && !serviceGrid.contains(e.target)) {
+                        serviceGrid.style.display = 'none';
+                        triggerBtn.setAttribute('aria-expanded', 'false');
+                        triggerBtn.classList.remove('active');
+                    }
+                });
+            }
+
+            cards.forEach(card => {
+                card.addEventListener('click', () => {
+                    updateCardVisuals(card);
+                    syncTriggerFromCard(card);
+                    if (serviceGrid && triggerBtn) {
+                        serviceGrid.style.display = 'none';
+                        triggerBtn.setAttribute('aria-expanded', 'false');
+                        triggerBtn.classList.remove('active');
+                    }
+                    subjectSelect.value = card.dataset.value;
+                    subjectSelect.dispatchEvent(new Event('change'));
+                });
+                card.addEventListener('keydown', (e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                        e.preventDefault();
+                        card.click();
+                    }
+                });
+            });
+
+            // Sync from subject select back to cards (e.g. from service modal "Request Appointment" button)
+            subjectSelect.addEventListener('change', () => {
+                let matchedCard = null;
+                cards.forEach(c => {
+                    const isMatch = (c.dataset.value === subjectSelect.value || (subjectSelect.value && subjectSelect.value.indexOf(c.dataset.value) !== -1));
+                    if (isMatch) matchedCard = c;
+                });
+                if (matchedCard) {
+                    updateCardVisuals(matchedCard);
+                    syncTriggerFromCard(matchedCard);
+                }
+            });
+        }
+
+    });
+  </script>
+  <script src="{% static 'js/walkthrough.js' %}"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      if (window.RombinesWalkthrough) {
+        window.homeWalkthrough = new window.RombinesWalkthrough({
+          role: 'guest',
+          userName: 'Visitor',
+          isAuthenticated: {{ request.user.is_authenticated|yesno:"true,false" }}
+        });
+        const mobBtn = document.getElementById('btn-home-tour-mobile');
+        if (mobBtn) {
+          mobBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            window.homeWalkthrough.showWelcomeModal();
+          });
+        }
+      }
+
+      // Check URL search params for direct contact action (e.g. after login redirect ?action=phone)
+      const urlParams = new URLSearchParams(window.location.search);
+      const contactAction = urlParams.get('action');
+      if (contactAction === 'phone' || contactAction === 'email') {
+        openConversationModal(contactAction);
+      } else {
+        autoDraftEmailMessage();
+      }
+    });
+  </script>
+
+  <!-- Glassmorphism Modal Popup Controllers -->
+  <script>
+    let phoneIsOpen = {{ phone_is_open|yesno:"true,false" }};
+
+    function openAppointmentModal() {
+      const modal = document.getElementById('modal-appointment-booking');
+      if (modal) {
+        modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        if (window.lucide) window.lucide.createIcons();
+        const firstInput = modal.querySelector('input:not([type="hidden"])');
+        if (firstInput) setTimeout(() => firstInput.focus(), 150);
+      }
+    }
+
+    function closeAppointmentModal() {
+      const modal = document.getElementById('modal-appointment-booking');
+      if (modal) {
+        modal.classList.remove('open');
+        const convModal = document.getElementById('modal-conversation-contact');
+        if (!convModal || !convModal.classList.contains('open')) {
+          document.body.style.overflow = '';
+        }
+      }
+    }
+
+    function openConversationModal(tab) {
+      const modal = document.getElementById('modal-conversation-contact');
+      if (modal) {
+        modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        switchContactTab(tab === 'phone' ? 'phone' : 'email');
+        if (window.lucide) window.lucide.createIcons();
+      }
+    }
+
+    function closeConversationModal() {
+      const modal = document.getElementById('modal-conversation-contact');
+      if (modal) {
+        modal.classList.remove('open');
+        const apptModal = document.getElementById('modal-appointment-booking');
+        if (!apptModal || !apptModal.classList.contains('open')) {
+          document.body.style.overflow = '';
+        }
+      }
+    }
+
+    function switchToAppointmentModal() {
+      closeConversationModal();
+      setTimeout(openAppointmentModal, 150);
+    }
+
+    function switchToConversationModal() {
+      closeAppointmentModal();
+      setTimeout(() => openConversationModal('email'), 150);
+    }
+
+    function switchContactTab(tab) {
+      const phoneBtn = document.getElementById('tab-btn-phone');
+      const emailBtn = document.getElementById('tab-btn-email');
+      const phonePanel = document.getElementById('contact-panel-phone');
+      const emailPanel = document.getElementById('contact-panel-email');
+
+      if (!phoneBtn || !emailBtn || !phonePanel || !emailPanel) return;
+
+      if (tab === 'phone') {
+        phoneBtn.style.background = '#ffffff';
+        phoneBtn.style.color = 'var(--primary)';
+        phoneBtn.style.boxShadow = '0 2px 6px rgba(16,44,62,0.08)';
+        phoneBtn.setAttribute('aria-selected', 'true');
+
+        emailBtn.style.background = 'transparent';
+        emailBtn.style.color = 'var(--muted)';
+        emailBtn.style.boxShadow = 'none';
+        emailBtn.setAttribute('aria-selected', 'false');
+
+        phonePanel.style.display = 'block';
+        emailPanel.style.display = 'none';
+
+        checkPhoneAvailability();
+      } else {
+        emailBtn.style.background = '#ffffff';
+        emailBtn.style.color = 'var(--primary)';
+        emailBtn.style.boxShadow = '0 2px 6px rgba(16,44,62,0.08)';
+        emailBtn.setAttribute('aria-selected', 'true');
+
+        phoneBtn.style.background = 'transparent';
+        phoneBtn.style.color = 'var(--muted)';
+        phoneBtn.style.boxShadow = 'none';
+        phoneBtn.setAttribute('aria-selected', 'false');
+
+        emailPanel.style.display = 'block';
+        phonePanel.style.display = 'none';
+
+        autoDraftEmailMessage();
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function checkPhoneAvailability() {
+      const badge = document.getElementById('phone-live-hours-badge');
+      const hoursBanner = document.getElementById('phone-hours-banner');
+      const submitBtn = document.getElementById('btn-phone-submit');
+      if (!badge) return;
+
+      fetch('/api/contact/phone-check/')
+        .then(r => r.json())
+        .then(data => {
+          phoneIsOpen = data.is_open;
+          if (data.is_open) {
+            badge.textContent = `🟢 Open (${data.current_time_str})`;
+            badge.style.background = '#c6f6d5';
+            badge.style.color = '#22543d';
+            if (hoursBanner) hoursBanner.style.display = 'none';
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.style.opacity = '1';
+            }
+          } else {
+            badge.textContent = `🔴 Closed (${data.current_time_str})`;
+            badge.style.background = '#fed7d7';
+            badge.style.color = '#742a2a';
+            if (hoursBanner) hoursBanner.style.display = 'block';
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.style.opacity = '0.55';
+            }
+          }
+        })
+        .catch(() => {
+          badge.textContent = phoneIsOpen ? '🟢 Open (8am-5pm)' : '🔴 Closed';
+        });
+    }
+
+    function handlePhoneInitiateSubmit(e) {
+      e.preventDefault();
+      const feedback = document.getElementById('phone-call-feedback');
+      const detailsBox = document.getElementById('phone-details-box');
+      const submitBtn = document.getElementById('btn-phone-submit');
+      const purpose = document.getElementById('phone-purpose')?.value.trim();
+      const category = document.getElementById('phone-category')?.value;
+
+      if (!purpose || purpose.length < 3) {
+        if (feedback) {
+          feedback.className = 'alert-banner alert-error';
+          feedback.textContent = 'Please specify the purpose of your call before connecting.';
+          feedback.style.display = 'block';
+        }
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Verifying clinic lines...';
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      fetch('/api/contact/phone-initiate/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({ category: category, purpose: purpose })
+      })
+      .then(r => r.json().then(data => ({ status: r.status, data: data })))
+      .then(({ status, data }) => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="phone-outgoing"></i> Verify &amp; Connect to Clinic Phone';
+          if (window.lucide) window.lucide.createIcons();
+        }
+
+        if (status === 200 && data.status === 'ok') {
+          if (feedback) {
+            feedback.className = 'alert-banner alert-success';
+            feedback.textContent = 'Verification complete. You may now call our front desk directly:';
+            feedback.style.display = 'block';
+          }
+          if (detailsBox) {
+            const displayEl = document.getElementById('phone-display-primary');
+            if (displayEl) displayEl.textContent = data.clinic_phone || '09654851397';
+            detailsBox.style.display = 'block';
+          }
+        } else {
+          if (feedback) {
+            feedback.className = 'alert-banner alert-error';
+            feedback.textContent = data.message || 'Unable to connect to phone line.';
+            feedback.style.display = 'block';
+          }
+        }
+      })
+      .catch(() => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="phone-outgoing"></i> Verify &amp; Connect to Clinic Phone';
+          if (window.lucide) window.lucide.createIcons();
+        }
+        if (feedback) {
+          feedback.className = 'alert-banner alert-error';
+          feedback.textContent = 'Network error verifying clinic telephone service.';
+          feedback.style.display = 'block';
+        }
+      });
+    }
+
+    function autoDraftEmailMessage() {
+      const topicEl = document.getElementById('email-purpose-topic');
+      const purposeEl = document.getElementById('email-user-purpose');
+      const nameEl = document.getElementById('email-sender-name');
+      const subjectEl = document.getElementById('email-generated-subject');
+      const messageEl = document.getElementById('email-generated-message');
+
+      if (!subjectEl || !messageEl) return;
+
+      const topic = topicEl ? topicEl.value : 'General Dental Question';
+      const userText = purposeEl ? purposeEl.value.trim() : '';
+      const senderName = (nameEl && nameEl.value.trim()) ? nameEl.value.trim() : 'Patient / Visitor';
+
+      const autoSubject = userText.length > 0 
+        ? `Inquiry: ${topic} - ${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}`
+        : `Dental Inquiry regarding ${topic}`;
+      subjectEl.value = autoSubject;
+
+      let draftBody = `Dear Rombines Dental Clinic team,\n\nI am contacting the clinic regarding ${topic}.\n\n`;
+      if (userText.length > 0) {
+        draftBody += `${userText}\n\n`;
+      } else {
+        draftBody += `Could you please provide information and guidance on available appointments and treatment options?\n\n`;
+      }
+      draftBody += `Please let me know the recommended next steps at your earliest convenience.\n\nThank you,\n${senderName}`;
+      messageEl.value = draftBody;
+    }
+
+    function handleContactEmailSubmit(e) {
+      e.preventDefault();
+      const statusAlert = document.getElementById('email-send-status-alert');
+      const submitBtn = document.getElementById('btn-send-email-inquiry');
+
+      const payload = {
+        sender_name: document.getElementById('email-sender-name')?.value.trim(),
+        sender_email: document.getElementById('email-sender-email')?.value.trim(),
+        sender_phone: document.getElementById('email-sender-phone')?.value.trim(),
+        purpose: document.getElementById('email-user-purpose')?.value.trim() || document.getElementById('email-purpose-topic')?.value,
+        subject: document.getElementById('email-generated-subject')?.value.trim(),
+        message: document.getElementById('email-generated-message')?.value.trim()
+      };
+
+      if (!payload.sender_name || !payload.sender_email || !payload.subject || !payload.message) {
+        if (statusAlert) {
+          statusAlert.className = 'alert-banner alert-error';
+          statusAlert.textContent = 'Please complete all required fields (Name, Email, Subject, and Message).';
+          statusAlert.style.display = 'block';
+        }
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Sending inquiry...';
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      fetch('/api/contact/send-email/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(payload)
+      })
+      .then(r => r.json().then(data => ({ status: r.status, data: data })))
+      .then(({ status, data }) => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="send"></i> Confirm &amp; Send Email Inquiry';
+          if (window.lucide) window.lucide.createIcons();
+        }
+
+        if (status === 200 && data.status === 'ok') {
+          if (statusAlert) {
+            statusAlert.className = 'alert-banner alert-success';
+            statusAlert.textContent = data.message || 'Your inquiry has been sent to our clinic care coordinators.';
+            statusAlert.style.display = 'block';
+          }
+          const form = document.getElementById('form-contact-email');
+          if (form) form.reset();
+          autoDraftEmailMessage();
+        } else {
+          if (statusAlert) {
+            statusAlert.className = 'alert-banner alert-error';
+            statusAlert.textContent = data.message || 'Failed to send inquiry. Please try again.';
+            statusAlert.style.display = 'block';
+          }
+        }
+      })
+      .catch(() => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="send"></i> Confirm &amp; Send Email Inquiry';
+          if (window.lucide) window.lucide.createIcons();
+        }
+        if (statusAlert) {
+          statusAlert.className = 'alert-banner alert-error';
+          statusAlert.textContent = 'Network communication error sending email inquiry.';
+          statusAlert.style.display = 'block';
+        }
+      });
+    }
+
+    // Bind backdrop click and Escape key listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      ['modal-appointment-booking', 'modal-conversation-contact'].forEach(id => {
+        const backdrop = document.getElementById(id);
+        if (backdrop) {
+          backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) {
+              backdrop.classList.remove('open');
+              document.body.style.overflow = '';
+            }
+          });
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeAppointmentModal();
+          closeConversationModal();
+        }
+      });
+    });
+  </script>
+</body>
+
+</html>

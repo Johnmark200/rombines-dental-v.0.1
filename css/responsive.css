@@ -1,0 +1,162 @@
+/* ==========================================================================
+   Rombines Dental Clinic - Responsive Media Queries & Accessibility
+   ========================================================================== */
+
+/* Tablet & Intermediate Screens (<= 920px) */
+@media (max-width: 920px) {
+  .desktop-nav,
+  .nav-actions {
+    display: none;
+  }
+
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+  }
+
+  .services-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .about-grid,
+  .contact-shell,
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-image {
+    max-height: 430px;
+    aspect-ratio: 16 / 9;
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .editorial-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .workflow-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .faq-support-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Small Screens & Mobile Devices (<= 640px) */
+@media (max-width: 640px) {
+  .page-width {
+    width: min(100% - 1.75rem, 1120px);
+  }
+
+  .section {
+    padding: 4.5rem 0;
+  }
+
+  .hero {
+    min-height: calc(75 * min(var(--vh, 1vh), 1vh));
+  }
+
+  .hero-content {
+    width: min(100% - 1.75rem, 1120px);
+    padding: 7rem 0 3.5rem;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.6rem, 14vw, 4rem);
+  }
+
+  .editorial-grid,
+  .services-grid,
+  .workflow-grid,
+  .content-grid,
+  .footer-grid,
+  .field-grid,
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .faq-search-input {
+    padding: 0.85rem 2.5rem 0.85rem 2.75rem;
+    font-size: 0.9rem;
+  }
+
+  .faq-search-icon {
+    left: 0.95rem;
+  }
+
+  .faq-trigger-btn {
+    padding: 1rem 1.1rem;
+    gap: 0.75rem;
+  }
+
+  .faq-question-title {
+    font-size: 0.96rem;
+  }
+
+  .faq-answer-inner {
+    padding: 0 1.1rem 1.15rem;
+    font-size: 0.9rem;
+  }
+
+  .faq-support-card {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .footer-base {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+  }
+
+  .dashboard-banner {
+    padding: 1.8rem 1.4rem;
+  }
+
+  .dashboard-banner-actions {
+    width: 100%;
+  }
+
+  .dashboard-banner-actions .btn {
+    width: 100%;
+  }
+
+  .appointment-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .appointment-status-wrap {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--border);
+  }
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}

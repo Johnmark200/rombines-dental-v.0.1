@@ -1,0 +1,324 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Patient Dossier - {{ profile.patient_id }} | Rombines Dental Clinic{% endblock %}
+
+{% block content %}
+<div class="portal-banner" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <h1 style="display: flex; align-items: center; gap: 0.5rem;">
+      <i data-lucide="user-check" style="width: 28px; height: 28px; color: var(--secondary-soft);"></i>
+      <span>Patient Dossier: {{ dossier.full_name }}</span>
+    </h1>
+    <p>Unique Patient ID: <code>{{ profile.patient_id }}</code> &bull; Account: {{ dossier.email }} &bull; Registered Since: {{ dossier.registered_since }}</p>
+  </div>
+  <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+    <a href="{% url 'patient_records_pdf' %}?patient_id={{ profile.patient_id }}" class="btn btn-coral" target="_blank" title="Download official compiled PDF document matching this dossier">
+      <i data-lucide="file-down" style="width: 15px; height: 15px;"></i> Export PDF Dossier
+    </a>
+    {% if is_staff_view %}
+      <a href="{% url 'patient_list' %}" class="btn btn-outline" style="color: #fff; border-color: rgba(255,255,255,0.4);">
+        <i data-lucide="arrow-left" style="width: 15px; height: 15px;"></i> Directory
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 1.75rem; max-width: 1100px; margin: 0 auto;">
+
+  <!-- SECTION 1: Patient Demographics & Health Profile -->
+  <div class="card" id="patient-demographics-card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="contact" style="width: 20px; height: 20px; color: var(--secondary);"></i>
+          <span>Demographics &amp; Health Information</span>
+        </h2>
+        <p style="font-size: 0.8rem; color: var(--muted); margin: 0.2rem 0 0;">
+          Matches official PDF dossier header. Patient-related information can be edited by authorized staff.
+        </p>
+      </div>
+      {% if can_edit %}
+        <div>
+          <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-edit" onclick="toggleEditMode(true)" title="Edit patient information">
+            <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+            <span>Edit Information</span>
+          </button>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- READ-ONLY VIEW (Matches PDF Key-Value Pairs) -->
+    <div id="patient-view-container" style="padding: 1.5rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem;">
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Full Name</label>
+          <div style="font-size: 1rem; font-weight: 600; color: var(--primary);">{{ dossier.full_name }}</div>
+        </div>
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Patient ID</label>
+          <div><code style="font-size: 0.95rem; font-weight: 700;">{{ profile.patient_id }}</code></div>
+        </div>
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Email Address</label>
+          <div style="font-size: 0.95rem; color: var(--text);">{{ dossier.email }}</div>
+        </div>
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Contact Phone</label>
+          <div style="font-size: 0.95rem; color: var(--text);">{{ dossier.phone_display }}</div>
+        </div>
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Date of Birth</label>
+          <div style="font-size: 0.95rem; color: var(--text);">{{ dossier.date_of_birth_display }}</div>
+        </div>
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Registered Since</label>
+          <div style="font-size: 0.95rem; color: var(--text);">{{ dossier.registered_since }}</div>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 1.25rem 0;">
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Home Address</label>
+          <div style="font-size: 0.92rem; color: var(--text); line-height: 1.5;">{{ dossier.address_display }}</div>
+        </div>
+        <div class="info-block">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 700; display: block; margin-bottom: 0.2rem;">Emergency Contact</label>
+          <div style="font-size: 0.92rem; color: var(--text); line-height: 1.5;">{{ dossier.emergency_display }}</div>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 1.25rem 0;">
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+        <div class="info-block" style="background: #fff8f8; padding: 1rem; border-radius: var(--radius-sm); border: 1px solid #fed7d7;">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: #c53030; font-weight: 700; display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.25rem;">
+            <i data-lucide="alert-triangle" style="width: 14px; height: 14px;"></i>
+            <span>Known Allergies (Clinical)</span>
+          </label>
+          <div style="font-size: 0.9rem; color: #742a2a; line-height: 1.5;">{{ dossier.allergies_display }}</div>
+        </div>
+        <div class="info-block" style="background: #f7fafc; padding: 1rem; border-radius: var(--radius-sm); border: 1px solid #e2e8f0;">
+          <label style="font-size: 0.75rem; text-transform: uppercase; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.25rem;">
+            <i data-lucide="clipboard-list" style="width: 14px; height: 14px;"></i>
+            <span>Medical History / Clinical Conditions</span>
+          </label>
+          <div style="font-size: 0.9rem; color: var(--text); line-height: 1.5;">{{ dossier.medical_history_display }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDIT FORM (Active when editing) -->
+    {% if can_edit %}
+      <form id="patient-edit-form" method="POST" style="display: none; padding: 1.5rem;" onsubmit="handleFormSubmit(event)">
+        {% csrf_token %}
+        <div id="form-error-banner" style="display: none; background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; padding: 0.75rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; font-size: 0.88rem;"></div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+          <div class="form-group">
+            <label for="id_first_name" style="font-weight: 600;">First Name *</label>
+            <input type="text" id="id_first_name" name="first_name" class="form-control" value="{{ profile.user.first_name }}" required>
+          </div>
+          <div class="form-group">
+            <label for="id_last_name" style="font-weight: 600;">Last Name</label>
+            <input type="text" id="id_last_name" name="last_name" class="form-control" value="{{ profile.user.last_name }}">
+          </div>
+          <div class="form-group">
+            <label for="id_phone" style="font-weight: 600;">Contact Phone</label>
+            <input type="tel" id="id_phone" name="phone" class="form-control" value="{{ profile.user.phone }}" placeholder="e.g. 0917-123-4567">
+          </div>
+          <div class="form-group">
+            <label for="id_date_of_birth" style="font-weight: 600;">Date of Birth</label>
+            <input type="date" id="id_date_of_birth" name="date_of_birth" class="form-control" value="{{ dossier.date_of_birth }}">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 1rem;">
+          <label for="id_address" style="font-weight: 600;">Physical Address</label>
+          <textarea id="id_address" name="address" class="form-control" rows="2" placeholder="Home address...">{{ profile.address }}</textarea>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+          <div class="form-group">
+            <label for="id_emergency_name" style="font-weight: 600;">Emergency Contact Name</label>
+            <input type="text" id="id_emergency_name" name="emergency_contact_name" class="form-control" value="{{ profile.emergency_contact_name }}">
+          </div>
+          <div class="form-group">
+            <label for="id_emergency_phone" style="font-weight: 600;">Emergency Contact Phone</label>
+            <input type="tel" id="id_emergency_phone" name="emergency_contact_phone" class="form-control" value="{{ profile.emergency_contact_phone }}">
+          </div>
+        </div>
+
+        {% if is_staff_view %}
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+            <div class="form-group">
+              <label for="id_allergies" style="font-weight: 600; color: #c53030;">Known Allergies (Clinical)</label>
+              <textarea id="id_allergies" name="allergies" class="form-control" rows="2" placeholder="List any known medication or dental material allergies...">{{ profile.allergies }}</textarea>
+            </div>
+            <div class="form-group">
+              <label for="id_medical_history" style="font-weight: 600;">Medical Conditions / Alerts</label>
+              <textarea id="id_medical_history" name="medical_history" class="form-control" rows="2" placeholder="Cardiovascular conditions, diabetes, bleeding disorders...">{{ profile.medical_history }}</textarea>
+            </div>
+          </div>
+        {% endif %}
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+          <button type="button" class="btn btn-outline" onclick="toggleEditMode(false)">
+            <i data-lucide="x" style="width: 14px; height: 14px;"></i> Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" id="btn-save-patient">
+            <i data-lucide="check" style="width: 14px; height: 14px;"></i> Save Patient Updates
+          </button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+
+  <!-- SECTION 2: Appointment History (Matches PDF Table) -->
+  <div class="card" id="patient-appointments-card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="calendar" style="width: 20px; height: 20px; color: var(--secondary);"></i>
+          <span>Appointment History</span>
+        </h2>
+        <p style="font-size: 0.8rem; color: var(--muted); margin: 0.2rem 0 0;">
+          System-generated appointment and queueing log (matches PDF Appointment History table).
+        </p>
+      </div>
+      <span class="badge badge-info">{{ dossier.appointments|length }} Records</span>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table">
+        <thead>
+          <tr>
+            <th>Ref #</th>
+            <th>Date</th>
+            <th>Service</th>
+            <th>Status</th>
+            <th>Queue</th>
+            <th>Assigned Dentist</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in dossier.appointments %}
+            <tr>
+              <td><code>{{ a.ref }}</code></td>
+              <td><strong>{{ a.date }}</strong></td>
+              <td>{{ a.service }}</td>
+              <td>
+                <span class="badge {% if a.status_raw == 'CONFIRMED' %}badge-confirmed{% elif a.status_raw == 'COMPLETED' %}badge-success{% elif a.status_raw == 'CANCELLED' %}badge-danger{% else %}badge-pending{% endif %}">
+                  {{ a.status }}
+                </span>
+              </td>
+              <td><span style="font-weight: 700; color: var(--primary);">{{ a.queue }}</span></td>
+              <td>{{ a.dentist }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--muted); padding: 2rem;">No appointment history on file for this patient.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 3: Dental & Clinical Treatment Records (Matches PDF Cards) -->
+  <div class="card" id="patient-clinical-card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 class="card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="activity" style="width: 20px; height: 20px; color: var(--secondary);"></i>
+          <span>Dental &amp; Clinical Treatment Records</span>
+        </h2>
+        <p style="font-size: 0.8rem; color: var(--muted); margin: 0.2rem 0 0;">
+          Dentist clinical documentation, tooth charting notes, and treatment plans (matches PDF Clinical Records cards).
+        </p>
+      </div>
+      <span class="badge badge-info">{{ dossier.dental_records|length }} Clinical Entries</span>
+    </div>
+    <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+      {% for rec in dossier.dental_records %}
+        <div style="background: #faf9f6; border-radius: var(--radius-md); border: 1px solid var(--border); padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <div>
+              <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--primary); margin: 0;">
+                {{ rec.title }} <span style="font-size: 0.82rem; font-weight: 500; color: var(--muted);">({{ rec.record_type }})</span>
+              </h3>
+              <p style="font-size: 0.8rem; color: var(--secondary); margin: 0.2rem 0 0; font-weight: 600;">
+                {{ rec.created_at }} &bull; {{ rec.dentist }} &bull; {{ rec.tooth_number }}
+              </p>
+            </div>
+            <span class="badge badge-confirmed">{{ rec.tooth_number }}</span>
+          </div>
+
+          <div style="margin-top: 0.75rem; background: #ffffff; padding: 0.85rem 1rem; border-radius: var(--radius-sm); border: 1px solid rgba(0,0,0,0.06);">
+            <strong style="font-size: 0.78rem; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 0.25rem;">Clinical Notes</strong>
+            <p style="font-size: 0.92rem; color: var(--text); line-height: 1.5; margin: 0;">{{ rec.clinical_notes }}</p>
+          </div>
+
+          {% if rec.treatment_plan %}
+            <div style="margin-top: 0.65rem; background: #ffffff; padding: 0.85rem 1rem; border-radius: var(--radius-sm); border: 1px solid rgba(0,0,0,0.06);">
+              <strong style="font-size: 0.78rem; text-transform: uppercase; color: var(--secondary); display: block; margin-bottom: 0.25rem;">Treatment Plan</strong>
+              <p style="font-size: 0.92rem; color: var(--text); line-height: 1.5; margin: 0;">{{ rec.treatment_plan }}</p>
+            </div>
+          {% endif %}
+        </div>
+      {% empty %}
+        <div style="text-align: center; color: var(--muted); padding: 2.5rem; background: #faf9f6; border-radius: var(--radius-sm);">
+          <i data-lucide="file-text" style="width: 32px; height: 32px; color: var(--muted); margin-bottom: 0.5rem;"></i>
+          <p style="margin: 0;">No clinical treatment records on file for this patient.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+function toggleEditMode(isEditing) {
+  const viewCont = document.getElementById('patient-view-container');
+  const editForm = document.getElementById('patient-edit-form');
+  const toggleBtn = document.getElementById('btn-toggle-edit');
+  if (viewCont && editForm) {
+    viewCont.style.display = isEditing ? 'none' : 'block';
+    editForm.style.display = isEditing ? 'block' : 'none';
+  }
+  if (toggleBtn) {
+    toggleBtn.style.display = isEditing ? 'none' : 'inline-flex';
+  }
+}
+
+function handleFormSubmit(e) {
+  const firstName = document.getElementById('id_first_name')?.value.trim();
+  const dob = document.getElementById('id_date_of_birth')?.value;
+  const errBox = document.getElementById('form-error-banner');
+  if (errBox) errBox.style.display = 'none';
+
+  if (!firstName) {
+    e.preventDefault();
+    if (errBox) {
+      errBox.textContent = "First name is required.";
+      errBox.style.display = 'block';
+    }
+    return;
+  }
+
+  if (dob) {
+    const entered = new Date(dob);
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (entered > today) {
+      e.preventDefault();
+      if (errBox) {
+        errBox.textContent = "Date of birth cannot be in the future.";
+        errBox.style.display = 'block';
+      }
+      return;
+    }
+  }
+}
+</script>
+{% endblock %}

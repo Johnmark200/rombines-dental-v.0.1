@@ -1,0 +1,495 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}System Administration{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Clinic Administration Dashboard</h1>
+    <p>System oversight, role-based user management, appointment monitoring, and security audit logs.</p>
+  </div>
+  <div>
+    <button type="button" class="btn btn-coral" id="tour-admin-add-user" onclick="document.getElementById('modal-add-user').classList.add('open')">
+      <i data-lucide="user-plus" style="width: 16px; height: 16px;"></i> + Create User Account
+    </button>
+  </div>
+</div>
+
+<!-- System Statistics Row (Calculated from Real Database) -->
+<div class="stats-row" id="tour-admin-stats">
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="users"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num">{{ stats.users_count }}</span>
+      <span class="stat-label">Active Users</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="user-check"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num">{{ stats.patients_count }}</span>
+      <span class="stat-label">Registered Patients</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="calendar"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num">{{ stats.appointments_count }}</span>
+      <span class="stat-label">Total Appointments</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="file-text"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num">{{ stats.records_count }}</span>
+      <span class="stat-label">Clinical Records</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background: rgba(16, 44, 62, 0.08); color: var(--primary);"><i data-lucide="boxes"></i></div>
+    <div class="stat-meta">
+      <a href="{% url 'inventory_dashboard' %}" style="text-decoration: none; color: inherit;">
+        <span class="stat-num">{{ stats.inventory_count }}</span>
+        <span class="stat-label">Supplies ({{ stats.low_stock_count }} Low)</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- User & Role Management Table -->
+<div class="card" id="tour-admin-users-card">
+  <div class="card-header">
+    <h2 class="card-title">User Accounts &amp; Role Assignments</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="portal-table paginated-table" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Name / Identifier</th>
+          <th>Email Address</th>
+          <th>Role</th>
+          <th>Account Status</th>
+          <th>Date Joined</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <strong>{{ u.get_full_name|default:u.username }}</strong>
+              <div style="font-size: 0.76rem; color: var(--muted);">@{{ u.username }}</div>
+            </td>
+            <td>{{ u.email }}</td>
+            <td>
+              <span class="user-role-pill role-{{ u.role }}">{{ u.get_role_display }}</span>
+            </td>
+            <td>
+              <span class="badge badge-{{ u.status }}">{{ u.get_status_display }}</span>
+            </td>
+            <td style="font-size: 0.8rem; color: var(--muted);">
+              {{ u.date_joined|date:"M d, Y" }}
+            </td>
+            <td>
+              {% if u != request.user %}
+                <button type="button" class="btn btn-sm btn-outline" onclick="toggleUserStatus('{{ u.id }}')">
+                  {% if u.status == 'active' %}Deactivate{% else %}Activate{% endif %}
+                </button>
+              {% else %}
+                <span style="font-size: 0.78rem; color: var(--muted);">(Current Session)</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 2rem;">No user accounts found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <!-- Recent Clinic Appointments Oversight -->
+  <div class="card" id="tour-admin-appointments-card">
+    <div class="card-header">
+      <h2 class="card-title">Appointment Oversight</h2>
+      <a href="{% url 'appointment_list' %}" class="btn btn-sm btn-outline">View All</a>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10">
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Patient</th>
+            <th>Service</th>
+            <th>Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appt in appointments %}
+            <tr>
+              <td><code>{{ appt.appointment_ref }}</code></td>
+              <td>{{ appt.patient.get_full_name|default:appt.patient.email }}</td>
+              <td>{{ appt.service }}</td>
+              <td>{{ appt.preferred_date|date:"M d, Y" }}</td>
+              <td>
+                <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">No appointments booked yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Audit Activity Log -->
+  <div class="card" id="tour-admin-audit-card">
+    <div class="card-header">
+      <h2 class="card-title">Security &amp; Activity Audit Log</h2>
+      <a href="{% url 'audit_logs' %}" class="btn btn-sm btn-outline">Full Log</a>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="10">
+        <thead>
+          <tr>
+            <th>Action</th>
+            <th>Actor</th>
+            <th>Timestamp</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in audit_logs %}
+            <tr>
+              <td><strong>{{ log.action }}</strong></td>
+              <td>{{ log.user.email|default:"System" }}</td>
+              <td style="font-size: 0.78rem; color: var(--muted);">{{ log.created_at|date:"M d, H:i" }}</td>
+              <td style="font-size: 0.82rem; color: var(--muted);">{{ log.details|truncatechars:45 }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" style="text-align: center; color: var(--muted); padding: 1.5rem;">No audit logs recorded yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Gmail SMTP Configuration, Live Connection Tester & Notification Delivery Monitor -->
+<div class="grid-2" style="margin-top: 1.5rem;">
+  <!-- SMTP Configuration & Live Testing Card -->
+  <div class="card" id="tour-admin-smtp-card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+      <h2 class="card-title">Gmail SMTP &amp; Live Connection Tester</h2>
+      {% if smtp_status.configured and smtp_status.is_smtp_backend %}
+        <span class="badge badge-confirmed" id="smtp-config-badge">Gmail SMTP Active</span>
+      {% else %}
+        <span class="badge badge-pending" id="smtp-config-badge">Check Configuration</span>
+      {% endif %}
+    </div>
+
+    <div style="padding: 1rem 1.25rem; font-size: 0.86rem;">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 1rem; background: var(--surface-alt, #f8fafc); padding: 0.9rem 1rem; border-radius: 10px; border: 1px solid var(--border, #e2e8f0); margin-bottom: 1rem;">
+        <div>
+          <div style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 600;">SMTP Host &amp; Port</div>
+          <div style="font-weight: 600;">{{ smtp_status.email_host }}:{{ smtp_status.email_port }} ({% if smtp_status.email_use_tls %}STARTTLS{% elif smtp_status.email_use_ssl %}SSL{% else %}Plain{% endif %})</div>
+        </div>
+        <div>
+          <div style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 600;">Sender Account</div>
+          <div style="font-weight: 600;" title="{{ smtp_status.email_host_user }}">{{ smtp_status.email_host_user_masked }}</div>
+        </div>
+        <div>
+          <div style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 600;">App Password Auth</div>
+          <div style="font-weight: 600;">
+            {% if smtp_status.app_password_configured %}
+              <span style="color: #166534;">&#10003; Configured (Masked &bull;&bull;&bull;&bull;)</span>
+            {% else %}
+              <span style="color: #991b1b;">&#10007; Missing App Password</span>
+            {% endif %}
+          </div>
+        </div>
+        <div>
+          <div style="font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 600;">Timeout &amp; Delivery Stats</div>
+          <div style="font-weight: 600;">{{ smtp_status.email_timeout }}s &bull; {{ smtp_status.stats.sent }} Sent / {{ smtp_status.stats.failed }} Failed</div>
+        </div>
+      </div>
+
+      <!-- Latest Test Status Summary -->
+      <div id="smtp-latest-test-box" style="padding: 0.75rem 0.95rem; border-radius: 8px; border: 1px solid var(--border, #e2e8f0); margin-bottom: 1rem; font-size: 0.82rem;">
+        {% if smtp_status.latest_test %}
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+            <strong>Latest SMTP Test:</strong>
+            <span class="badge {% if smtp_status.latest_test.status == 'Sent' %}badge-confirmed{% elif smtp_status.latest_test.status == 'Failed' %}badge-cancelled{% else %}badge-pending{% endif %}">
+              {{ smtp_status.latest_test.status }}
+            </span>
+          </div>
+          <div style="color: var(--muted);">
+            Recipient: <strong>{{ smtp_status.latest_test.recipient }}</strong> &bull;
+            Tested: <strong>{{ smtp_status.latest_test.created_at_display }}</strong>
+          </div>
+          {% if smtp_status.latest_test.failure_reason %}
+            <div style="color: #991b1b; margin-top: 0.35rem; font-weight: 500;">
+              Error: {{ smtp_status.latest_test.failure_reason }}
+            </div>
+          {% endif %}
+        {% else %}
+          <div style="color: var(--muted);">No live SMTP connection test recorded yet. Use the form below to test connectivity.</div>
+        {% endif %}
+      </div>
+
+      <!-- Live SMTP Test Form -->
+      <form id="form-smtp-test" style="display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap;">
+        {% csrf_token %}
+        <div style="flex: 1; min-width: 210px;">
+          <label for="smtp-test-recipient" style="display: block; font-size: 0.76rem; font-weight: 600; margin-bottom: 0.25rem;">Authorized Test Recipient Email</label>
+          <input
+            type="email"
+            id="smtp-test-recipient"
+            name="recipient_email"
+            class="form-control"
+            value="{{ smtp_status.email_host_user }}"
+            placeholder="authorized-recipient@gmail.com"
+            required
+          >
+        </div>
+        <button type="submit" class="btn btn-primary" id="btn-run-smtp-test" style="white-space: nowrap;">
+          Send Live Test Email
+        </button>
+      </form>
+
+      <div id="smtp-test-alert" class="alert-banner" style="display: none; margin-top: 0.85rem; font-size: 0.82rem;"></div>
+      <div id="smtp-test-steps" style="display: none; margin-top: 0.75rem; font-size: 0.78rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.85rem;"></div>
+    </div>
+  </div>
+
+  <!-- Notification Delivery Monitor Card -->
+  <div class="card" id="tour-admin-notif-monitor-card">
+    <div class="card-header">
+      <h2 class="card-title">Notification Delivery Monitor</h2>
+      <span style="font-size: 0.76rem; color: var(--muted);">SMTP Accepted vs. Failed</span>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table paginated-table" data-page-size="6">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Type</th>
+            <th>Recipient</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="notif-monitor-tbody">
+          {% for nlog in notification_logs %}
+            <tr>
+              <td>
+                <span class="badge {% if nlog.status == 'Sent' %}badge-confirmed{% elif nlog.status == 'Failed' %}badge-cancelled{% else %}badge-pending{% endif %}" title="{{ nlog.failure_reason|default:'Accepted by SMTP server' }}">
+                  {{ nlog.status }}
+                </span>
+              </td>
+              <td style="font-size: 0.78rem; font-weight: 600;">{{ nlog.notification_type }}</td>
+              <td style="font-size: 0.8rem;" title="{{ nlog.subject }}">{{ nlog.recipient|truncatechars:26 }}</td>
+              <td style="font-size: 0.75rem; color: var(--muted);">{{ nlog.created_at|date:"M d, H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" style="text-align: center; color: var(--muted); padding: 1.5rem;">No email notifications logged yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Create Staff / Dentist User -->
+<div id="modal-add-user" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="font-family: var(--font-serif); font-size: 1.35rem;">Create Clinic Account</h3>
+      <button type="button" class="btn-signout" onclick="document.getElementById('modal-add-user').classList.remove('open')">✕</button>
+    </div>
+    <form id="form-create-user">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" name="name" class="form-control" required placeholder="e.g. Dr. Roberto Cruz">
+      </div>
+      <div class="form-group">
+        <label>Email Address *</label>
+        <input type="email" name="email" class="form-control" required placeholder="name@rombines.dental">
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select name="role" class="form-control" required>
+          <option value="dentist">Dentist (Clinical)</option>
+          <option value="staff">Staff / Secretary (Operational)</option>
+          <option value="admin">Administrator (System)</option>
+          <option value="patient">Patient</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Initial Temporary Password *</label>
+        <input type="password" name="password" class="form-control" required minlength="8" placeholder="Enter initial password (min 8 chars)">
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="text" name="phone" class="form-control" placeholder="+1 (555) ...">
+      </div>
+      <div id="create-user-alert" class="alert-banner" style="display: none;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-add-user').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-user">Create Account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function toggleUserStatus(userId) {
+    if (!confirm("Are you sure you want to toggle this account's status?")) return;
+    fetch(`/accounts/api/users/${userId}/toggle/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+        "Content-Type": "application/json"
+      }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        window.location.reload();
+      } else {
+        alert(data.message || "Failed to update user status.");
+      }
+    })
+    .catch(() => alert("Network error. Please try again."));
+  }
+
+  document.getElementById('form-create-user').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-user');
+    const alertBox = document.getElementById('create-user-alert');
+    btn.disabled = true;
+    btn.textContent = "Creating...";
+
+    const payload = {
+      name: this.name.value,
+      email: this.email.value,
+      role: this.role.value,
+      password: this.password.value,
+      phone: this.phone.value
+    };
+
+    fetch('/accounts/api/users/create/', {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+      btn.disabled = false;
+      btn.textContent = "Create Account";
+      if (data.status === 'ok') {
+        window.location.reload();
+      } else {
+        alertBox.className = "alert-banner alert-error";
+        alertBox.textContent = data.message;
+        alertBox.style.display = "block";
+      }
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.textContent = "Create Account";
+      alert("Error creating account.");
+    });
+  });
+
+  const smtpTestForm = document.getElementById('form-smtp-test');
+  if (smtpTestForm) {
+    smtpTestForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-run-smtp-test');
+      const alertBox = document.getElementById('smtp-test-alert');
+      const stepsBox = document.getElementById('smtp-test-steps');
+      const recipient = document.getElementById('smtp-test-recipient').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = "Testing SMTP...";
+      alertBox.style.display = "none";
+      stepsBox.style.display = "none";
+
+      fetch('/api/admin/smtp-test/', {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie("csrftoken"),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          recipient_email: recipient,
+          send_test_message: true
+        })
+      })
+      .then(r => r.json())
+      .then(data => {
+        btn.disabled = false;
+        btn.textContent = "Send Live Test Email";
+        alertBox.style.display = "block";
+        if (data.status === 'ok') {
+          alertBox.className = "alert-banner alert-success";
+          alertBox.textContent = data.message;
+        } else {
+          alertBox.className = "alert-banner alert-error";
+          alertBox.textContent = data.message || "SMTP connection test failed.";
+        }
+
+        if (data.result && data.result.steps) {
+          const lines = [];
+          for (const [k, v] of Object.entries(data.result.steps)) {
+            const icon = v.passed ? '✓' : '✗';
+            lines.push(`<div><strong>${icon} ${k.toUpperCase()}:</strong> ${v.detail || ''}</div>`);
+          }
+          stepsBox.innerHTML = lines.join('');
+          stepsBox.style.display = "block";
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = "Send Live Test Email";
+        alertBox.className = "alert-banner alert-error";
+        alertBox.textContent = "Network error while testing SMTP connection.";
+        alertBox.style.display = "block";
+      });
+    });
+  }
+</script>
+{% endblock %}

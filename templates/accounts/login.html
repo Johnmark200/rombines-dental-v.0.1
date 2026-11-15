@@ -1,0 +1,200 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In | Rombines Dental Clinic</title>
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+  <style>
+    .demo-roles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+    }
+    .btn-role-demo {
+      padding: 0.45rem 0.65rem;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+      transition: all 0.18s;
+      text-align: left;
+    }
+    .btn-role-demo:hover {
+      background: var(--secondary-soft);
+      border-color: var(--secondary);
+    }
+    .btn-role-demo span {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: normal;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="auth-page">
+  <header class="site-header" role="banner">
+    <div class="page-width header-inner">
+      <a class="brand" href="/" aria-label="Rombines Dental Clinic home">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span class="brand-name">Rombines Dental Clinic</span>
+      </a>
+      <div class="nav-actions">
+        <span style="font-size: 0.84rem; color: var(--muted);">Need an account?</span>
+        <a href="{% url 'signup' %}" class="nav-action signup">Create Account</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div class="auth-container">
+      <div class="auth-card">
+        <div class="auth-header">
+          <h1 class="auth-title">Role-Based System Login</h1>
+          <p class="auth-subtitle">Sign in with your authorized credentials to access your specific portal.</p>
+        </div>
+
+        {% if debug_mode %}
+        <!-- Role Demonstration Fast Selector (Developer/Debug Mode Only) -->
+        <div class="demo-banner">
+          <div class="demo-banner-content">
+            <strong>Quick Role Demonstration</strong>
+            <span style="font-size: 0.76rem; color: var(--muted);">Click any role below to prefill demo credentials:</span>
+          </div>
+          <div class="demo-roles-grid">
+            <button type="button" class="btn-role-demo" onclick="fillDemo('admin@rombines.dental', 'AdminPass!2026')">
+              🛡️ Admin
+              <span>admin@rombines.dental</span>
+            </button>
+            <button type="button" class="btn-role-demo" onclick="fillDemo('dentist@rombines.dental', 'DentistPass!2026')">
+              🩺 Dentist
+              <span>dentist@rombines.dental</span>
+            </button>
+            <button type="button" class="btn-role-demo" onclick="fillDemo('secretary@rombines.dental', 'StaffPass!2026')">
+              📋 Staff / Secretary
+              <span>secretary@rombines.dental</span>
+            </button>
+            <button type="button" class="btn-role-demo" onclick="fillDemo('patient@rombines.com', 'PatientPass!2026')">
+              👤 Patient
+              <span>patient@rombines.com</span>
+            </button>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Django Login Form -->
+        <form method="POST" action="{% url 'login' %}" class="auth-form" id="signin-form">
+          {% csrf_token %}
+          {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+
+          {% if messages %}
+            {% for message in messages %}
+              <div class="form-alert show error" style="margin-bottom: 1rem;">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+
+          <div class="form-group">
+            <label for="signin-identifier">Email address or username</label>
+            <div class="input-wrapper">
+              <input id="signin-identifier" name="identifier" type="text" autocomplete="username" required placeholder="e.g. admin@rombines.dental">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="signin-password">Password</label>
+            <div class="input-wrapper">
+              <input id="signin-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+              <button type="button" class="toggle-password" id="toggle-pwd" aria-label="Show or hide password">
+                <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row-utility" style="display: flex; justify-content: space-between; align-items: center;">
+            <label class="checkbox-label">
+              <input type="checkbox" id="remember-me" name="rememberMe" checked>
+              <span>Keep me signed in</span>
+            </label>
+            <a href="{% url 'password_reset' %}" id="forgot-password-link" style="font-size: 0.82rem; color: var(--secondary); text-decoration: underline;">Forgot password?</a>
+          </div>
+
+          <button type="submit" id="btn-submit" class="btn btn-primary btn-auth-submit" style="width: 100%; margin-top: 0.5rem;">
+            Sign In to Portal
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          Are you a patient without an account? <a href="{% url 'signup' %}">Register here</a>.
+        </div>
+      </div>
+
+      <a href="/" class="auth-back-link">
+        <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Return to clinic website
+      </a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) window.lucide.createIcons();
+
+      const toggleBtn = document.getElementById("toggle-pwd");
+      const pwdInput = document.getElementById("signin-password");
+      if (toggleBtn && pwdInput) {
+        toggleBtn.addEventListener("click", () => {
+          const isPassword = pwdInput.type === "password";
+          pwdInput.type = isPassword ? "text" : "password";
+          toggleBtn.innerHTML = isPassword
+            ? '<i data-lucide="eye-off" style="width: 18px; height: 18px;"></i>'
+            : '<i data-lucide="eye" style="width: 18px; height: 18px;"></i>';
+          if (window.lucide) window.lucide.createIcons();
+        });
+      }
+
+      const forgotLink = document.getElementById("forgot-password-link");
+      const identifierInput = document.getElementById("signin-identifier");
+      if (forgotLink && identifierInput) {
+        forgotLink.addEventListener("click", (e) => {
+          const val = identifierInput.value.trim();
+          if (val && val.includes("@")) {
+            e.preventDefault();
+            window.location.href = `{% url 'password_reset' %}?email=${encodeURIComponent(val)}`;
+          }
+        });
+      }
+    });
+
+    function fillDemo(email, pwd) {
+      document.getElementById("signin-identifier").value = email;
+      document.getElementById("signin-password").value = pwd;
+      document.getElementById("signin-identifier").focus();
+    }
+  </script>
+</body>
+</html>

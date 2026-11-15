@@ -1,0 +1,19 @@
+$kind: http-request
+name: '05 Patient cannot confirm own appointment'
+method: POST
+url: '{{base_url}}/appointments/{{appointment_id}}/status/'
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    { "status": "CONFIRMED" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('403 Forbidden (role restriction enforced)', () => pm.response.to.have.status(403));

@@ -1,0 +1,936 @@
+/**
+ * Rombines Dental Clinic - Interactive Walkthrough & Guided Tour
+ * Professional animated onboarding and contextual interface tour.
+ * Design Tokens: Primary Navy (#102c3e), Secondary Sage (#3e7774),
+ * Accent Coral (#c96d62), Mint Soft (#e7f0ec), Warm Surface (#fffdf8).
+ */
+
+/* ==========================================================================
+   1. OVERLAY & SPOTLIGHT
+   ========================================================================== */
+
+#rombines-walkthrough-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 99990;
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s;
+}
+
+#rombines-walkthrough-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+#rombines-walkthrough-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#rombines-walkthrough-mask-rect {
+  transition: x 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              y 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              rx 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Glowing Spotlight Halo Box */
+#rombines-walkthrough-spotlight {
+  position: fixed;
+  pointer-events: none;
+  z-index: 99992;
+  border-radius: 12px;
+  border: 2px solid var(--accent, #c96d62);
+  box-shadow: 0 0 0 4px rgba(201, 109, 98, 0.25),
+              0 0 35px rgba(201, 109, 98, 0.4),
+              inset 0 0 15px rgba(62, 119, 116, 0.15);
+  transition: top 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              left 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.3s;
+  animation: wtSpotlightPulse 2.4s ease-in-out infinite;
+  opacity: 0;
+}
+
+#rombines-walkthrough-spotlight.visible {
+  opacity: 1;
+}
+
+@keyframes wtSpotlightPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(201, 109, 98, 0.3),
+                0 0 25px rgba(201, 109, 98, 0.35),
+                inset 0 0 15px rgba(62, 119, 116, 0.1);
+    border-color: #c96d62;
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(201, 109, 98, 0.15),
+                0 0 45px rgba(201, 109, 98, 0.6),
+                inset 0 0 22px rgba(62, 119, 116, 0.25);
+    border-color: #e07a6f;
+  }
+}
+
+/* ==========================================================================
+   2. ANIMATED DIRECTIONAL POINTER
+   ========================================================================== */
+
+#rombines-walkthrough-pointer {
+  position: fixed;
+  z-index: 99994;
+  pointer-events: none;
+  width: 48px;
+  height: 48px;
+  opacity: 0;
+  transition: top 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              left 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.25s,
+              transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: drop-shadow(0 4px 10px rgba(16, 44, 62, 0.35));
+}
+
+#rombines-walkthrough-pointer.visible {
+  opacity: 1;
+}
+
+#rombines-walkthrough-pointer svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--accent, #c96d62);
+  animation: wtPointerBob 1.6s ease-in-out infinite;
+}
+
+@keyframes wtPointerBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* ==========================================================================
+   3. CONTEXTUAL TOOLTIP CARD
+   ========================================================================== */
+
+#rombines-walkthrough-tooltip {
+  position: fixed;
+  z-index: 99996;
+  max-width: 420px;
+  width: calc(100vw - 2.5rem);
+  background: var(--surface, #fffdf8);
+  border-radius: 16px;
+  border: 1px solid rgba(16, 44, 62, 0.12);
+  box-shadow: 0 20px 48px rgba(16, 44, 62, 0.22),
+              0 4px 16px rgba(16, 44, 62, 0.08);
+  color: var(--text, #163140);
+  font-family: var(--font-sans, "Libre Franklin", system-ui, sans-serif);
+  padding: 1.4rem 1.5rem 1.25rem;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px) scale(0.97);
+  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              top 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              left 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0.35s;
+}
+
+#rombines-walkthrough-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+/* Tooltip Header */
+.wt-tooltip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.wt-badge-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.wt-step-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.22rem 0.55rem;
+  border-radius: 9999px;
+  background: var(--secondary-soft, #e7f0ec);
+  color: var(--secondary, #3e7774);
+  border: 1px solid rgba(62, 119, 116, 0.2);
+}
+
+.wt-role-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 9999px;
+  background: #fdf5ea;
+  color: #a76824;
+}
+
+.wt-btn-close {
+  background: transparent;
+  border: none;
+  color: var(--muted, #64747a);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.18s;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.wt-btn-close:hover {
+  background: #f0f4f1;
+  color: var(--primary, #102c3e);
+}
+
+/* Progress Bar */
+.wt-progress-track {
+  width: 100%;
+  height: 4px;
+  background: #e9eeeb;
+  border-radius: 9999px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.wt-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--secondary, #3e7774), var(--accent, #c96d62));
+  border-radius: 9999px;
+  width: 0%;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tooltip Title & Body */
+.wt-tooltip-title {
+  font-family: var(--font-serif, "Fraunces", Georgia, serif);
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: var(--primary, #102c3e);
+  margin-bottom: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 1.3;
+}
+
+.wt-title-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--accent, #c96d62);
+  flex-shrink: 0;
+}
+
+.wt-tooltip-body {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #3b5059;
+  margin-bottom: 1rem;
+}
+
+/* Interactive Demo / Guided Action Box */
+.wt-demo-box {
+  background: #f7faf8;
+  border: 1px dashed var(--secondary, #3e7774);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+  font-size: 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.wt-demo-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--secondary, #3e7774);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+}
+
+.wt-demo-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--secondary, #3e7774);
+  animation: wtDotPulse 1.4s infinite;
+}
+
+@keyframes wtDotPulse {
+  0%, 100% { opacity: 0.5; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+.wt-demo-btn {
+  align-self: flex-start;
+  background: var(--secondary, #3e7774);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background 0.18s;
+  margin-top: 0.25rem;
+}
+
+.wt-demo-btn:hover {
+  background: var(--secondary-hover, #2e5957);
+}
+
+/* Tooltip Controls */
+.wt-tooltip-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  border-top: 1px solid rgba(16, 44, 62, 0.08);
+  padding-top: 0.9rem;
+}
+
+.wt-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.wt-btn-skip {
+  background: transparent;
+  border: none;
+  color: var(--muted, #64747a);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  transition: all 0.18s;
+}
+
+.wt-btn-skip:hover {
+  color: var(--primary, #102c3e);
+  background: #f0f4f1;
+}
+
+.wt-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  border: 1px solid transparent;
+  line-height: 1.2;
+}
+
+.wt-btn-prev {
+  background: transparent;
+  border-color: #cbd5cf;
+  color: var(--primary, #102c3e);
+}
+
+.wt-btn-prev:hover:not(:disabled) {
+  background: #f0f4f1;
+  border-color: #9cb3a8;
+}
+
+.wt-btn-prev:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.wt-btn-next {
+  background: linear-gradient(135deg, var(--accent, #c96d62) 0%, #ba584d 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(201, 109, 98, 0.3);
+}
+
+.wt-btn-next:hover {
+  background: linear-gradient(135deg, #d4766b 0%, #a84b40 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(201, 109, 98, 0.4);
+}
+
+.wt-btn-finish {
+  background: linear-gradient(135deg, var(--secondary, #3e7774) 0%, #2e5957 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(62, 119, 116, 0.3);
+}
+
+.wt-btn-finish:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(62, 119, 116, 0.4);
+}
+
+/* Keyboard hint */
+.wt-kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: var(--muted, #64747a);
+  margin-top: 0.6rem;
+  justify-content: center;
+  width: 100%;
+}
+
+.wt-kbd-key {
+  background: #edf1ee;
+  border: 1px solid #d3dcd6;
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+  font-family: monospace;
+  font-size: 0.68rem;
+  color: var(--primary, #102c3e);
+}
+
+/* ==========================================================================
+   4. ANIMATED WELCOME EXPERIENCE MODAL
+   ========================================================================== */
+
+#rombines-welcome-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(16, 44, 62, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s;
+}
+
+#rombines-welcome-modal.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.wt-welcome-card {
+  width: min(640px, 100%);
+  background: var(--surface, #fffdf8);
+  border-radius: 20px;
+  box-shadow: 0 25px 60px rgba(16, 44, 62, 0.35),
+              0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  padding: 2.2rem 2.4rem;
+  transform: scale(0.92) translateY(20px);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+#rombines-welcome-modal.active .wt-welcome-card {
+  transform: scale(1) translateY(0);
+}
+
+/* Decorative background gradient orb */
+.wt-welcome-card::before {
+  content: "";
+  position: absolute;
+  top: -80px;
+  right: -80px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(201, 109, 98, 0.15) 0%, rgba(62, 119, 116, 0.05) 70%, transparent 100%);
+  pointer-events: none;
+}
+
+/* Animated Dental Illustration Showcase */
+.wt-welcome-illustration-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.wt-welcome-art {
+  width: 130px;
+  height: 130px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.wt-art-circle-bg {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--secondary-soft, #e7f0ec) 0%, #d8eae1 100%);
+  border: 2px dashed rgba(62, 119, 116, 0.4);
+  position: absolute;
+  animation: wtRotateSlow 24s linear infinite;
+}
+
+@keyframes wtRotateSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.wt-art-shield {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--primary, #102c3e) 0%, #1e4b65 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 24px rgba(16, 44, 62, 0.25);
+  position: relative;
+  z-index: 2;
+  animation: wtShieldFloat 3s ease-in-out infinite;
+}
+
+@keyframes wtShieldFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.wt-art-orbit-chip {
+  position: absolute;
+  background: #fff;
+  border-radius: 9999px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(16, 44, 62, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  z-index: 3;
+}
+
+.wt-orbit-1 {
+  top: 6px;
+  right: -12px;
+  color: var(--accent, #c96d62);
+  border: 1px solid rgba(201, 109, 98, 0.25);
+  animation: wtFloatChip1 3.4s ease-in-out infinite;
+}
+
+.wt-orbit-2 {
+  bottom: 8px;
+  left: -14px;
+  color: var(--secondary, #3e7774);
+  border: 1px solid rgba(62, 119, 116, 0.25);
+  animation: wtFloatChip2 3.8s ease-in-out infinite;
+}
+
+@keyframes wtFloatChip1 {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.04); }
+}
+@keyframes wtFloatChip2 {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(4px) scale(1.04); }
+}
+
+.wt-welcome-header {
+  text-align: center;
+  margin-bottom: 1.4rem;
+}
+
+.wt-welcome-tag {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent, #c96d62);
+  margin-bottom: 0.35rem;
+  display: inline-block;
+}
+
+.wt-welcome-title {
+  font-family: var(--font-serif, "Fraunces", Georgia, serif);
+  font-size: 1.65rem;
+  color: var(--primary, #102c3e);
+  margin-bottom: 0.45rem;
+  line-height: 1.25;
+}
+
+.wt-welcome-subtitle {
+  font-size: 0.92rem;
+  color: #4b626e;
+  max-width: 480px;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+
+/* Feature Preview Grid */
+.wt-welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.6rem;
+}
+
+.wt-feature-pill {
+  background: #f7faf8;
+  border: 1px solid #dce5df;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.wt-feature-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--secondary, #3e7774);
+  background: #fff;
+}
+
+.wt-feat-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  background: var(--secondary-soft, #e7f0ec);
+  color: var(--secondary, #3e7774);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.wt-feat-text strong {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--primary, #102c3e);
+  margin-bottom: 0.15rem;
+}
+
+.wt-feat-text p {
+  font-size: 0.76rem;
+  color: var(--muted, #64747a);
+  line-height: 1.35;
+  margin: 0;
+}
+
+/* Welcome Actions */
+.wt-welcome-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.wt-btn-row {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.wt-btn-lg {
+  padding: 0.75rem 1.4rem;
+  font-size: 0.95rem;
+  border-radius: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+
+.wt-btn-start {
+  background: linear-gradient(135deg, var(--accent, #c96d62) 0%, #b85b50 100%);
+  color: #fff;
+  flex: 1 1 200px;
+  box-shadow: 0 6px 18px rgba(201, 109, 98, 0.35);
+}
+
+.wt-btn-start:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(201, 109, 98, 0.45);
+}
+
+.wt-btn-demo {
+  background: #fff;
+  border-color: #cbd5cf;
+  color: var(--primary, #102c3e);
+  flex: 1 1 170px;
+}
+
+.wt-btn-demo:hover {
+  background: #f0f4f1;
+  border-color: var(--secondary, #3e7774);
+}
+
+.wt-welcome-dismiss-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--muted, #64747a);
+  padding-top: 0.5rem;
+  border-top: 1px solid #edf1ee;
+}
+
+.wt-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.wt-btn-skip-text {
+  background: transparent;
+  border: none;
+  color: var(--muted, #64747a);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  transition: color 0.18s;
+}
+
+.wt-btn-skip-text:hover {
+  color: var(--primary, #102c3e);
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   5. COMPLETION CELEBRATION MODAL
+   ========================================================================== */
+
+#rombines-complete-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(16, 44, 62, 0.72);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s;
+}
+
+#rombines-complete-modal.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.wt-complete-card {
+  width: min(520px, 100%);
+  background: var(--surface, #fffdf8);
+  border-radius: 20px;
+  box-shadow: 0 25px 60px rgba(16, 44, 62, 0.35);
+  padding: 2.2rem 2.4rem;
+  text-align: center;
+  transform: scale(0.92) translateY(20px);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#rombines-complete-modal.active .wt-complete-card {
+  transform: scale(1) translateY(0);
+}
+
+.wt-complete-icon-wrap {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #e7f4ed 0%, #c9e8d7 100%);
+  color: var(--success, #26745d);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 1.25rem;
+  box-shadow: 0 10px 24px rgba(38, 116, 93, 0.2);
+  animation: wtPopIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes wtPopIn {
+  from { transform: scale(0.5); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.wt-complete-title {
+  font-family: var(--font-serif, "Fraunces", Georgia, serif);
+  font-size: 1.6rem;
+  color: var(--primary, #102c3e);
+  margin-bottom: 0.5rem;
+}
+
+.wt-complete-copy {
+  font-size: 0.92rem;
+  color: #4b626e;
+  line-height: 1.55;
+  margin-bottom: 1.6rem;
+}
+
+/* ==========================================================================
+   6. HEADER REPLAY TRIGGER BUTTON
+   ========================================================================== */
+
+.btn-walkthrough-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  background: var(--secondary-soft, #e7f0ec);
+  border: 1px solid rgba(62, 119, 116, 0.3);
+  color: var(--secondary, #3e7774);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-walkthrough-header:hover {
+  background: var(--secondary, #3e7774);
+  color: #fff;
+  border-color: var(--secondary);
+  box-shadow: 0 4px 12px rgba(62, 119, 116, 0.25);
+  transform: translateY(-1px);
+}
+
+.btn-walkthrough-header i,
+.btn-walkthrough-header svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Pulse badge on trigger for first-timers */
+.btn-walkthrough-header.has-pulse {
+  position: relative;
+}
+
+.btn-walkthrough-header.has-pulse::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent, #c96d62);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  animation: wtTriggerDotPulse 1.8s infinite;
+}
+
+@keyframes wtTriggerDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.7; }
+}
+
+/* ==========================================================================
+   7. RESPONSIVE DESIGN (TABLETS & MOBILE <= 640px)
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  #rombines-walkthrough-tooltip {
+    left: 1rem !important;
+    right: 1rem !important;
+    bottom: 1rem !important;
+    top: auto !important;
+    width: calc(100vw - 2rem) !important;
+    max-width: none !important;
+    border-radius: 16px;
+    padding: 1.2rem 1.25rem 1rem;
+    box-shadow: 0 -10px 30px rgba(16, 44, 62, 0.25);
+  }
+
+  #rombines-walkthrough-pointer {
+    display: none !important; /* Avoid cluttering cramped mobile screens */
+  }
+
+  .wt-welcome-card,
+  .wt-complete-card {
+    padding: 1.6rem 1.25rem;
+    border-radius: 16px;
+  }
+
+  .wt-welcome-grid {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  .wt-welcome-title {
+    font-size: 1.35rem;
+  }
+
+  .wt-btn-row {
+    flex-direction: column;
+  }
+
+  .wt-btn-start,
+  .wt-btn-demo {
+    width: 100%;
+  }
+
+  .btn-walkthrough-header span {
+    display: none; /* Icon-only on very compact mobile viewports */
+  }
+}
+
+/* ==========================================================================
+   8. ACCESSIBILITY & REDUCED MOTION PREFERENCE
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  #rombines-walkthrough-overlay,
+  #rombines-walkthrough-tooltip,
+  #rombines-welcome-modal,
+  #rombines-complete-modal,
+  .wt-welcome-card,
+  .wt-complete-card,
+  #rombines-walkthrough-spotlight,
+  #rombines-walkthrough-pointer {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .wt-art-circle-bg,
+  .wt-art-shield,
+  .wt-art-orbit-chip,
+  .wt-demo-pulse {
+    animation: none !important;
+  }
+}

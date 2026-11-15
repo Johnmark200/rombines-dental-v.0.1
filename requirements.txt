@@ -1,0 +1,23 @@
+# ==============================================================================
+# Rombines Dental Clinic - Backend Dependencies
+# ==============================================================================
+
+# Core Django Framework & Environment Configuration
+Django>=4.2,<5.0
+django-environ>=0.11.2
+dj-database-url>=2.1.0
+
+# Database Drivers & Image Processing
+psycopg>=3.1.0
+psycopg-binary>=3.1.0
+Pillow>=10.0.0
+
+# Production WSGI Server, Static Assets & Content Sanitization
+gunicorn>=21.2.0
+whitenoise>=6.6.0
+bleach>=6.0.0
+django-summernote>=0.8.20.0
+
+# Legacy / Standalone RBAC Runner (server/)
+flask>=3.0
+bcrypt>=4.0

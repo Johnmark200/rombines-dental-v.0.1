@@ -1,0 +1,342 @@
+import json
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse, HttpResponseForbidden
+from django.shortcuts import render, get_object_or_404, redirect
+from django.views.decorators.http import require_POST
+from django.db.models import Q
+from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from .models import DentalRecord
+from accounts.models import User
+from accounts.decorators import dentist_required, role_required
+from audit.models import log_activity
+from appointments.models import Appointment
+from inventory.models import SupplyConsumption
+from inventory.services import (
+    record_dental_treatment_supplies,
+    reverse_dental_treatment_supplies,
+    InsufficientStockError,
+    DuplicateSubmissionError
+)
+
+
+@login_required
+def list_records(request):
+    """
+    List dental records and patient dental transactions:
+    - Patient: only own viewable clinical records
+    - Dentist: all clinic patient dental transactions (with option to filter 'my')
+    - Staff & Admin: all clinic patient dental transactions for coordination & record keeping
+    """
+    user = request.user
+    query = request.GET.get('q', '').strip()
+    filter_mode = request.GET.get('filter', '').strip()
+
+    if user.is_patient:
+        records = DentalRecord.objects.filter(patient=user, patient_viewable=True)
+    elif user.is_dentist:
+        if filter_mode == 'my':
+            records = DentalRecord.objects.filter(dentist=user)
+        else:
+            records = DentalRecord.objects.all()
+    else:  # Staff or Admin
+        records = DentalRecord.objects.all()
+
+    records = records.select_related('patient', 'dentist')
+
+    if query:
+        records = records.filter(
+            Q(patient__first_name__icontains=query) |
+            Q(patient__last_name__icontains=query) |
+            Q(patient__email__icontains=query) |
+            Q(title__icontains=query) |
+            Q(tooth_number__icontains=query) |
+            Q(clinical_notes__icontains=query) |
+            Q(treatment_plan__icontains=query) |
+            Q(dentist__first_name__icontains=query) |
+            Q(dentist__last_name__icontains=query)
+        )
+
+    return render(request, 'dental_records/list.html', {
+        'records': records,
+        'query': query,
+        'filter_mode': filter_mode
+    })
+
+
+@login_required
+def view_record_detail(request, record_id):
+    record = get_object_or_404(
+        DentalRecord.objects.select_related('patient', 'dentist', 'appointment'),
+        id=record_id
+    )
+    user = request.user
+
+    # Object-level authorization check: IDOR protection for patients
+    if user.is_patient and (record.patient != user or not record.patient_viewable):
+        return HttpResponseForbidden("Access Denied: You cannot view another patient's medical records.")
+
+    consumptions = record.supply_consumptions.select_related('item', 'recorded_by').all()
+    transactions = record.inventory_transactions.select_related('item', 'performed_by').all()
+
+    return render(request, 'dental_records/detail.html', {
+        'record': record,
+        'consumptions': consumptions,
+        'transactions': transactions,
+    })
+
+
+@dentist_required
+@require_POST
+def create_record(request):
+    """
+    Only licensed dentists can author clinical records.
+    Validates that dentist is currently on duty.
+    Option B Integration: processes consumed dental supplies and automatically deducts from inventory.
+    """
+    if not request.user.is_on_duty and not request.user.is_admin:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'You are currently OFF DUTY. Please set your status to On Duty before recording clinical procedures.'
+        }, status=400)
+
+    try:
+        data = json.loads(request.body)
+    except Exception:
+        data = request.POST
+
+    patient_id = data.get('patient_id')
+    appointment_id = data.get('appointment_id')
+    title = data.get('title', '').strip()
+    record_type = data.get('record_type', 'consultation')
+    tooth_number = data.get('tooth_number', '').strip()
+    clinical_notes = data.get('clinical_notes', '').strip()
+    treatment_plan = data.get('treatment_plan', '').strip()
+    patient_viewable = data.get('patient_viewable', True)
+    supplies_data = data.get('supplies', [])
+    idempotency_key = str(data.get('idempotency_key', '')).strip() or None
+
+    if not patient_id or not title or not clinical_notes:
+        return JsonResponse({'status': 'error', 'message': 'Patient, title, and clinical notes are required.'}, status=400)
+
+    patient_user = get_object_or_404(User, id=patient_id, role=User.ROLE_PATIENT)
+    appointment = None
+    if appointment_id:
+        appointment = Appointment.objects.filter(id=appointment_id, patient=patient_user).first()
+        if not appointment:
+            return JsonResponse({'status': 'error', 'message': 'Specified appointment does not belong to this patient.'}, status=400)
+    if not appointment:
+        appointment = Appointment.objects.filter(
+            patient=patient_user,
+            dentist=request.user,
+            status__in=[Appointment.STATUS_CONFIRMED, Appointment.STATUS_SERVING, Appointment.STATUS_VERIFIED, Appointment.STATUS_PENDING]
+        ).first()
+
+    # Pre-creation Idempotency Guard: prevent duplicate record authoring on form resubmit
+    if idempotency_key:
+        existing_consumption = SupplyConsumption.objects.filter(
+            idempotency_key=idempotency_key,
+            dental_record__patient=patient_user
+        ).select_related('dental_record').first()
+        if existing_consumption:
+            rec = existing_consumption.dental_record
+            return JsonResponse({
+                'status': 'ok',
+                'message': f"Record '{rec.title}' has already been processed.",
+                'patient_id': patient_user.id,
+                'appointment_id': rec.appointment_id,
+                'record': {
+                    'id': rec.id,
+                    'title': rec.title,
+                    'type': rec.get_record_type_display(),
+                    'patient': patient_user.get_full_name() or patient_user.email,
+                    'tooth': rec.tooth_number or 'General',
+                    'notes': rec.clinical_notes,
+                    'patient_viewable': rec.patient_viewable,
+                    'supplies_consumed': rec.supply_consumptions.count(),
+                    'created_at': rec.created_at.strftime('%b %d, %Y')
+                }
+            })
+
+    try:
+        with transaction.atomic():
+            record = DentalRecord.objects.create(
+                patient=patient_user,
+                dentist=request.user,
+                appointment=appointment,
+                title=title,
+                record_type=record_type,
+                tooth_number=tooth_number,
+                clinical_notes=clinical_notes,
+                treatment_plan=treatment_plan,
+                patient_viewable=bool(patient_viewable),
+                status=DentalRecord.STATUS_COMPLETED
+            )
+
+            # Deduct supplies if provided (Option B or customized usage)
+            consumptions = record_dental_treatment_supplies(
+                dental_record=record,
+                supplies_list=supplies_data,
+                user=request.user,
+                idempotency_key=idempotency_key,
+                request=request
+            )
+
+            # If linked to appointment, set appointment completed
+            if appointment and appointment.status != Appointment.STATUS_COMPLETED:
+                appointment.status = Appointment.STATUS_COMPLETED
+                appointment.completed_at = timezone.now()
+                appointment.save(update_fields=['status', 'completed_at', 'updated_at'])
+
+            log_activity(
+                'CREATE_CLINICAL_RECORD',
+                user=request.user,
+                entity_type='DentalRecord',
+                entity_id=str(record.id),
+                details=f"Dentist authored record '{title}' for patient {patient_user.email} (Supplies consumed: {len(consumptions)})",
+                request=request
+            )
+
+    except InsufficientStockError as e:
+        return JsonResponse({
+            'status': 'error',
+            'error_type': 'INSUFFICIENT_STOCK',
+            'message': str(e),
+            'item_name': e.item_name,
+            'requested': e.requested,
+            'available': e.available
+        }, status=400)
+    except ValidationError as e:
+        return JsonResponse({'status': 'error', 'message': str(e.message if hasattr(e, 'message') else e)}, status=400)
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': f"Failed to save record: {str(e)}"}, status=400)
+
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Clinical record '{record.title}' created and inventory updated successfully.",
+        'patient_id': patient_user.id,
+        'appointment_id': appointment.id if appointment else None,
+        'record': {
+            'id': record.id,
+            'title': record.title,
+            'type': record.get_record_type_display(),
+            'patient': patient_user.get_full_name() or patient_user.email,
+            'tooth': record.tooth_number or 'General',
+            'notes': record.clinical_notes,
+            'patient_viewable': record.patient_viewable,
+            'supplies_consumed': len(consumptions),
+            'created_at': record.created_at.strftime('%b %d, %Y')
+        }
+    })
+
+
+@dentist_required
+@require_POST
+def update_record(request, record_id):
+    """
+    Allows dentist to update treatment findings or plan.
+    If status transitions to Cancelled, automatically reverses inventory deductions.
+    """
+    record = get_object_or_404(DentalRecord, id=record_id)
+    if not request.user.is_admin and record.dentist != request.user:
+        return JsonResponse({'status': 'error', 'message': 'You can only edit records you authored.'}, status=403)
+
+    try:
+        data = json.loads(request.body)
+    except Exception:
+        data = request.POST
+
+    title = data.get('title', record.title).strip()
+    tooth_number = data.get('tooth_number', record.tooth_number).strip()
+    clinical_notes = data.get('clinical_notes', record.clinical_notes).strip()
+    treatment_plan = data.get('treatment_plan', record.treatment_plan).strip()
+    patient_viewable = data.get('patient_viewable', record.patient_viewable)
+    new_status = (data.get('status') or record.status).strip().lower()
+    valid_statuses = [choice[0] for choice in DentalRecord.STATUS_CHOICES]
+    if new_status not in valid_statuses:
+        return JsonResponse({'status': 'error', 'message': f'Invalid status: {new_status}'}, status=400)
+
+    if not title or not clinical_notes:
+        return JsonResponse({'status': 'error', 'message': 'Title and clinical notes cannot be empty.'}, status=400)
+
+    was_cancelled = (record.status != DentalRecord.STATUS_CANCELLED and new_status == DentalRecord.STATUS_CANCELLED)
+
+    with transaction.atomic():
+        record.title = title
+        record.tooth_number = tooth_number
+        record.clinical_notes = clinical_notes
+        record.treatment_plan = treatment_plan
+        record.patient_viewable = bool(patient_viewable)
+        record.status = new_status
+        record.save()
+
+        reversed_count = 0
+        if was_cancelled:
+            reversed_count = reverse_dental_treatment_supplies(
+                record,
+                user=request.user,
+                reason="Treatment record marked as cancelled",
+                request=request
+            )
+
+        log_activity(
+            'UPDATE_CLINICAL_RECORD',
+            user=request.user,
+            entity_type='DentalRecord',
+            entity_id=str(record.id),
+            details=f"Updated record '{record.title}' (Status: {record.status})",
+            request=request
+        )
+
+    msg = f"Clinical record '{record.title}' updated successfully."
+    if was_cancelled:
+        msg += f" {reversed_count} supply items restored to inventory."
+
+    return JsonResponse({
+        'status': 'ok',
+        'message': msg,
+        'record': {
+            'id': record.id,
+            'title': record.title,
+            'status': record.status,
+            'patient_viewable': record.patient_viewable
+        }
+    })
+
+
+@dentist_required
+@require_POST
+def cancel_record(request, record_id):
+    """
+    Explicitly cancel a treatment record and return consumed supplies back to inventory stock.
+    """
+    record = get_object_or_404(DentalRecord, id=record_id)
+    if not request.user.is_admin and record.dentist != request.user:
+        return JsonResponse({'status': 'error', 'message': 'You can only cancel records you authored.'}, status=403)
+
+    try:
+        data = json.loads(request.body)
+    except Exception:
+        data = request.POST
+
+    reason = data.get('reason', 'Cancelled by attending dentist').strip()
+
+    with transaction.atomic():
+        record.status = DentalRecord.STATUS_CANCELLED
+        record.save(update_fields=['status', 'updated_at'])
+
+        reversed_count = reverse_dental_treatment_supplies(
+            record,
+            user=request.user,
+            reason=reason,
+            request=request
+        )
+
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Record #{record.id} cancelled. Restored {reversed_count} supply items to clinic inventory.",
+        'record_id': record.id,
+        'status': record.status
+    })

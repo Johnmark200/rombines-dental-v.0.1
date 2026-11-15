@@ -1,0 +1,20 @@
+$kind: http-request
+name: '03 Patient feed'
+method: GET
+url: '{{base_url}}/appointments/api/patient-live-updates/'
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Accept
+    value: application/json
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const j = pm.response.json();
+      pm.test('has stats and appointments array', () => {
+        pm.expect(j.stats).to.have.property('records_count');
+        pm.expect(j.appointments).to.be.an('array');
+      });

@@ -1,0 +1,245 @@
+{% extends 'superadmin/base.html' %}
+
+{% block title %}Clinic Tasks{% endblock %}
+{% block page_title %}Clinic Tasks & Directive Supervision{% endblock %}
+
+{% block header_actions %}
+  <button type="button" class="btn btn-primary btn-sm" onclick="openModal('createTaskModal')">
+    <i data-lucide="plus"></i>
+    <span>Create Directive</span>
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- Summary Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Pending Directives</div>
+      <div class="stat-value" style="color:var(--warning);">{{ pending_count }}</div>
+      <div class="stat-sub">Awaiting Action</div>
+    </div>
+    <div class="stat-icon coral">
+      <i data-lucide="clock"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">In Progress</div>
+      <div class="stat-value" style="color:var(--secondary);">{{ in_progress_count }}</div>
+      <div class="stat-sub">Actively Being Worked</div>
+    </div>
+    <div class="stat-icon teal">
+      <i data-lucide="activity"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Completed</div>
+      <div class="stat-value" style="color:var(--success);">{{ completed_count }}</div>
+      <div class="stat-sub">Archived & Finished</div>
+    </div>
+    <div class="stat-icon green">
+      <i data-lucide="check-circle-2"></i>
+    </div>
+  </div>
+</div>
+
+<!-- Task Filter Controls -->
+<div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1.25rem;">
+  <a href="{% url 'superadmin_tasks' %}" class="btn btn-sm {% if not current_status and not current_type and not current_priority %}btn-primary{% else %}btn-outline{% endif %}">
+    All Tasks
+  </a>
+  <a href="{% url 'superadmin_tasks' %}?status=PENDING" class="btn btn-sm {% if current_status == 'PENDING' %}btn-primary{% else %}btn-outline{% endif %}">
+    Pending
+  </a>
+  <a href="{% url 'superadmin_tasks' %}?status=IN_PROGRESS" class="btn btn-sm {% if current_status == 'IN_PROGRESS' %}btn-primary{% else %}btn-outline{% endif %}">
+    In Progress
+  </a>
+  <a href="{% url 'superadmin_tasks' %}?status=COMPLETED" class="btn btn-sm {% if current_status == 'COMPLETED' %}btn-primary{% else %}btn-outline{% endif %}">
+    Completed
+  </a>
+  <span style="border-left:1px solid var(--border); margin:0 0.25rem;"></span>
+  <a href="{% url 'superadmin_tasks' %}?type=STAFF" class="btn btn-sm {% if current_type == 'STAFF' %}btn-secondary{% else %}btn-outline{% endif %}">
+    Staff Duties
+  </a>
+  <a href="{% url 'superadmin_tasks' %}?type=DENTIST" class="btn btn-sm {% if current_type == 'DENTIST' %}btn-secondary{% else %}btn-outline{% endif %}">
+    Dentist Tasks
+  </a>
+</div>
+
+<!-- Tasks Table Card -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <i data-lucide="check-square"></i>
+      <span>Clinic Operational Tasks & Directives</span>
+    </h2>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Directive / Task</th>
+            <th>Type</th>
+            <th>Assigned To</th>
+            <th>Priority</th>
+            <th>Due Date</th>
+            <th>Status</th>
+            <th style="text-align:right;">Update Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for task in tasks %}
+          <tr>
+            <td style="max-width:320px;">
+              <div style="font-weight:600; color:var(--primary);">{{ task.title }}</div>
+              {% if task.description %}
+                <div style="font-size:0.78rem; color:var(--muted); line-height:1.35; margin-top:0.2rem;">
+                  {{ task.description }}
+                </div>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge badge-secondary">{{ task.get_task_type_display }}</span>
+            </td>
+            <td>
+              {% if task.assigned_to %}
+                <div style="display:flex; align-items:center; gap:0.4rem;">
+                  <i data-lucide="{% if task.assigned_to.is_dentist %}stethoscope{% else %}user{% endif %}" style="width:14px; height:14px; color:var(--secondary);"></i>
+                  <span style="font-weight:600;">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</span>
+                </div>
+                <div style="font-size:0.72rem; color:var(--muted);">{{ task.assigned_to.get_role_display }}</div>
+              {% else %}
+                <span style="color:var(--muted); font-size:0.8rem;">Unassigned</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if task.priority == 'URGENT' %}
+                <span class="badge badge-danger"><i data-lucide="alert-octagon" style="width:11px; height:11px;"></i> Urgent</span>
+              {% elif task.priority == 'HIGH' %}
+                <span class="badge badge-warning"><i data-lucide="alert-triangle" style="width:11px; height:11px;"></i> High</span>
+              {% elif task.priority == 'MEDIUM' %}
+                <span class="badge badge-info">Medium</span>
+              {% else %}
+                <span class="badge badge-secondary">Low</span>
+              {% endif %}
+            </td>
+            <td style="font-size:0.82rem; color:var(--muted);">
+              {{ task.due_date|default:"None set" }}
+            </td>
+            <td>
+              {% if task.status == 'PENDING' %}
+                <span class="badge badge-warning">Pending</span>
+              {% elif task.status == 'IN_PROGRESS' %}
+                <span class="badge badge-info">In Progress</span>
+              {% elif task.status == 'COMPLETED' %}
+                <span class="badge badge-success">Completed</span>
+              {% else %}
+                <span class="badge badge-secondary">Cancelled</span>
+              {% endif %}
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <form method="POST" action="{% url 'superadmin_update_task_status' task.id %}" style="display:inline-flex; gap:0.25rem;">
+                {% csrf_token %}
+                {% if task.status != 'COMPLETED' %}
+                  {% if task.status == 'PENDING' %}
+                    <button type="submit" name="status" value="IN_PROGRESS" class="btn btn-sm btn-outline" title="Set In Progress">
+                      <i data-lucide="play"></i> Start
+                    </button>
+                  {% endif %}
+                  <button type="submit" name="status" value="COMPLETED" class="btn btn-sm btn-secondary" title="Mark Completed">
+                    <i data-lucide="check"></i> Done
+                  </button>
+                {% else %}
+                  <button type="submit" name="status" value="PENDING" class="btn btn-sm btn-outline" title="Reopen Task">
+                    <i data-lucide="rotate-ccw"></i> Reopen
+                  </button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" style="text-align:center; padding:3rem; color:var(--muted);">
+              No tasks found. Click "Create Directive" above to assign a task to staff or dentists.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Create Task Modal -->
+<div class="modal-overlay" id="createTaskModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 class="modal-title">Create Clinic Directive</h3>
+      <button type="button" class="modal-close" onclick="closeModal('createTaskModal')">&times;</button>
+    </div>
+    <form method="POST" action="{% url 'superadmin_create_task' %}">
+      {% csrf_token %}
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Directive Title *</label>
+          <input type="text" name="title" class="form-control" required placeholder="e.g. Sterilize dental instrument trays / Update stock logs">
+        </div>
+
+        <div class="form-group">
+          <label>Description & Instructions</label>
+          <textarea name="description" class="form-control" rows="3" placeholder="Provide detailed operational instructions..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Task Type</label>
+            <select name="task_type" class="form-control">
+              <option value="STAFF">Staff Duty</option>
+              <option value="DENTIST">Dentist Assignment</option>
+              <option value="GENERAL" selected>General Clinic Operation</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Priority</label>
+            <select name="priority" class="form-control">
+              <option value="LOW">Low</option>
+              <option value="MEDIUM" selected>Medium</option>
+              <option value="HIGH">High</option>
+              <option value="URGENT">Urgent</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Assign To (Staff or Dentist)</label>
+            <select name="assigned_to" class="form-control">
+              <option value="">-- Unassigned --</option>
+              {% for u in eligible_assignees %}
+              <option value="{{ u.id }}">
+                {% if u.is_dentist %}Dr. {% endif %}{{ u.get_full_name|default:u.username }} ({{ u.get_role_display }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Due Date</label>
+            <input type="date" name="due_date" class="form-control">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('createTaskModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Directive</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

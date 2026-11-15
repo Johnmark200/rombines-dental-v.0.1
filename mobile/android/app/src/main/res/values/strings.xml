@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rombines Dental Clinic</string>
+    <string name="title_activity_main">Rombines Dental Clinic</string>
+    <string name="package_name">com.rombines.dental</string>
+    <string name="custom_url_scheme">com.rombines.dental</string>
+</resources>

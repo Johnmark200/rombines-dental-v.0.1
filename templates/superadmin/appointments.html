@@ -1,0 +1,168 @@
+{% extends 'superadmin/base.html' %}
+
+{% block title %}Appointments Oversight{% endblock %}
+{% block page_title %}Clinic Appointments Oversight{% endblock %}
+
+{% block header_actions %}
+  <a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline btn-sm">
+    <i data-lucide="arrow-left"></i>
+    <span>Dashboard</span>
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Stats Summary -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Total Appointments</div>
+      <div class="stat-value">{{ total_count }}</div>
+      <div class="stat-sub">Lifetime Bookings</div>
+    </div>
+    <div class="stat-icon blue">
+      <i data-lucide="calendar"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Pending Approval</div>
+      <div class="stat-value" {% if pending_count > 0 %}style="color:var(--warning);"{% endif %}>{{ pending_count }}</div>
+      <div class="stat-sub">Awaiting Staff Triage</div>
+    </div>
+    <div class="stat-icon coral">
+      <i data-lucide="clock"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Active In Chair</div>
+      <div class="stat-value" style="color:var(--secondary);">{{ in_progress_count }}</div>
+      <div class="stat-sub">Ongoing Treatment</div>
+    </div>
+    <div class="stat-icon teal">
+      <i data-lucide="activity"></i>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-info">
+      <div class="stat-label">Completed</div>
+      <div class="stat-value" style="color:var(--success);">{{ completed_count }}</div>
+      <div class="stat-sub">Successfully Attended</div>
+    </div>
+    <div class="stat-icon green">
+      <i data-lucide="check-circle-2"></i>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card" style="margin-bottom:1.25rem;">
+  <div class="card-body" style="padding:1rem 1.5rem;">
+    <form method="GET" action="{% url 'superadmin_appointments' %}" style="display:flex; flex-wrap:wrap; align-items:center; gap:1rem;">
+      <div style="font-weight:600; font-size:0.85rem; color:var(--text); display:flex; align-items:center; gap:0.4rem;">
+        <i data-lucide="filter" style="width:16px; height:16px;"></i> Filters:
+      </div>
+
+      <div>
+        <select name="status" class="form-control" style="padding:0.45rem 0.75rem; font-size:0.85rem;">
+          <option value="">All Statuses</option>
+          <option value="PENDING" {% if current_status == 'PENDING' %}selected{% endif %}>Pending</option>
+          <option value="CONFIRMED" {% if current_status == 'CONFIRMED' %}selected{% endif %}>Confirmed</option>
+          <option value="SERVING" {% if current_status == 'SERVING' %}selected{% endif %}>Serving / In Treatment</option>
+          <option value="COMPLETED" {% if current_status == 'COMPLETED' %}selected{% endif %}>Completed</option>
+          <option value="CANCELLED" {% if current_status == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+        </select>
+      </div>
+
+      <div>
+        <select name="dentist" class="form-control" style="padding:0.45rem 0.75rem; font-size:0.85rem;">
+          <option value="">All Dentists</option>
+          {% for d in dentists %}
+          <option value="{{ d.id }}" {% if current_dentist == d.id|stringformat:"s" %}selected{% endif %}>
+            Dr. {{ d.get_full_name|default:d.username }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-sm">Apply Filter</button>
+      {% if current_status or current_dentist %}
+        <a href="{% url 'superadmin_appointments' %}" class="btn btn-outline btn-sm">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<!-- Appointments Table Card -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <i data-lucide="calendar"></i>
+      <span>Clinic Schedule Records</span>
+    </h2>
+  </div>
+  <div class="card-body" style="padding:0;">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Queue #</th>
+            <th>Patient</th>
+            <th>Dentist</th>
+            <th>Service</th>
+            <th>Scheduled Date & Time</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appt in appointments %}
+          <tr>
+            <td style="font-weight:700; color:var(--primary);">
+              #{{ appt.queue_number|default:appt.id }}
+            </td>
+            <td>
+              <div style="font-weight:600; color:var(--primary);">{{ appt.patient.get_full_name|default:appt.patient.username }}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">{{ appt.patient.email }}</div>
+            </td>
+            <td>
+              {% if appt.dentist %}
+                <span style="font-weight:500;">Dr. {{ appt.dentist.get_full_name|default:appt.dentist.username }}</span>
+              {% else %}
+                <span class="badge badge-secondary">Unassigned</span>
+              {% endif %}
+            </td>
+            <td>{{ appt.service|default:"General Dental Consultation" }}</td>
+            <td>
+              <div style="font-weight:500;">{{ appt.preferred_date }}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">{{ appt.preferred_time }}</div>
+            </td>
+            <td>
+              {% if appt.status == 'PENDING' %}
+                <span class="badge badge-warning">Pending Approval</span>
+              {% elif appt.status == 'CONFIRMED' %}
+                <span class="badge badge-info">Confirmed</span>
+              {% elif appt.status == 'SERVING' %}
+                <span class="badge badge-warning">In Consultation</span>
+              {% elif appt.status == 'COMPLETED' %}
+                <span class="badge badge-success">Completed</span>
+              {% else %}
+                <span class="badge badge-secondary">{{ appt.get_status_display|default:appt.status }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" style="text-align:center; padding:3rem; color:var(--muted);">
+              No appointments matching the selected criteria.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

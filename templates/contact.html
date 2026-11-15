@@ -1,0 +1,401 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact & Appointment Booking | Rombines Dental Clinic</title>
+  <meta name="description" content="Get in touch with Rombines Dental Clinic. Book an appointment online, locate our clinic, or speak with our oral healthcare coordinator.">
+
+  <!-- Typography: Fraunces & Libre Franklin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="site-shell">
+    <header class="site-header" role="banner">
+      <div class="page-width header-inner">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="brand-name">Rombines Dental Clinic</span>
+        </a>
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a class="nav-link" href="index.html#home">Home</a>
+          <a class="nav-link" href="about.html">About the Clinic</a>
+          <a class="nav-link" href="index.html#services">Dental Services</a>
+          <a class="nav-link" href="index.html#how-it-works">How It Works</a>
+          <a class="nav-link" href="index.html#faq">FAQ</a>
+          <a class="nav-link active" href="contact.html">Contact</a>
+        </nav>
+        <div class="nav-actions">
+          <a href="signin.html" class="nav-action" data-auth-action="signin">Sign In</a>
+          <a href="#contact-form" class="btn btn-coral btn-sm nav-book-btn">Book an Appointment</a>
+        </div>
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-controls="mobile-menu" aria-expanded="false" aria-label="Open navigation menu">
+          <i data-lucide="menu"></i>
+        </button>
+      </div>
+
+      <nav id="mobile-menu" class="mobile-panel" aria-label="Mobile navigation">
+        <a class="nav-link" href="index.html#home">Home</a>
+        <a class="nav-link" href="about.html">About the Clinic</a>
+        <a class="nav-link" href="index.html#services">Dental Services</a>
+        <a class="nav-link" href="index.html#how-it-works">How It Works</a>
+        <a class="nav-link" href="index.html#faq">FAQ</a>
+        <a class="nav-link active" href="contact.html">Contact</a>
+        <div class="mobile-actions">
+          <a href="#contact-form" class="btn btn-coral">Book an Appointment</a>
+          <a href="signin.html" class="btn btn-outline">Sign In</a>
+          <a href="signup.html" class="btn btn-primary">Sign Up</a>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Page Hero Header -->
+      <section class="section" style="padding: 4.5rem 0 3rem; background: #eaf1ed;">
+        <div class="page-width">
+          <p class="section-kicker">Get in touch</p>
+          <h1 class="section-title">We are here to support your dental health</h1>
+          <p class="section-intro">Have a question about treatment options or want to arrange your next visit? Submit a request below or reach out to our front desk team directly.</p>
+        </div>
+      </section>
+
+      <!-- Main Contact & Booking Form Shell -->
+      <section class="section">
+        <div class="page-width contact-shell">
+          <div>
+            <h2 style="font-size: 2.2rem; margin-bottom: 1rem;">Clinic Information</h2>
+            <p style="color: var(--muted); line-height: 1.75;">Located conveniently along National Highway Tinago, Bayawan City with accessible parking and public transit access.</p>
+
+            <div class="contact-list">
+              <div class="contact-row">
+                <i data-lucide="map-pin"></i>
+                <div>
+                  <strong>Address</strong>
+                  <span>{{ clinic_address|default:"National Highway Tinago, Bayawan City" }}</span>
+                </div>
+              </div>
+
+              <div class="contact-row">
+                <i data-lucide="phone"></i>
+                <div>
+                  <strong>Phone</strong>
+                  <a href="tel:{{ clinic_phone|default:'09654851397' }}">{{ clinic_phone|default:"09654851397" }}</a>
+                </div>
+              </div>
+
+              <div class="contact-row">
+                <i data-lucide="mail"></i>
+                <div>
+                  <strong>Email</strong>
+                  <a href="mailto:{{ clinic_email|default:'rombines.dental.clinic.bayawan@gmail.com' }}">{{ clinic_email|default:"rombines.dental.clinic.bayawan@gmail.com" }}</a>
+                </div>
+              </div>
+
+              <div class="contact-row">
+                <i data-lucide="clock-3"></i>
+                <div>
+                  <strong>Operating Hours</strong>
+                  <span>Monday – Saturday: 8:00 AM – 5:00 PM (Asia/Manila)<br>Sunday: Closed</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inquiry Hours Note Card -->
+            <div style="margin-top: 2.5rem; padding: 1.5rem; background: #f0f7f5; border-radius: var(--radius-md); border: 1px solid #c9e4db;">
+              <h4 style="color: var(--secondary); margin-bottom: 0.4rem; font-family: var(--font-sans); font-weight: 700;">Need Clinic Assistance?</h4>
+              <p style="color: #2c5950; font-size: 0.88rem; margin: 0; line-height: 1.6;">Our clinic telephone lines are active Monday to Saturday from <strong>8:00 AM to 5:00 PM PHT</strong>. Registered patients can initiate phone contact, and email inquiries are accepted 24 hours a day, 7 days a week.</p>
+            </div>
+          </div>
+
+          <!-- Appointment Booking Form -->
+          <form id="contact-form" class="form-card" novalidate>
+            <h3>Request an appointment</h3>
+            <p class="form-help">Please complete the details below. Our clinic coordinator will review your schedule and contact you with confirmation.</p>
+
+            <div class="field-grid">
+              <div class="field">
+                <label for="contact-name">Full name *</label>
+                <input id="contact-name" name="name" type="text" autocomplete="name" required placeholder="e.g. Alex Morgan">
+              </div>
+
+              <div class="field">
+                <label for="contact-email">Email address *</label>
+                <input id="contact-email" name="email" type="email" autocomplete="email" required placeholder="e.g. alex@example.com">
+              </div>
+            </div>
+
+            <!-- Visual Care Service Selection Grid -->
+            <div class="field" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
+              <label for="contact-subject" style="font-weight: 700; color: var(--primary); display: flex; justify-content: space-between; align-items: center;">
+                <span>Care Service Selection *</span>
+                <span style="font-size: 0.74rem; font-weight: normal; color: var(--muted);">Click a card to select</span>
+              </label>
+
+              <!-- Synchronized Select for form submission & accessibility -->
+              <select id="contact-subject" name="subject" required style="position: absolute; opacity: 0; pointer-events: none; height: 0; width: 0;">
+                <option value="Preventive care" selected>Preventive care &amp; Routine checkup</option>
+                <option value="Restorative dentistry">Restorative dentistry (Fillings/Crowns)</option>
+                <option value="Cosmetic consultations">Cosmetic consultation</option>
+                <option value="General enquiry">General inquiry</option>
+              </select>
+
+              <div class="custom-image-select-wrapper" style="position: relative; margin-top: 0.35rem;">
+                <button type="button" class="custom-select-trigger" id="contact-booking-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <div class="custom-select-trigger-content">
+                    <img class="custom-select-trigger-img" src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=120&q=80" alt="Preventive Care" style="width: 38px; height: 38px; min-width: 38px; border-radius: 6px; object-fit: cover;">
+                    <div class="custom-select-trigger-text">
+                      <strong class="custom-select-trigger-title">Preventive Care</strong>
+                      <span class="custom-select-trigger-desc">Gentle hygiene scaling, cleanings &amp; 6-month checkup</span>
+                    </div>
+                  </div>
+                  <div class="custom-select-trigger-meta">
+                    <span class="custom-select-trigger-badge">Routine</span>
+                    <i data-lucide="chevron-down" class="custom-select-trigger-chevron"></i>
+                  </div>
+                </button>
+
+                <!-- Floating Visual Dropdown Menu -->
+                <div class="custom-image-select-menu" id="contact-booking-services" role="listbox" style="display: none;">
+                  <div class="image-select-card selected" data-value="Preventive care" role="option" aria-selected="true" tabindex="0">
+                    <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                      <img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=120&q=80" alt="Preventive Dental Care &amp; Routine checkup" style="width: 40px; height: 40px; object-fit: cover;">
+                    </div>
+                    <div class="card-body">
+                      <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span class="card-title">Preventive Care</span>
+                        <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Routine</span>
+                      </div>
+                      <span class="card-desc">Gentle hygiene scaling, cleanings &amp; 6-month checkup</span>
+                    </div>
+                    <span class="card-check"><i data-lucide="check"></i></span>
+                  </div>
+
+                  <div class="image-select-card" data-value="Restorative dentistry" role="option" aria-selected="false" tabindex="0">
+                    <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                      <img src="https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=120&q=80" alt="Restorative dentistry Fillings and Crowns" style="width: 40px; height: 40px; object-fit: cover;">
+                    </div>
+                    <div class="card-body">
+                      <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span class="card-title">Restorative Dentistry</span>
+                        <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Repair</span>
+                      </div>
+                      <span class="card-desc">Tooth-colored fillings, crowns, bridges &amp; repair</span>
+                    </div>
+                    <span class="card-check"><i data-lucide="check"></i></span>
+                  </div>
+
+                  <div class="image-select-card" data-value="Cosmetic consultations" role="option" aria-selected="false" tabindex="0">
+                    <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                      <img src="https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=120&q=80" alt="Cosmetic Smile Design &amp; Whitening" style="width: 40px; height: 40px; object-fit: cover;">
+                    </div>
+                    <div class="card-body">
+                      <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span class="card-title">Cosmetic Dentistry</span>
+                        <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Aesthetic</span>
+                      </div>
+                      <span class="card-desc">Teeth whitening, aesthetic veneers &amp; smile makeover</span>
+                    </div>
+                    <span class="card-check"><i data-lucide="check"></i></span>
+                  </div>
+
+                  <div class="image-select-card" data-value="General enquiry" role="option" aria-selected="false" tabindex="0">
+                    <div class="card-img-wrap" style="width: 40px; height: 40px; min-width: 40px;">
+                      <img src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=120&q=80" alt="General Dental Consultation" style="width: 40px; height: 40px; object-fit: cover;">
+                    </div>
+                    <div class="card-body">
+                      <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span class="card-title">General Consultation</span>
+                        <span class="card-badge" style="display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; background: #edf4f0; color: #3e7774; padding: 0.1rem 0.4rem; border-radius: 999px;">Consult</span>
+                      </div>
+                      <span class="card-desc">Comprehensive evaluation &amp; expert advice</span>
+                    </div>
+                    <span class="card-check"><i data-lucide="check"></i></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="contact-date">Preferred Date</label>
+              <input id="contact-date" name="preferredDate" type="date">
+            </div>
+
+            <div class="field">
+              <label for="contact-message">Message or questions *</label>
+              <textarea id="contact-message" name="message" required placeholder="Describe any dental symptoms, previous histories, or special requests..."></textarea>
+            </div>
+
+            <div id="form-error" class="form-alert error" role="alert"></div>
+            <div id="form-success" class="form-alert success" role="status"></div>
+
+            <button id="contact-submit" class="btn btn-primary" type="submit" style="width: 100%;">
+              Send appointment request
+            </button>
+            <p class="developer-note">
+              Appointment requests are immediately recorded and accessible in your <a href="dashboard.html" style="text-decoration: underline; color: var(--secondary);">Patient Portal</a>.
+            </p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer" role="contentinfo">
+      <div class="page-width">
+        <div class="footer-grid">
+          <div>
+            <a class="brand footer-brand" href="index.html">
+              <span class="brand-mark" aria-hidden="true">R</span>
+              <span>Rombines Dental Clinic</span>
+            </a>
+            <p class="footer-copy">Dedicated to thoughtful, comfortable, and comprehensive dentistry. Providing confident care for every patient and every smile.</p>
+          </div>
+          <div>
+            <h3 class="footer-heading">Explore</h3>
+            <nav class="footer-links">
+              <a href="index.html#home">Home</a>
+              <a href="about.html">About Clinic</a>
+              <a href="index.html#services">Services</a>
+              <a href="contact.html">Contact & Booking</a>
+            </nav>
+          </div>
+          <div>
+            <h3 class="footer-heading">Patient Account</h3>
+            <nav class="footer-links">
+              <a href="signin.html">Patient Sign In</a>
+              <a href="signup.html">Create New Account</a>
+              <a href="dashboard.html">Patient Portal</a>
+            </nav>
+          </div>
+        </div>
+        <div class="footer-base">
+          <span>&copy; 2026 Rombines Dental Clinic. All rights reserved.</span>
+          <span>Confident care for every smile.</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="{% static 'js/auth.js' %}"></script>
+  <script src="{% static 'js/navigation.js' %}"></script>
+  <script src="{% static 'js/forms.js' %}"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) window.lucide.createIcons();
+
+      const subjectSelect = document.getElementById("contact-subject");
+      const serviceGrid = document.getElementById("contact-booking-services");
+      const serviceTrigger = document.getElementById("contact-booking-trigger");
+
+      if (serviceGrid && subjectSelect) {
+        const cards = serviceGrid.querySelectorAll(".image-select-card");
+
+        function syncTrigger(card) {
+          if (!serviceTrigger || !card) return;
+          const img = card.querySelector('img');
+          const title = card.querySelector('.card-title');
+          const badge = card.querySelector('.card-badge');
+          const desc = card.querySelector('.card-desc');
+          const tImg = serviceTrigger.querySelector('.custom-select-trigger-img');
+          const tTitle = serviceTrigger.querySelector('.custom-select-trigger-title');
+          const tBadge = serviceTrigger.querySelector('.custom-select-trigger-badge');
+          const tDesc = serviceTrigger.querySelector('.custom-select-trigger-desc');
+          if (tImg && img) {
+            tImg.src = img.src;
+            tImg.alt = img.alt;
+          }
+          if (tTitle && title) tTitle.textContent = title.textContent.trim();
+          if (tDesc && desc) tDesc.textContent = desc.textContent.trim();
+          if (tBadge && badge) {
+            tBadge.textContent = badge.textContent.trim();
+            if (card.classList.contains('card-urgent')) {
+              tBadge.style.background = '#fff1f0';
+              tBadge.style.color = '#cf1322';
+            } else {
+              tBadge.style.background = '#edf4f0';
+              tBadge.style.color = '#3e7774';
+            }
+          }
+        }
+
+        if (serviceTrigger) {
+          serviceTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = serviceGrid.style.display !== 'none';
+            serviceGrid.style.display = isOpen ? 'none' : 'block';
+            serviceTrigger.setAttribute('aria-expanded', !isOpen);
+            serviceTrigger.classList.toggle('active', !isOpen);
+          });
+
+          document.addEventListener('click', (e) => {
+            if (!serviceTrigger.contains(e.target) && !serviceGrid.contains(e.target)) {
+              serviceGrid.style.display = 'none';
+              serviceTrigger.setAttribute('aria-expanded', 'false');
+              serviceTrigger.classList.remove('active');
+            }
+          });
+        }
+
+        cards.forEach(card => {
+          card.addEventListener("click", () => {
+            cards.forEach(c => {
+              c.classList.remove("selected");
+              c.setAttribute("aria-checked", "false");
+              c.setAttribute("aria-selected", "false");
+            });
+            card.classList.add("selected");
+            card.setAttribute("aria-checked", "true");
+            card.setAttribute("aria-selected", "true");
+            subjectSelect.value = card.dataset.value;
+            subjectSelect.dispatchEvent(new Event("change"));
+            syncTrigger(card);
+            if (serviceTrigger) {
+              serviceGrid.style.display = 'none';
+              serviceTrigger.setAttribute('aria-expanded', 'false');
+              serviceTrigger.classList.remove('active');
+            }
+          });
+          card.addEventListener("keydown", (e) => {
+            if (e.key === " " || e.key === "Enter") {
+              e.preventDefault();
+              card.click();
+            }
+          });
+        });
+
+        subjectSelect.addEventListener("change", () => {
+          let matchedCard = null;
+          cards.forEach(c => {
+            const isMatch = (c.dataset.value === subjectSelect.value || (subjectSelect.value && subjectSelect.value.indexOf(c.dataset.value) !== -1));
+            c.classList.toggle("selected", isMatch);
+            c.setAttribute("aria-checked", isMatch ? "true" : "false");
+            c.setAttribute("aria-selected", isMatch ? "true" : "false");
+            if (isMatch) matchedCard = c;
+          });
+          if (matchedCard) syncTrigger(matchedCard);
+        });
+
+        const initialCard = serviceGrid.querySelector('.image-select-card.selected') || cards[0];
+        if (initialCard) syncTrigger(initialCard);
+      }
+
+      // Check URL query parameters for pre-selected service
+      const urlParams = new URLSearchParams(window.location.search);
+      const serviceParam = urlParams.get("service");
+      if (serviceParam && subjectSelect) {
+        subjectSelect.value = serviceParam;
+        subjectSelect.dispatchEvent(new Event("change"));
+      }
+    });
+  </script>
+</body>
+</html>
