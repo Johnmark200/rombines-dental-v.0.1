@@ -17,7 +17,6 @@ env = environ.Env(
     DJANGO_ALLOWED_HOSTS=(list, ['localhost', '127.0.0.1', '[::1]', 'rombines.test', 'testserver']),
     LANGUAGE_CODE=(str, 'en-us'),
     TIME_ZONE=(str, 'Asia/Manila'),
-    SQLITE_DB_PATH=(str, 'db.sqlite3'),
     POSTGRES_DB=(str, ''),
     POSTGRES_USER=(str, 'postgres'),
     POSTGRES_PASSWORD=(str, ''),
@@ -193,11 +192,13 @@ INSTALLED_APPS = [
     'inventory.apps.InventoryConfig',
     'superadmin.apps.SuperadminConfig',
     'mobile_api.apps.MobileApiConfig',
+    'feedback.apps.FeedbackConfig',
 ]
 
 MIDDLEWARE = [
     'mobile_api.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -205,6 +206,7 @@ MIDDLEWARE = [
     'mobile_api.middleware.BearerTokenMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'config.security.SecurityDefenseMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -231,58 +233,96 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # ==============================================================================
-# 4. DATABASE CONFIGURATION (PostgreSQL / DATABASE_URL / SQLite)
+# 4. DATABASE & CACHE CONFIGURATION (PostgreSQL)
 # ==============================================================================
-_DATABASE_URL = env.str('DATABASE_URL', default='').strip()
-_POSTGRES_DB = env.str('POSTGRES_DB', default='').strip()
+_DATABASE_URL = env.str('DATABASE_URL', default='').split('#')[0].strip()
+_POSTGRES_DB = (
+    os.getenv('dental_clinic_db')
+    or os.getenv('DB_NAME')
+    or env.str('POSTGRES_DB', default='dental_clinic_db').split('#')[0].strip()
+)
 
 if _DATABASE_URL:
     DATABASES = {
         'default': env.db('DATABASE_URL')
     }
     DATABASES['default']['CONN_MAX_AGE'] = env.int('DB_CONN_MAX_AGE', default=60 if IS_PRODUCTION else 0)
-elif _POSTGRES_DB:
+else:
     _db_options = {}
     if env.bool('DB_SSL_REQUIRE', default=IS_PRODUCTION):
         _db_options['sslmode'] = 'require'
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
-            'NAME': _POSTGRES_DB,
-            'USER': env.str('POSTGRES_USER', default='postgres'),
-            'PASSWORD': env.str('POSTGRES_PASSWORD', default=''),
-            'HOST': env.str('POSTGRES_HOST', default='localhost'),
-            'PORT': env.str('POSTGRES_PORT', default='5432'),
+            'NAME': os.getenv('dental_clinic_db', os.getenv('POSTGRES_DB', 'dental_clinic_db')),
+            'USER': os.getenv('dental_app', os.getenv('POSTGRES_USER', 'dental_app')),
+            'PASSWORD': os.getenv('john', os.getenv('POSTGRES_PASSWORD', 'john')),
+            'HOST': os.getenv('DB_HOST', os.getenv('POSTGRES_HOST', '127.0.0.1')),
+            'PORT': os.getenv('DB_PORT', os.getenv('POSTGRES_PORT', '5433')),
             'CONN_MAX_AGE': env.int('DB_CONN_MAX_AGE', default=60 if IS_PRODUCTION else 0),
             'OPTIONS': _db_options,
         }
     }
-else:
-    _sqlite_path = Path(env.str('SQLITE_DB_PATH', default='db.sqlite3'))
-    if not _sqlite_path.is_absolute():
-        _sqlite_path = BASE_DIR / _sqlite_path
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': _sqlite_path,
-        }
+
+# Shared cache configuration for brute-force & rate-limiting state across Gunicorn workers (F-04)
+_CACHE_BACKEND = env.str('DJANGO_CACHE_BACKEND', default='django.core.cache.backends.db.DatabaseCache')
+CACHES = {
+    'default': {
+        'BACKEND': _CACHE_BACKEND,
+        'LOCATION': env.str('DJANGO_CACHE_LOCATION', default='django_rate_limit_cache'),
+        'TIMEOUT': 900,
     }
+}
 
 # ==============================================================================
-# 5. AUTHENTICATION & PASSWORD VALIDATION
+# 5. AUTHENTICATION, PASSWORD VALIDATION & MFA SETTINGS (F-04, F-08, F-10, F-28)
 # ==============================================================================
 AUTH_USER_MODEL = 'accounts.User'
 
 AUTH_PASSWORD_VALIDATORS = [
     {
+        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    },
+    {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-        'OPTIONS': {'min_length': 8},
+        'OPTIONS': {'min_length': 12},
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    {
+        'NAME': 'config.security.ComplexityPasswordValidator',
+        'OPTIONS': {'min_length': 12},
     },
 ]
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard_dispatch'
 LOGOUT_REDIRECT_URL = 'home'
+
+# Password reset token expiration: 1 hour (3600s) instead of 3 days (F-28)
+PASSWORD_RESET_TIMEOUT = env.int('PASSWORD_RESET_TIMEOUT', default=3600)
+CANONICAL_SITE_URL = env.str('CANONICAL_SITE_URL', default='http://127.0.0.1:8000').rstrip('/')
+
+# Brute-force lockout thresholds (F-04)
+AUTH_LOCKOUT_MAX_ATTEMPTS = env.int('AUTH_LOCKOUT_MAX_ATTEMPTS', default=5)
+AUTH_LOCKOUT_IP_MAX_ATTEMPTS = env.int('AUTH_LOCKOUT_IP_MAX_ATTEMPTS', default=15)
+AUTH_LOCKOUT_WINDOW_SECONDS = env.int('AUTH_LOCKOUT_WINDOW_SECONDS', default=900)
+
+# Mobile Bearer token lifetime: 8 hours (28800s) instead of 14 days (F-19)
+MOBILE_TOKEN_TTL_SECONDS = env.int('MOBILE_TOKEN_TTL_SECONDS', default=28800)
+
+# Django Admin path & IP allow-list (F-10)
+DJANGO_ADMIN_URL = env.str('DJANGO_ADMIN_URL', default='django-admin/')
+DJANGO_ADMIN_ALLOWED_IPS = [ip.strip() for ip in env.list('DJANGO_ADMIN_ALLOWED_IPS', default=[]) if ip.strip()]
+MFA_ENFORCE_PRIVILEGED = env.bool('MFA_ENFORCE_PRIVILEGED', default=IS_PRODUCTION)
+
+# Backup & field-level encryption key (F-07, F-21)
+BACKUP_ENCRYPTION_KEY = env.str('BACKUP_ENCRYPTION_KEY', default='') or SECRET_KEY
+DATA_ENCRYPTION_KEY = env.str('DATA_ENCRYPTION_KEY', default='') or SECRET_KEY
 
 SUPERADMIN_USERNAME = env.str('SUPERADMIN_USERNAME', default='superadmin')
 SUPERADMIN_EMAIL = env.str('SUPERADMIN_EMAIL', default='superadmin@rombines.dental')
@@ -373,13 +413,20 @@ SESSION_COOKIE_SAMESITE = env.str('SESSION_COOKIE_SAMESITE', default='Lax')
 CSRF_COOKIE_HTTPONLY = env.bool('CSRF_COOKIE_HTTPONLY', default=False)
 CSRF_COOKIE_SECURE = True if IS_PRODUCTION else env.bool('CSRF_COOKIE_SECURE', default=False)
 CSRF_COOKIE_SAMESITE = env.str('CSRF_COOKIE_SAMESITE', default='Lax')
+CSRF_COOKIE_AGE = env.int('CSRF_COOKIE_AGE', default=86400)  # 24 hours instead of 1 year (F-24)
 
 SECURE_SSL_REDIRECT = True if IS_PRODUCTION else env.bool('SECURE_SSL_REDIRECT', default=False)
 SECURE_HSTS_SECONDS = (env.int('SECURE_HSTS_SECONDS', default=31536000) or 31536000) if IS_PRODUCTION else env.int('SECURE_HSTS_SECONDS', default=0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True if IS_PRODUCTION else env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
 SECURE_HSTS_PRELOAD = True if IS_PRODUCTION else env.bool('SECURE_HSTS_PRELOAD', default=False)
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_REFERRER_POLICY = env.str('SECURE_REFERRER_POLICY', default='same-origin')
+SECURE_CROSS_ORIGIN_OPENER_POLICY = env.str('SECURE_CROSS_ORIGIN_OPENER_POLICY', default='same-origin')
+
+# F-14: Conditional reverse proxy header trust
+TRUST_REVERSE_PROXY = env.bool('TRUST_REVERSE_PROXY', default=IS_PRODUCTION)
+TRUSTED_PROXY_IPS = [ip.strip() for ip in env.list('TRUSTED_PROXY_IPS', default=['127.0.0.1', '::1']) if ip.strip()]
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if TRUST_REVERSE_PROXY else None
 X_FRAME_OPTIONS = env.str('X_FRAME_OPTIONS', default='DENY')
 
 # Execute startup configuration validation
@@ -402,8 +449,13 @@ validate_environment_config(
 )
 
 # ==============================================================================
-# 11. LOGGING & SECRET REDACTION FILTER
+# 11. LOGGING, SECRET REDACTION FILTER & APPEND-ONLY AUDIT FILE LOG (F-12)
 # ==============================================================================
+LOG_DIR = BASE_DIR / 'logs'
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+AUDIT_LOG_FILE_PATH = LOG_DIR / 'audit_events.log'
+
+
 class SecretRedactionFilter(logging.Filter):
     """
     Ensures sensitive environment credentials (SECRET_KEY, SMTP passwords,
@@ -420,6 +472,8 @@ class SecretRedactionFilter(logging.Filter):
             env.str('POSTGRES_PASSWORD', default=''),
             SUPERADMIN_INITIAL_PASSWORD,
             DEFAULT_NEW_USER_PASSWORD,
+            BACKUP_ENCRYPTION_KEY,
+            DATA_ENCRYPTION_KEY,
         ]
         self._sensitive_values = [val for val in raw_values if val and len(val) >= 6]
 
@@ -468,6 +522,14 @@ LOGGING = {
             'filters': ['redact_secrets'],
             'formatter': 'standard',
         },
+        'audit_file': {
+            'class': 'logging.FileHandler',
+            'filename': str(AUDIT_LOG_FILE_PATH),
+            'mode': 'a',
+            'encoding': 'utf-8',
+            'filters': ['redact_secrets'],
+            'formatter': 'standard',
+        },
     },
     'root': {
         'handlers': ['console'],
@@ -482,6 +544,11 @@ LOGGING = {
         'rombines': {
             'handlers': ['console'],
             'level': DJANGO_LOG_LEVEL,
+            'propagate': False,
+        },
+        'rombines.audit': {
+            'handlers': ['console', 'audit_file'],
+            'level': 'INFO',
             'propagate': False,
         },
     },

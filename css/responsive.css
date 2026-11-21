@@ -20,8 +20,17 @@
 
   .about-grid,
   .contact-shell,
-  .dashboard-grid {
+  .dashboard-grid,
+  .hero-split-grid {
     grid-template-columns: 1fr;
+  }
+
+  .hero-editorial {
+    padding: 3rem 0 3.5rem;
+  }
+
+  .hero-visual-frame {
+    aspect-ratio: 16 / 10;
   }
 
   .about-image {
@@ -58,16 +67,39 @@
   }
 
   .hero {
-    min-height: calc(75 * min(var(--vh, 1vh), 1vh));
+    min-height: auto;
   }
 
-  .hero-content {
-    width: min(100% - 1.75rem, 1120px);
-    padding: 7rem 0 3.5rem;
+  .hero-editorial {
+    padding: 2.25rem 0 3rem;
   }
 
-  .hero h1 {
-    font-size: clamp(2.6rem, 14vw, 4rem);
+  .hero-editorial h1 {
+    font-size: clamp(2.25rem, 10vw, 3.1rem);
+  }
+
+  .quick-book-bar {
+    flex-direction: column;
+    border-radius: 18px;
+    padding: 0.85rem;
+    gap: 0.65rem;
+  }
+
+  .quick-book-field {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 0.35rem 0.25rem 0.65rem;
+  }
+
+  .quick-book-bar .quick-book-submit {
+    width: 100%;
+  }
+
+  .hero-rating-badge {
+    top: 0.85rem;
+    right: 0.85rem;
+    padding: 0.65rem 0.85rem;
   }
 
   .editorial-grid,

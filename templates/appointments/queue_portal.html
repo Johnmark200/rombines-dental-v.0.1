@@ -340,8 +340,8 @@
       <!-- Giant Queue Ticket Number -->
       <div style="margin: 0.25rem 0 1.25rem;">
         <div style="font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.08em; color: #a7f3d0; font-weight: 700; margin-bottom: 0.25rem;">Queue Ticket</div>
-        <div id="callout-queue-number" class="number-glow" style="font-family: var(--font-serif); font-size: clamp(5.5rem, 16vw, 9.5rem); font-weight: 800; line-height: 0.95; color: #ffffff; letter-spacing: -0.03em;">
-          #001
+        <div id="callout-queue-number" class="number-glow" style="font-family: var(--font-serif); font-size: clamp(3.5rem, 11vw, 6.5rem); font-weight: 800; line-height: 0.95; color: #ffffff; letter-spacing: -0.02em;">
+          Number 01
         </div>
       </div>
 
@@ -399,7 +399,31 @@
   let pollInterval = null;
   let calloutTimeout = null;
   let calloutInterval = null;
-  let lastServingId = null;
+  let lastServingKey = null;
+  let lastQueueDate = null;
+
+  function formatQueueLabel(numOrStr) {
+    if (!numOrStr && numOrStr !== 0) return '--';
+    const raw = String(numOrStr).trim();
+    if (/^Number\s+\d{2,}$/i.test(raw)) {
+      return raw.replace(/^number/i, 'Number');
+    }
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return raw;
+    return `Number ${String(parseInt(digits, 10)).padStart(2, '0')}`;
+  }
+
+  function formatSpokenTwoDigitQueue(numOrStr) {
+    const label = formatQueueLabel(numOrStr);
+    const match = label.match(/(\d+)/);
+    if (!match) return label;
+    const n = parseInt(match[1], 10);
+    const digitWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+    if (n >= 1 && n <= 9) {
+      return `Number zero ${digitWords[n]}`;
+    }
+    return `Number ${String(n).padStart(2, '0')}`;
+  }
 
   function initAudioContext() {
     if (!audioContext) {
@@ -416,7 +440,6 @@
     const isTvMode = document.body.classList.contains('tv-kiosk-mode');
     const isStationView = document.getElementById('view-station') && document.getElementById('view-station').style.display !== 'none';
 
-    // The user requirement: "the enlarge screen calling will prompt in the tv mode not in the que station"
     if (isStationView && !isTvMode) {
       return;
     }
@@ -434,7 +457,7 @@
     const timerSecs = document.getElementById('callout-timer-seconds');
     const progressBar = document.getElementById('callout-progress-bar');
 
-    if (numEl) numEl.textContent = queueStr || '--';
+    if (numEl) numEl.textContent = formatQueueLabel(queueStr);
     if (nameEl) nameEl.textContent = patientName || 'Patient';
     if (dentistEl) dentistEl.textContent = dentistName || 'Consultation Room';
     if (serviceEl) serviceEl.textContent = service || 'Dental Treatment';
@@ -460,7 +483,6 @@
       }
     }, intervalStep);
 
-    // Prompt displays large on screen and 5 seconds after goes back to normal
     calloutTimeout = setTimeout(() => {
       closeLargeQueueCallout();
     }, 5000);
@@ -483,7 +505,6 @@
       if (!audioContext) return;
       const now = audioContext.currentTime;
 
-      // Note 1: E5 (659.25 Hz)
       const osc1 = audioContext.createOscillator();
       const gain1 = audioContext.createGain();
       osc1.type = 'sine';
@@ -495,7 +516,6 @@
       osc1.start(now);
       osc1.stop(now + 0.65);
 
-      // Note 2: G#5 (830.61 Hz)
       const osc2 = audioContext.createOscillator();
       const gain2 = audioContext.createGain();
       osc2.type = 'sine';
@@ -509,12 +529,14 @@
     } catch (e) {}
   }
 
-  // Voice announcement using Web Speech API
+  // Voice announcement using Web Speech API (two-digit format: "Number zero five, please proceed to the designated service area.")
   function announceTicket(queueNum, patientName, dentistName) {
     if (!isVoiceEnabled || !('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel(); // Stop prior
-      const text = `Attention: Queue Number ${queueNum}. Patient ${patientName}. Please proceed to ${dentistName || 'Consultation Room'}.`;
+      window.speechSynthesis.cancel();
+      const spokenQueue = formatSpokenTwoDigitQueue(queueNum);
+      const areaLabel = dentistName || 'the designated service area';
+      const text = `${spokenQueue}, please proceed to the designated service area (${areaLabel}).`;
       const utter = new SpeechSynthesisUtterance(text);
       utter.rate = 0.92;
       utter.pitch = 1.05;
@@ -545,7 +567,7 @@
     if (isVoiceEnabled) {
       label.textContent = "Voice On";
       btn.style.background = "rgba(255,255,255,0.15)";
-      announceTicket("0", "Testing Audio Voice", "Reception");
+      announceTicket("Number 01", "Voice Audio Test", "Reception");
     } else {
       label.textContent = "Voice Muted";
       btn.style.background = "rgba(239,68,68,0.3)";
@@ -605,6 +627,15 @@
       const data = await res.json();
       if (data.status !== 'ok') return;
 
+      // Detect midnight / new calendar day transition and reset client-side tracking
+      if (data.queue_date && lastQueueDate && data.queue_date !== lastQueueDate) {
+        knownQueueNumbers.clear();
+        lastServingKey = null;
+      }
+      if (data.queue_date) {
+        lastQueueDate = data.queue_date;
+      }
+
       const queue = data.queue || [];
       activeQueueList = queue;
 
@@ -621,9 +652,10 @@
         playClinicChime();
       }
 
-      // Detect if a patient was newly transitioned to SERVING from another station
-      if (data.serving && data.serving.id) {
-        if (lastServingId !== null && lastServingId !== data.serving.id && !manual) {
+      // Detect if a patient was newly CALLED or transitioned to SERVING from Staff/Dentist portal
+      if (data.serving && data.serving.queue_number) {
+        const currentKey = `${data.serving.id || data.serving.queue_number}:${data.serving.status}`;
+        if (lastServingKey !== null && lastServingKey !== currentKey && !manual) {
           showLargeQueueCallingPrompt(
             data.serving.queue_number_str,
             data.serving.patient,
@@ -633,9 +665,9 @@
           playClinicChime();
           announceTicket(data.serving.queue_number_str, data.serving.patient, data.serving.dentist);
         }
-        lastServingId = data.serving.id;
+        lastServingKey = currentKey;
       } else if (!data.serving) {
-        lastServingId = 0;
+        lastServingKey = '';
       }
 
       renderKPIs(data);
@@ -651,6 +683,15 @@
     } catch (e) {}
   }
 
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderKPIs(data) {
     const serving = data.serving;
     const servingNum = document.getElementById('kpi-serving-number');
@@ -659,9 +700,10 @@
     const servingRoom = document.getElementById('kpi-serving-room');
 
     if (serving) {
-      servingNum.textContent = serving.queue_number_str;
+      servingNum.textContent = formatQueueLabel(serving.queue_number_str || serving.queue_number);
       servingPatient.textContent = serving.patient;
-      servingDetails.textContent = `${serving.service} &bull; ${serving.dentist}`;
+      const statePrefix = serving.status === 'CALLED' ? 'Called' : 'Being Catered';
+      servingDetails.textContent = `${statePrefix} \u2022 ${serving.service} \u2022 ${serving.dentist}`;
       servingRoom.textContent = serving.dentist;
     } else {
       servingNum.textContent = "--";
@@ -671,11 +713,11 @@
     }
 
     // Find next in line (first waiting patient)
-    const nextItem = (data.queue || []).find(q => q.status === 'CONFIRMED' || q.status === 'VERIFIED');
+    const nextItem = data.next_waiting || (data.queue || []).find(q => q.status === 'CONFIRMED' || q.status === 'VERIFIED');
     const nextNum = document.getElementById('kpi-next-number');
     const nextPat = document.getElementById('kpi-next-patient');
     if (nextItem) {
-      nextNum.textContent = nextItem.queue_number_str;
+      nextNum.textContent = formatQueueLabel(nextItem.queue_number_str || nextItem.queue_number);
       nextPat.textContent = `${nextItem.patient} (${nextItem.service})`;
     } else {
       nextNum.textContent = "--";
@@ -686,6 +728,29 @@
     document.getElementById('kpi-completed-count').textContent = data.completed_count || 0;
   }
 
+  function bindQueueActionButtons(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-call-action="1"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const apptId = parseInt(btn.getAttribute('data-appt-id') || '0', 10);
+        const queueStr = btn.getAttribute('data-queue-str') || '';
+        const patientName = btn.getAttribute('data-patient') || '';
+        const dentistName = btn.getAttribute('data-dentist') || '';
+        const serviceName = btn.getAttribute('data-service') || '';
+        callPatientAction(apptId, queueStr, patientName, dentistName, serviceName);
+      });
+    });
+    rootEl.querySelectorAll('[data-queue-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const apptId = parseInt(btn.getAttribute('data-appt-id') || '0', 10);
+        const nextStatus = btn.getAttribute('data-queue-status') || '';
+        if (apptId && nextStatus) {
+          setQueueStatus(apptId, nextStatus);
+        }
+      });
+    });
+  }
+
   function renderBoardGrid(queue) {
     const container = document.getElementById('queue-grid-container');
     if (!container) return;
@@ -694,8 +759,8 @@
       container.innerHTML = `
         <div style="grid-column: 1 / -1; text-align: center; padding: 4rem 1rem; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-md);">
           <i data-lucide="users" style="width: 36px; height: 36px; color: var(--muted); margin-bottom: 0.65rem;"></i>
-          <h3 style="font-family: var(--font-serif); font-size: 1.25rem; color: var(--primary); margin-bottom: 0.35rem;">No Queued Patients Today</h3>
-          <p style="font-size: 0.9rem; margin: 0;">Verified and checked-in patient queue numbers will automatically appear here in real time.</p>
+          <h3 style="font-family: var(--font-serif); font-size: 1.25rem; color: var(--primary); margin-bottom: 0.35rem;">No Active Queued Patients</h3>
+          <p style="font-size: 0.9rem; margin: 0;">Verified and checked-in patient queue numbers (starting at Number 01 each day) will automatically appear here in real time.</p>
         </div>
       `;
       return;
@@ -704,50 +769,69 @@
     let html = '';
     queue.forEach(item => {
       const isServing = item.status === 'SERVING';
-      const isCompleted = item.status === 'COMPLETED';
-      const isNoShow = item.status === 'NO_SHOW';
+      const isCalled = item.status === 'CALLED';
+      const isActiveCallOrServe = isServing || isCalled;
+
+      const safeId = parseInt(item.id, 10) || 0;
+      const safeQueueStr = escapeHtml(formatQueueLabel(item.queue_number_str || item.queue_number));
+      const safePatient = escapeHtml(item.patient);
+      const safeService = escapeHtml(item.service);
+      const safeDentist = escapeHtml(item.dentist);
 
       let statusBadge = `<span class="badge" style="background: #e0f2fe; color: #0284c7;">Waiting</span>`;
       if (isServing) {
-        statusBadge = `<span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 700;"><span class="pulse-indicator" style="width: 8px; height: 8px; margin-right: 4px;"></span> Serving</span>`;
-      } else if (isCompleted) {
-        statusBadge = `<span class="badge" style="background: #e7f0ec; color: var(--secondary);">Completed</span>`;
-      } else if (isNoShow) {
-        statusBadge = `<span class="badge" style="background: #fee2e2; color: #b91c1c;">No Show</span>`;
+        statusBadge = `<span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 700;"><span class="pulse-indicator" style="width: 8px; height: 8px; margin-right: 4px;"></span> Being Catered</span>`;
+      } else if (isCalled) {
+        statusBadge = `<span class="badge" style="background: #fef3c7; color: #b45309; font-weight: 700;"><span class="pulse-indicator" style="width: 8px; height: 8px; margin-right: 4px; background: #f59e0b;"></span> Called</span>`;
       }
 
       html += `
-        <div class="queue-ticket-card ${isServing ? 'is-serving' : ''}">
+        <div class="queue-ticket-card ${isActiveCallOrServe ? 'is-serving' : ''}">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
             <div>
               <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600;">Queue Ticket</div>
-              <div class="queue-num-huge ${isServing ? 'serving-color' : ''}">${item.queue_number_str}</div>
+              <div class="queue-num-huge ${isActiveCallOrServe ? 'serving-color' : ''}" style="font-size: 2.15rem;">${safeQueueStr}</div>
             </div>
             <div>${statusBadge}</div>
           </div>
 
           <div style="margin-bottom: 1rem;">
             <div style="font-size: 1.15rem; font-weight: 700; color: var(--primary); line-height: 1.25; margin-bottom: 0.25rem;">
-              ${item.patient}
+              ${safePatient}
             </div>
             <div style="font-size: 0.85rem; color: var(--secondary); font-weight: 600;">
-              ${item.service}
+              ${safeService}
             </div>
           </div>
 
           <div style="padding-top: 0.75rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: var(--muted); flex-wrap: wrap; gap: 0.4rem;">
-            <div><i data-lucide="stethoscope" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i> ${item.dentist}</div>
-            ${!isCompleted ? `
-              <button type="button" class="btn btn-sm" style="font-size: 0.74rem; padding: 0.22rem 0.55rem; background: ${isServing ? '#047857' : 'var(--primary)'}; color: #fff; font-weight: 700; border: none; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.3rem;" onclick="callPatientAction(${item.id}, '${item.queue_number_str}', '${item.patient.replace(/'/g, "\\'")}', '${item.dentist.replace(/'/g, "\\'")}', '${item.service.replace(/'/g, "\\'")}')" title="Call patient & set to Serving">
-                <i data-lucide="megaphone" style="width: 12px; height: 12px;"></i> ${isServing ? 'Re-Call' : 'Call'}
-              </button>
-            ` : `<div><i data-lucide="clock" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i> ${item.time}</div>`}
+            <div><i data-lucide="stethoscope" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i> ${safeDentist}</div>
+            ${safeId ? `
+              <div style="display: inline-flex; gap: 0.35rem;">
+                ${!isServing ? `
+                  <button type="button" class="btn btn-sm" style="font-size: 0.74rem; padding: 0.22rem 0.55rem; background: var(--primary); color: #fff; font-weight: 700; border: none; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.3rem;" data-call-action="1" data-appt-id="${safeId}" data-queue-str="${safeQueueStr}" data-patient="${safePatient}" data-dentist="${safeDentist}" data-service="${safeService}" title="Call patient">
+                    <i data-lucide="megaphone" style="width: 12px; height: 12px;"></i> ${isCalled ? 'Re-Call' : 'Call'}
+                  </button>
+                ` : ''}
+                ${isCalled ? `
+                  <button type="button" class="btn btn-sm" style="font-size: 0.74rem; padding: 0.22rem 0.55rem; background: #047857; color: #fff; font-weight: 700; border: none; border-radius: var(--radius-sm);" data-appt-id="${safeId}" data-queue-status="SERVING" title="Confirm patient is being catered to">
+                    Cater
+                  </button>
+                ` : ''}
+                ${isActiveCallOrServe ? `
+                  <button type="button" class="btn btn-sm" style="font-size: 0.74rem; padding: 0.22rem 0.55rem; background: var(--secondary); color: #fff; font-weight: 700; border: none; border-radius: var(--radius-sm);" data-appt-id="${safeId}" data-queue-status="COMPLETED" title="Confirm service completion & remove from active display">
+                    Complete
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
     });
 
     container.innerHTML = html;
+    bindQueueActionButtons(container);
   }
 
   function renderStationTable(queue) {
@@ -755,58 +839,60 @@
     if (!tbody) return;
 
     if (queue.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--muted); padding: 2.5rem;">No active queue tickets for today.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--muted); padding: 2.5rem;">No active queue tickets waiting or being catered to right now.</td></tr>`;
       return;
     }
 
     let html = '';
     queue.forEach(item => {
       const isServing = item.status === 'SERVING';
-      const isCompleted = item.status === 'COMPLETED';
+      const isCalled = item.status === 'CALLED';
 
-      let statusBadge = `<span class="badge" style="background: #e0f2fe; color: #0284c7;">${item.status_display}</span>`;
+      const safeId = parseInt(item.id, 10) || 0;
+      const safeQueueStr = escapeHtml(formatQueueLabel(item.queue_number_str || item.queue_number));
+      const safeRef = escapeHtml(item.ref);
+      const safePatient = escapeHtml(item.patient);
+      const safeService = escapeHtml(item.service);
+      const safeDentist = escapeHtml(item.dentist);
+      const safeTime = escapeHtml(item.time);
+
+      let statusBadge = `<span class="badge" style="background: #e0f2fe; color: #0284c7;">Waiting</span>`;
       if (isServing) {
-        statusBadge = `<span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 700;"><span class="pulse-indicator" style="width: 7px; height: 7px; margin-right: 3px;"></span> Serving</span>`;
-      } else if (isCompleted) {
-        statusBadge = `<span class="badge" style="background: #e7f0ec; color: var(--secondary);">Completed</span>`;
+        statusBadge = `<span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 700;"><span class="pulse-indicator" style="width: 7px; height: 7px; margin-right: 3px;"></span> Being Catered</span>`;
+      } else if (isCalled) {
+        statusBadge = `<span class="badge" style="background: #fef3c7; color: #b45309; font-weight: 700;">Called</span>`;
       }
 
       html += `
-        <tr style="${isServing ? 'background: #f0fdf4;' : ''}">
-          <td><strong style="font-size: 1.1rem; color: ${isServing ? '#047857' : 'var(--primary)'};">${item.queue_number_str}</strong></td>
-          <td><code>${item.ref}</code></td>
-          <td><strong>${item.patient}</strong></td>
-          <td>${item.service}</td>
-          <td>${item.dentist}</td>
-          <td>${item.time}</td>
+        <tr style="${isServing ? 'background: #f0fdf4;' : (isCalled ? 'background: #fffbeb;' : '')}">
+          <td><strong style="font-size: 1.05rem; color: ${isServing ? '#047857' : 'var(--primary)'};">${safeQueueStr}</strong></td>
+          <td><code>${safeRef}</code></td>
+          <td><strong>${safePatient}</strong></td>
+          <td>${safeService}</td>
+          <td>${safeDentist}</td>
+          <td>${safeTime}</td>
           <td>${statusBadge}</td>
           <td style="text-align: right;">
             <div style="display: inline-flex; gap: 0.35rem; align-items: center;">
-              <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; background: #047857; color: #fff; border-color: #047857; font-weight: 700;" onclick="callPatientAction(${item.id}, '${item.queue_number_str}', '${item.patient.replace(/'/g, "\\'")}', '${item.dentist.replace(/'/g, "\\'")}', '${item.service.replace(/'/g, "\\'")}')" title="Call patient, display on screen & set to Serving">
-                <i data-lucide="megaphone" style="width: 13px; height: 13px;"></i> Call
+              ${!isServing ? `
+                <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; background: #047857; color: #fff; border-color: #047857; font-weight: 700;" data-call-action="1" data-appt-id="${safeId}" data-queue-str="${safeQueueStr}" data-patient="${safePatient}" data-dentist="${safeDentist}" data-service="${safeService}" title="Call patient & announce queue number">
+                  <i data-lucide="megaphone" style="width: 13px; height: 13px;"></i> ${isCalled ? 'Re-Call' : 'Call'}
+                </button>
+              ` : ''}
+
+              ${!isServing ? `
+                <button type="button" class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; background: #059669; color: #fff;" data-appt-id="${safeId}" data-queue-status="SERVING" title="Confirm patient is currently Being Catered">
+                  Cater
+                </button>
+              ` : ''}
+
+              <button type="button" class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; background: var(--secondary); color: #fff;" data-appt-id="${safeId}" data-queue-status="COMPLETED" title="Confirm service completion and remove from active queue">
+                Complete
               </button>
 
-              ${!isServing && !isCompleted ? `
-                <button type="button" class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; background: #059669; color: #fff;" onclick="setQueueStatus(${item.id}, 'SERVING')" title="Mark as now serving">
-                  Serve
-                </button>
-              ` : ''}
-
-              ${!isCompleted ? `
-                <button type="button" class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; background: var(--secondary); color: #fff;" onclick="setQueueStatus(${item.id}, 'COMPLETED')" title="Mark consultation completed">
-                  Done
-                </button>
-              ` : ''}
-
-              ${!isCompleted ? `
-                <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; color: #b91c1c; border-color: #fca5a5;" onclick="setQueueStatus(${item.id}, 'NO_SHOW')" title="Mark as no show">
-                  No-Show
-                </button>
-              ` : `
-                <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" onclick="setQueueStatus(${item.id}, 'CONFIRMED')" title="Re-queue patient">
-                  Recall
-                </button>
-              `}
+              <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; color: #b91c1c; border-color: #fca5a5;" data-appt-id="${safeId}" data-queue-status="NO_SHOW" title="Mark as no show">
+                No-Show
+              </button>
             </div>
           </td>
         </tr>
@@ -814,24 +900,26 @@
     });
 
     tbody.innerHTML = html;
+    bindQueueActionButtons(tbody);
   }
 
   async function callPatientAction(apptId, queueStr, patientName, dentistName, service) {
+    const formattedLabel = formatQueueLabel(queueStr);
     // 1. Immediately prompt to large and display on the screen for 5 seconds
-    showLargeQueueCallingPrompt(queueStr, patientName, dentistName, service);
+    showLargeQueueCallingPrompt(formattedLabel, patientName, dentistName, service);
 
-    // 2. Play clinic chime & announce ticket with voice
+    // 2. Play clinic chime & announce ticket with voice in two-digit format
     playClinicChime();
-    announceTicket(queueStr, patientName, dentistName);
+    announceTicket(formattedLabel, patientName, dentistName);
 
-    // 3. Status must automatically transition to SERVING
+    // 3. Mark patient as CALLED (do not remove from queue until COMPLETED is confirmed)
     if (apptId) {
-      lastServingId = apptId;
-      await setQueueStatus(apptId, 'SERVING', false);
+      lastServingKey = `${apptId}:CALLED`;
+      await setQueueStatus(apptId, 'CALLED', false);
     }
 
     if (window.showLiveToast) {
-      window.showLiveToast("Now Serving", `${queueStr} - ${patientName} called to ${dentistName}`, "success");
+      window.showLiveToast("Patient Called", `${formattedLabel} - ${patientName} called to ${dentistName}`, "success");
     }
   }
 
@@ -848,7 +936,11 @@
       const data = await res.json();
       if (res.ok) {
         if (showToast && window.showLiveToast) {
-          window.showLiveToast("Queue Updated", `Ticket status updated to ${newStatus}.`, "success");
+          let msg = data.message || `Ticket status updated to ${data.new_status_display || newStatus}.`;
+          if (newStatus === 'COMPLETED' && data.next_patient) {
+            msg += ` Next in line: ${data.next_patient.queue_number_str} (${data.next_patient.patient}).`;
+          }
+          window.showLiveToast("Queue Synchronized", msg, "success");
         }
         fetchLiveQueue(true);
       } else {

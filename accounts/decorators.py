@@ -19,7 +19,22 @@ def role_required(allowed_roles):
                     return JsonResponse({'status': 'error', 'message': 'Account is deactivated.'}, status=403)
                 return HttpResponseForbidden("Access Denied: Your account has been deactivated. Please contact clinic administration.")
 
-            if request.user.is_superuser or request.user.role in allowed_roles:
+            if not getattr(request.user, 'email_verified', True) or request.user.status == 'pending_verification':
+                if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
+                    return JsonResponse({
+                        'status': 'error',
+                        'code': 'email_unverified',
+                        'message': 'Please verify your email address before accessing the portal.',
+                    }, status=403)
+                return HttpResponseForbidden("Access Denied: Please verify your email address using the verification link sent to your inbox before accessing portal features.")
+
+            if request.user.role in allowed_roles:
+                return view_func(request, *args, **kwargs)
+
+            # F-10: Least-privilege separation — superusers may access superadmin/admin
+            # governance views, but cannot automatically impersonate patient-only or
+            # dentist-only portals unless explicitly permitted.
+            if request.user.is_superuser and ('superadmin' in allowed_roles or 'admin' in allowed_roles):
                 return view_func(request, *args, **kwargs)
 
             if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
@@ -35,15 +50,19 @@ def superadmin_required(view_func):
 
 
 def admin_required(view_func):
-    return role_required(['admin'])(view_func)
+    return role_required(['admin', 'superadmin'])(view_func)
 
 
 def dentist_required(view_func):
-    return role_required(['dentist'])(view_func)
+    return role_required(['dentist', 'staff', 'admin'])(view_func)
 
 
 def staff_required(view_func):
-    return role_required(['staff', 'admin'])(view_func)
+    return role_required(['staff', 'dentist', 'admin'])(view_func)
+
+
+def clinical_ops_required(view_func):
+    return role_required(['dentist', 'staff', 'admin'])(view_func)
 
 
 def patient_required(view_func):

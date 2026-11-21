@@ -17,9 +17,44 @@ from patients.models import PatientProfile
 
 def create_appointment(request):
     """
-    Submits a new appointment request from landing page or patient portal.
+    Submits a new appointment request from an authenticated patient or clinic staff member.
+    Enforces:
+    - F-03: Authentication & identity verification, rate limiting, and server-side priority control.
+    - F-01: Strict service & notes input validation (blocks HTML/script tags and enforces length limits).
+    - F-11: Prevents account/role enumeration via email probes.
+    - F-17: High-entropy unique appointment reference codes (`APT-` + 8 hex chars).
     """
     if request.method == 'POST':
+        import re
+        import secrets
+        from django.utils import timezone
+        from config.security import (
+            check_and_increment_rate_limit,
+            get_client_ip,
+            generate_unique_appointment_ref,
+            generate_unique_patient_id,
+        )
+
+        # F-03: Require authenticated session; never allow anonymous appointment binding or account creation
+        if not request.user.is_authenticated:
+            msg = "Please sign in to your patient account to request an appointment."
+            if request.content_type == 'application/json':
+                return JsonResponse({'status': 'error', 'code': 'auth_required', 'message': msg}, status=401)
+            messages.error(request, msg)
+            return redirect('login')
+
+        # F-03: Rate-limit appointment submissions per IP and per user (max 15 requests per 15 minutes)
+        client_ip = get_client_ip(request) or 'unknown'
+        user_key = f"user:{request.user.id}"
+        ip_blocked, _ = check_and_increment_rate_limit("appt_create_ip", client_ip, limit=20, window_seconds=900)
+        usr_blocked, _ = check_and_increment_rate_limit("appt_create_user", user_key, limit=15, window_seconds=900)
+        if ip_blocked or usr_blocked:
+            msg = "Too many appointment requests submitted recently. Please wait a few minutes before trying again."
+            if request.content_type == 'application/json':
+                return JsonResponse({'status': 'error', 'message': msg}, status=429)
+            messages.error(request, msg)
+            return redirect('home')
+
         if request.content_type == 'application/json':
             try:
                 data = json.loads(request.body)
@@ -28,13 +63,15 @@ def create_appointment(request):
         else:
             data = request.POST
 
-        name = data.get('name', '').strip()
-        email = data.get('email', '').strip().lower()
-        phone = data.get('phone', '').strip()
-        service = data.get('subject') or data.get('service', 'General Consultation')
+        name = str(data.get('name', '') or '').strip()[:120]
+        email = str(data.get('email', '') or '').strip().lower()[:150]
+        phone = str(data.get('phone', '') or '').strip()[:30]
+        service = str(data.get('subject') or data.get('service') or '').strip()
         preferred_date_raw = data.get('preferredDate') or data.get('preferred_date') or data.get('date')
-        preferred_time = data.get('preferredTime') or data.get('preferred_time') or data.get('time') or 'Morning (9:00 AM - 12:00 PM)'
-        notes = data.get('message') or data.get('notes', '')
+        preferred_time = str(
+            data.get('preferredTime') or data.get('preferred_time') or data.get('time') or 'Morning (9:00 AM - 12:00 PM)'
+        ).strip()[:60]
+        notes = str(data.get('message') or data.get('notes') or '').strip()
 
         if not service or not preferred_date_raw:
             msg = "Please select a service and preferred date."
@@ -42,6 +79,23 @@ def create_appointment(request):
                 return JsonResponse({'status': 'error', 'message': msg}, status=400)
             messages.error(request, msg)
             return redirect('home')
+
+        # F-01: Reject HTML/script injection payloads and enforce strict field length limits
+        if len(service) > 120 or re.search(r'[<>]', service):
+            msg = "Invalid service selection. HTML tags and special markup are not permitted."
+            if request.content_type == 'application/json':
+                return JsonResponse({'status': 'error', 'message': msg}, status=400)
+            messages.error(request, msg)
+            return redirect('home')
+
+        if len(notes) > 1000:
+            msg = "Consultation notes cannot exceed 1,000 characters."
+            if request.content_type == 'application/json':
+                return JsonResponse({'status': 'error', 'message': msg}, status=400)
+            messages.error(request, msg)
+            return redirect('home')
+        # Strip any raw angle brackets from notes as defense-in-depth
+        notes = notes.replace('<', '&lt;').replace('>', '&gt;') if ('<script' in notes.lower() or 'onerror=' in notes.lower() or 'onload=' in notes.lower()) else notes
 
         if service == 'Emergency care':
             msg = "Urgent Care and emergency call services have been retired. Please select a standard clinic consultation service."
@@ -74,51 +128,43 @@ def create_appointment(request):
             messages.error(request, msg)
             return redirect('home')
 
-        # Link to authenticated patient, or locate/create user by email/patient_id (scoped to role=patient)
-        if request.user.is_authenticated and getattr(request.user, 'role', None) == User.ROLE_PATIENT:
+        # F-03: Bind strictly to the authenticated patient, or allow authorized clinic staff/admin
+        # to book on behalf of a specific patient_id / patient email.
+        is_privileged_booking = bool(
+            request.user.is_staff_member or request.user.is_admin or request.user.is_superadmin or request.user.is_dentist
+        )
+        if getattr(request.user, 'role', None) == User.ROLE_PATIENT and not is_privileged_booking:
             patient_user = request.user
         else:
             patient_user = None
-            if email:
-                existing_user = User.objects.filter(email=email).first()
+            patient_id = str(data.get('patient_id') or '').strip()
+            if patient_id:
+                profile = PatientProfile.objects.select_related('user').filter(patient_id=patient_id).first()
+                if profile:
+                    patient_user = profile.user
+            if not patient_user and email:
+                existing_user = User.objects.filter(email=email, role=User.ROLE_PATIENT).first()
                 if existing_user:
-                    if existing_user.role == User.ROLE_PATIENT:
-                        patient_user = existing_user
-                    else:
-                        msg = "This email address is registered to a clinic staff/dentist account. Please use a patient email address or sign in."
-                        if request.content_type == 'application/json':
-                            return JsonResponse({'status': 'error', 'message': msg}, status=400)
-                        messages.error(request, msg)
-                        return redirect('home')
+                    patient_user = existing_user
+                elif User.objects.filter(email=email).exists():
+                    # F-11: Generic message that does not disclose internal staff/dentist role
+                    msg = "Unable to book an appointment for the provided email address."
+                    if request.content_type == 'application/json':
+                        return JsonResponse({'status': 'error', 'message': msg}, status=400)
+                    messages.error(request, msg)
+                    return redirect('home')
             if not patient_user:
-                patient_id = data.get('patient_id')
-                if patient_id and request.user.is_authenticated and (request.user.is_staff_member or request.user.is_admin):
-                    profile = PatientProfile.objects.filter(patient_id=patient_id).first()
-                    if profile:
-                        patient_user = profile.user
-            if not patient_user:
-                if not email:
-                    return JsonResponse({'status': 'error', 'message': 'Email address is required.'}, status=400)
-                username = email.split('@')[0]
-                if User.objects.filter(username=username).exists():
-                    username = f"{username}_{uuid.uuid4().hex[:4]}"
-                patient_user = User.objects.create_user(
-                    username=username,
-                    email=email,
-                    password=uuid.uuid4().hex[:12],  # Random password, patient can reset
-                    first_name=name.split(' ')[0] if name else '',
-                    last_name=' '.join(name.split(' ')[1:]) if name and ' ' in name else '',
-                    phone=phone,
-                    role=User.ROLE_PATIENT
-                )
-                PatientProfile.objects.create(
-                    user=patient_user,
-                    patient_id=f"RDC-{uuid.uuid4().hex[:6].upper()}"
-                )
+                patient_user = request.user
 
-        # Determine priority: explicit or intelligent clinical triage
+        # F-03: Never trust client-submitted priority from patient sessions; only clinic staff/admin
+        # may explicitly override appointment priority.
         priority_input = (data.get('priority') or '').strip().upper()
-        if priority_input in [Appointment.PRIORITY_URGENT, Appointment.PRIORITY_HIGH, Appointment.PRIORITY_NORMAL, Appointment.PRIORITY_LOW]:
+        if is_privileged_booking and priority_input in [
+            Appointment.PRIORITY_URGENT,
+            Appointment.PRIORITY_HIGH,
+            Appointment.PRIORITY_NORMAL,
+            Appointment.PRIORITY_LOW,
+        ]:
             appt_priority = priority_input
         else:
             combined_text = f"{service} {notes}".lower()
@@ -131,8 +177,7 @@ def create_appointment(request):
             else:
                 appt_priority = Appointment.PRIORITY_NORMAL
 
-        import secrets
-        ref_code = f"APT-{uuid.uuid4().hex[:4].upper()}"
+        ref_code = generate_unique_appointment_ref()
         qr_token_val = secrets.token_urlsafe(32)
         appointment = Appointment.objects.create(
             appointment_ref=ref_code,
@@ -146,7 +191,7 @@ def create_appointment(request):
             qr_token=qr_token_val
         )
 
-        log_activity('APPOINTMENT_REQUEST', user=patient_user, entity_type='Appointment', entity_id=ref_code, details=f"Service: {service} on {preferred_date} (Priority: {appt_priority})", request=request)
+        log_activity('APPOINTMENT_REQUEST', user=request.user, entity_type='Appointment', entity_id=ref_code, details=f"Service: {service} on {preferred_date} (Priority: {appt_priority})", request=request)
         notify_new_appointment_request(appointment, request=request)
 
         success_msg = f"Your appointment request ({ref_code}) has been received! Our clinic team will follow up to confirm."
@@ -208,23 +253,73 @@ def list_appointments(request):
                 'time': a.preferred_time,
                 'service': a.service,
                 'qr_token': a.qr_token,
-                'queue_number': a.queue_number
+                'queue_number': a.queue_number,
+                'queue_number_str': Appointment.format_queue_number(a.queue_number) or '--'
             })
         return JsonResponse({'appointments': results})
 
     return render(request, 'appointments/list.html', {'appointments': appointments})
 
 
+def assign_daily_queue_number(appointment, target_date=None):
+    """
+    Atomically assigns the next sequential daily queue number for target_date (defaults to today's clinic date).
+    Must be called inside or will open a transaction.atomic() block locking that date's rows.
+    Each calendar day starts at Number 01 (queue_number = 1).
+    """
+    from django.db import transaction
+    from django.db.models import Max
+    from django.utils import timezone
+
+    if target_date is None:
+        target_date = appointment.preferred_date or timezone.localdate()
+
+    with transaction.atomic():
+        # Lock any existing rows for target_date to prevent race conditions under concurrent requests
+        existing_for_day = list(
+            Appointment.objects.select_for_update()
+            .filter(queue_date=target_date)
+            .values_list('queue_number', flat=True)
+        )
+        valid_numbers = [n for n in existing_for_day if n is not None]
+        next_queue = 1 if not valid_numbers else (max(valid_numbers) + 1)
+        appointment.queue_number = next_queue
+        appointment.queue_date = target_date
+        appointment.queue_assigned_at = timezone.now()
+    return next_queue
+
+
+def get_next_waiting_appointment(target_date=None):
+    """
+    Identifies the next eligible waiting patient in today's active queue (first-confirmed, first-served).
+    """
+    from django.utils import timezone
+    if target_date is None:
+        target_date = timezone.localdate()
+    return (
+        Appointment.objects.filter(
+            queue_date=target_date,
+            queue_number__isnull=False,
+            status__in=[Appointment.STATUS_CONFIRMED, Appointment.STATUS_VERIFIED]
+        )
+        .select_related('patient', 'dentist')
+        .order_by('queue_number', 'queue_assigned_at', 'id')
+        .first()
+    )
+
+
 @login_required
 @require_POST
 def update_appointment_status(request, appointment_id):
     """
-    Updates appointment status with role validation:
-    - Staff / Admin: can set to confirmed, completed, cancelled, or assign dentist
-    - Dentist: can mark assigned appointment as completed
+    Updates appointment status with role validation and atomic queue synchronization:
+    - Staff / Admin: can set to confirmed, called, serving, completed, cancelled, no_show, or assign dentist
+    - Dentist: can mark assigned appointment as called, serving (being catered), completed, or cancelled
     - Patient: can cancel own requested appointment
     """
-    appointment = get_object_or_404(Appointment, id=appointment_id)
+    from django.db import transaction
+    from django.utils import timezone
+
     user = request.user
 
     try:
@@ -238,62 +333,126 @@ def update_appointment_status(request, appointment_id):
     dentist_id = data.get('dentist_id')
     cancellation_reason = data.get('cancellation_reason', '')
 
-    # Permission verification
-    if user.is_patient:
-        if appointment.patient != user:
-            return HttpResponseForbidden("Access Denied: You cannot modify another patient's appointment.")
-        if new_status != Appointment.STATUS_CANCELLED:
-            return HttpResponseForbidden("Access Denied: Patients may only request cancellation.")
-        if appointment.status in [Appointment.STATUS_COMPLETED, Appointment.STATUS_SERVING]:
-            return JsonResponse({'status': 'error', 'message': 'Cannot cancel an appointment that is already in consultation or completed.'}, status=400)
-    elif user.is_dentist:
-        if appointment.dentist != user:
-            return HttpResponseForbidden("Access Denied: You can only update appointments assigned to you.")
-        if new_status not in [Appointment.STATUS_SERVING, Appointment.STATUS_COMPLETED, Appointment.STATUS_CANCELLED]:
-            return HttpResponseForbidden("Access Denied: Dentists can only mark consultations serving, completed or cancelled.")
-    elif not (user.is_staff_member or user.is_admin or user.is_superadmin):
-        return HttpResponseForbidden("Access Denied.")
-
     valid_statuses = [choice[0] for choice in Appointment.STATUS_CHOICES]
     if new_status and new_status not in valid_statuses:
         return JsonResponse({'status': 'error', 'message': f'Invalid status: {new_status}'}, status=400)
 
-    old_status = appointment.status
-    if new_status:
-        appointment.status = new_status
-        if new_status == Appointment.STATUS_CONFIRMED:
-            appointment.confirmed_by = user
-            appointment.confirmed_at = timezone.now()
-            if not appointment.queue_number:
-                target_date = appointment.preferred_date
-                with transaction.atomic():
-                    latest_queue = Appointment.objects.select_for_update().filter(
-                        queue_date=target_date
-                    ).aggregate(Max('queue_number'))['queue_number__max']
-                    appointment.queue_number = 1 if latest_queue is None else latest_queue + 1
-                    appointment.queue_date = target_date
-                    appointment.queue_assigned_at = timezone.now()
-        elif new_status == Appointment.STATUS_COMPLETED:
-            appointment.completed_at = timezone.now()
-        elif new_status in (Appointment.STATUS_CANCELLED, Appointment.STATUS_REJECTED):
-            appointment.cancelled_at = timezone.now()
+    with transaction.atomic():
+        appointment = get_object_or_404(
+            Appointment.objects.select_for_update(of=('self',)).select_related('patient', 'dentist'),
+            id=appointment_id
+        )
 
-    if cancellation_reason:
-        appointment.cancellation_reason = cancellation_reason
+        # Permission verification
+        if user.is_patient:
+            if appointment.patient != user:
+                return HttpResponseForbidden("Access Denied: You cannot modify another patient's appointment.")
+            if new_status != Appointment.STATUS_CANCELLED:
+                return HttpResponseForbidden("Access Denied: Patients may only request cancellation.")
+            if appointment.status in [Appointment.STATUS_COMPLETED, Appointment.STATUS_SERVING]:
+                return JsonResponse({'status': 'error', 'message': 'Cannot cancel an appointment that is already in consultation or completed.'}, status=400)
+        elif user.is_dentist:
+            if appointment.dentist and appointment.dentist != user:
+                return HttpResponseForbidden("Access Denied: You can only update appointments assigned to you.")
+            if not appointment.dentist and new_status in [Appointment.STATUS_CALLED, Appointment.STATUS_SERVING, Appointment.STATUS_COMPLETED]:
+                # Auto-assign to this on-duty dentist when calling/catering an unassigned queue item
+                appointment.dentist = user
+            if new_status not in [
+                Appointment.STATUS_CALLED,
+                Appointment.STATUS_SERVING,
+                Appointment.STATUS_COMPLETED,
+                Appointment.STATUS_CANCELLED,
+                Appointment.STATUS_NO_SHOW,
+            ]:
+                return HttpResponseForbidden("Access Denied: Dentists can only mark consultations called, serving, completed, no-show, or cancelled.")
+        elif not (user.is_staff_member or user.is_admin or user.is_superadmin):
+            return HttpResponseForbidden("Access Denied.")
 
-    # Optional dentist assignment by Staff or Admin
-    if dentist_id and (user.is_staff_member or user.is_admin):
-        dentist_user = User.objects.filter(id=dentist_id, role=User.ROLE_DENTIST, status=User.STATUS_ACTIVE).first()
-        if not dentist_user:
-            return JsonResponse({'status': 'error', 'message': 'Selected dentist was not found.'}, status=400)
-        if not dentist_user.is_on_duty and not user.is_admin:
+        old_status = appointment.status
+
+        # Data Integrity Guard: Completed or Cancelled appointments cannot return to active queue
+        active_queue_statuses = [
+            Appointment.STATUS_PENDING,
+            Appointment.STATUS_VERIFIED,
+            Appointment.STATUS_CONFIRMED,
+            Appointment.STATUS_CALLED,
+            Appointment.STATUS_SERVING,
+        ]
+        if old_status == Appointment.STATUS_COMPLETED and new_status and new_status != Appointment.STATUS_COMPLETED:
             return JsonResponse({
                 'status': 'error',
-                'message': f"Cannot assign: Dr. {dentist_user.get_full_name() or dentist_user.username} is currently OFF DUTY and unavailable."
+                'message': f"Cannot return completed appointment ({appointment.queue_display or appointment.appointment_ref}) to active queue."
             }, status=400)
-        appointment.dentist = dentist_user
 
-    appointment.save()
+        if old_status == Appointment.STATUS_CANCELLED and new_status in active_queue_statuses:
+            return JsonResponse({
+                'status': 'error',
+                'message': 'Cancelled appointments cannot return to the active waiting queue.'
+            }, status=400)
+
+        # Prevent calling a patient who is already being catered to (SERVING)
+        if old_status == Appointment.STATUS_SERVING and new_status == Appointment.STATUS_CALLED:
+            return JsonResponse({
+                'status': 'error',
+                'message': f"Patient {appointment.queue_display or appointment.appointment_ref} is already being catered to."
+            }, status=400)
+
+        # Prevent duplicate SERVING conflicts when another dentist is already catering to this patient
+        if new_status in [Appointment.STATUS_CALLED, Appointment.STATUS_SERVING]:
+            if (
+                old_status == Appointment.STATUS_SERVING
+                and appointment.served_by_id
+                and appointment.served_by_id != user.id
+                and not (user.is_admin or user.is_superadmin or user.is_staff_member)
+            ):
+                return JsonResponse({
+                    'status': 'error',
+                    'message': f"Patient {appointment.queue_display or appointment.appointment_ref} is already being catered to by another clinician."
+                }, status=409)
+
+        # Optional dentist assignment by Staff or Admin
+        if dentist_id and (user.is_staff_member or user.is_admin or user.is_superadmin):
+            dentist_user = User.objects.filter(id=dentist_id, role=User.ROLE_DENTIST, status=User.STATUS_ACTIVE).first()
+            if not dentist_user:
+                return JsonResponse({'status': 'error', 'message': 'Selected dentist was not found.'}, status=400)
+            if not dentist_user.is_on_duty and not (user.is_admin or user.is_superadmin):
+                return JsonResponse({
+                    'status': 'error',
+                    'message': f"Cannot assign: Dr. {dentist_user.get_full_name() or dentist_user.username} is currently OFF DUTY and unavailable."
+                }, status=400)
+            appointment.dentist = dentist_user
+
+        now = timezone.now()
+        if new_status:
+            appointment.status = new_status
+            if new_status == Appointment.STATUS_CONFIRMED:
+                appointment.confirmed_by = user
+                appointment.confirmed_at = now
+                if not appointment.queue_number:
+                    assign_daily_queue_number(appointment, target_date=appointment.preferred_date or timezone.localdate())
+            elif new_status == Appointment.STATUS_CALLED:
+                if not appointment.queue_number:
+                    assign_daily_queue_number(appointment, target_date=appointment.preferred_date or timezone.localdate())
+                appointment.called_by = user
+                appointment.called_at = now
+            elif new_status == Appointment.STATUS_SERVING:
+                if not appointment.queue_number:
+                    assign_daily_queue_number(appointment, target_date=appointment.preferred_date or timezone.localdate())
+                if not appointment.called_by_id:
+                    appointment.called_by = user
+                    appointment.called_at = now
+                appointment.served_by = user
+                appointment.served_at = now
+            elif new_status == Appointment.STATUS_COMPLETED:
+                appointment.completed_by = user
+                appointment.completed_at = now
+            elif new_status in (Appointment.STATUS_CANCELLED, Appointment.STATUS_REJECTED, Appointment.STATUS_NO_SHOW):
+                appointment.cancelled_at = now
+
+        if cancellation_reason:
+            appointment.cancellation_reason = cancellation_reason
+
+        appointment.save()
 
     if old_status != appointment.status:
         notify_appointment_status_change(appointment, old_status, appointment.status, actor=user, request=request)
@@ -303,16 +462,35 @@ def update_appointment_status(request, appointment_id):
         user=user,
         entity_type='Appointment',
         entity_id=appointment.appointment_ref,
-        details=f"Status changed from {old_status} to {appointment.status} (Reason: {cancellation_reason})",
+        details=f"Status changed from {old_status} to {appointment.status} [{appointment.queue_display or 'No Queue'}]",
         request=request
     )
 
+    next_patient_payload = None
+    if appointment.status in [Appointment.STATUS_COMPLETED, Appointment.STATUS_CANCELLED, Appointment.STATUS_NO_SHOW]:
+        next_waiting = get_next_waiting_appointment(appointment.queue_date or timezone.localdate())
+        if next_waiting:
+            next_patient_payload = {
+                'id': next_waiting.id,
+                'ref': next_waiting.appointment_ref,
+                'queue_number': next_waiting.queue_number,
+                'queue_number_str': next_waiting.queue_display,
+                'patient': next_waiting.patient.get_full_name() or next_waiting.patient.email,
+                'service': next_waiting.service,
+                'status': next_waiting.status,
+                'status_display': next_waiting.get_status_display(),
+            }
+
     return JsonResponse({
         'status': 'ok',
-        'message': f"Appointment {appointment.appointment_ref} updated to {appointment.get_status_display()}.",
+        'message': f"Appointment {appointment.appointment_ref} ({appointment.queue_display or 'Unqueued'}) updated to {appointment.get_status_display()}.",
         'new_status': appointment.status,
         'new_status_display': appointment.get_status_display(),
-        'queue_number': appointment.queue_number
+        'queue_number': appointment.queue_number,
+        'queue_number_str': appointment.queue_display or '--',
+        'dentist_id': appointment.dentist_id,
+        'dentist_name': f"Dr. {appointment.dentist.get_full_name() or appointment.dentist.username}" if appointment.dentist else 'General Triage',
+        'next_patient': next_patient_payload,
     })
 
 from .models import VideoCallRequest
@@ -361,7 +539,7 @@ def verify_appointment(request, appointment_id):
 @login_required
 @require_POST
 def confirm_appointment(request, appointment_id):
-    if not (request.user.is_staff_member or request.user.is_admin):
+    if not (request.user.is_staff_member or request.user.is_admin or request.user.is_superadmin):
         return HttpResponseForbidden("Access Denied.")
         
     try:
@@ -375,13 +553,7 @@ def confirm_appointment(request, appointment_id):
                 appointment.verified_by = request.user
                 appointment.verification_timestamp = timezone.now()
             
-            target_date = appointment.preferred_date
-            # Find max queue number for the scheduled consultation date with atomic lock
-            latest_queue = Appointment.objects.select_for_update().filter(
-                queue_date=target_date
-            ).aggregate(Max('queue_number'))['queue_number__max']
-            
-            next_queue = 1 if latest_queue is None else latest_queue + 1
+            target_date = appointment.preferred_date or timezone.localdate()
 
             # Optional dentist assignment during confirmation
             req_data = {}
@@ -394,7 +566,7 @@ def confirm_appointment(request, appointment_id):
                 dentist_user = User.objects.filter(id=dentist_id, role=User.ROLE_DENTIST, status=User.STATUS_ACTIVE).first()
                 if not dentist_user:
                     return JsonResponse({'status': 'error', 'message': 'Selected dentist was not found.'}, status=400)
-                if not dentist_user.is_on_duty and not request.user.is_admin:
+                if not dentist_user.is_on_duty and not (request.user.is_admin or request.user.is_superadmin):
                     return JsonResponse({
                         'status': 'error',
                         'message': f"Cannot assign: Dr. {dentist_user.get_full_name() or dentist_user.username} is currently OFF DUTY and unavailable."
@@ -405,16 +577,18 @@ def confirm_appointment(request, appointment_id):
             appointment.status = Appointment.STATUS_CONFIRMED
             appointment.confirmed_by = request.user
             appointment.confirmed_at = timezone.now()
-            appointment.queue_number = next_queue
-            appointment.queue_date = target_date
-            appointment.queue_assigned_at = timezone.now()
+            if appointment.queue_number and appointment.queue_date == target_date:
+                next_queue = appointment.queue_number
+            else:
+                next_queue = assign_daily_queue_number(appointment, target_date=target_date)
             appointment.save()
             notify_appointment_status_change(appointment, old_st, Appointment.STATUS_CONFIRMED, actor=request.user, request=request)
             
             return JsonResponse({
                 'status': 'ok', 
-                'message': 'Appointment confirmed.',
-                'queue_number': next_queue
+                'message': f'Appointment confirmed ({appointment.queue_display}).',
+                'queue_number': next_queue,
+                'queue_number_str': appointment.queue_display,
             })
     except Appointment.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': 'Appointment not found.'}, status=404)
@@ -538,6 +712,7 @@ def scan_qr(request):
             'status': appointment.status,
             'status_display': appointment.get_status_display(),
             'queue_number': appointment.queue_number,
+            'queue_number_str': appointment.queue_display or '--',
             'qr_token': appointment.qr_token,
             'patient': appointment.patient.get_full_name() or appointment.patient.email,
             'patient_id': appointment.patient.id,
@@ -597,67 +772,110 @@ def queue_portal(request):
 
 @login_required
 def queue_today(request):
+    """
+    Returns today's active queue for the Queueing Portal, Staff Portal, Dentist Portal, and Patient Portal.
+    - Strictly filters by today's calendar date (queue_date=today).
+    - Excludes COMPLETED, CANCELLED, REJECTED, and NO_SHOW from the active queue list so catered patients
+      are automatically removed from the active display upon completion while remaining in the database.
+    - Formats queue numbers strictly as 'Number XX' (two digits, no '#').
+    """
     today = timezone.localdate()
-    # Include all appointments queued for today (either queue_date=today or preferred_date=today with queue_number)
-    appointments = Appointment.objects.filter(
-        models.Q(queue_date=today) |
-        models.Q(preferred_date=today, queue_number__isnull=False)
-    ).exclude(status__in=[Appointment.STATUS_CANCELLED, Appointment.STATUS_REJECTED]).order_by('queue_number')
-    
+
+    # Count completed appointments for today from the database (preserved for history/reporting)
+    completed_count = Appointment.objects.filter(
+        queue_date=today,
+        status=Appointment.STATUS_COMPLETED
+    ).count()
+
+    # Active queue only includes today's Waiting (CONFIRMED/VERIFIED), Called (CALLED), and Being Catered (SERVING)
+    active_statuses = [
+        Appointment.STATUS_CONFIRMED,
+        Appointment.STATUS_VERIFIED,
+        Appointment.STATUS_CALLED,
+        Appointment.STATUS_SERVING,
+    ]
+    appointments = (
+        Appointment.objects.filter(
+            models.Q(queue_date=today) | models.Q(queue_date__isnull=True, preferred_date=today),
+            queue_number__isnull=False,
+            status__in=active_statuses,
+        )
+        .select_related('patient', 'dentist')
+        .order_by('queue_number', 'queue_assigned_at', 'id')
+    )
+
     results = []
     serving_item = None
+    called_item = None
+    next_waiting_item = None
     waiting_count = 0
-    completed_count = 0
-    
-    is_clinical_staff = (request.user.is_dentist or request.user.is_staff_member or request.user.is_admin or request.user.is_superadmin)
+
+    is_clinical_staff = (
+        request.user.is_dentist or request.user.is_staff_member or request.user.is_admin or request.user.is_superadmin
+    )
 
     for a in appointments:
-        raw_name = a.patient.get_full_name() or a.patient.username
-        if is_clinical_staff or a.patient == request.user:
-            patient_name = raw_name
+        is_own_ticket = (a.patient_id == request.user.id)
+        formatted_num = Appointment.format_queue_number(a.queue_number) or "--"
+        if is_clinical_staff or is_own_ticket:
+            raw_name = a.patient.get_full_name() or a.patient.username
+            dentist_name = f"Dr. {a.dentist.get_full_name() or a.dentist.username}" if a.dentist else "General Triage"
+            service_name = a.service or "Dental Consultation"
+            time_str = a.queue_assigned_at.strftime('%I:%M %p') if a.queue_assigned_at else (a.preferred_time or '')
+            item = {
+                'id': a.id,
+                'queue_number': a.queue_number,
+                'queue_number_str': formatted_num,
+                'ref': a.appointment_ref,
+                'patient': raw_name,
+                'service': service_name,
+                'dentist': dentist_name,
+                'dentist_id': a.dentist_id,
+                'status': a.status,
+                'status_display': a.get_status_display(),
+                'time': time_str,
+                'is_own': is_own_ticket,
+            }
         else:
-            # Mask name for privacy in shared public queues (e.g. "Sarah J." or "B***")
-            parts = raw_name.split()
-            if len(parts) >= 2:
-                patient_name = f"{parts[0]} {parts[-1][0]}."
-            elif len(parts) == 1 and len(parts[0]) > 1:
-                patient_name = f"{parts[0][0]}***"
-            else:
-                patient_name = "Patient"
+            # F-16: Strict data minimization for other patients' queue tickets when viewed by a patient:
+            # expose ONLY queue_number, queue_number_str, and status — never expose other patients'
+            # names, clinical treatment/service, reference codes, or internal database IDs.
+            item = {
+                'queue_number': a.queue_number,
+                'queue_number_str': formatted_num,
+                'patient': 'Queued Patient',
+                'service': 'Clinic Visit',
+                'dentist': 'Clinic Consultation Room',
+                'status': a.status,
+                'status_display': a.get_status_display(),
+                'is_own': False,
+            }
 
-        dentist_name = f"Dr. {a.dentist.get_full_name() or a.dentist.username}" if a.dentist else "General Triage"
-        service_name = a.service or "Dental Consultation"
-        time_str = a.queue_assigned_at.strftime('%I:%M %p') if a.queue_assigned_at else (a.preferred_time or '')
-        
-        item = {
-            'id': a.id,
-            'queue_number': a.queue_number,
-            'queue_number_str': f"#{a.queue_number:03d}" if a.queue_number else "--",
-            'ref': a.appointment_ref,
-            'patient': patient_name,
-            'service': service_name,
-            'dentist': dentist_name,
-            'status': a.status,
-            'status_display': a.get_status_display(),
-            'time': time_str,
-        }
-        
         if a.status == Appointment.STATUS_SERVING and not serving_item:
             serving_item = item
-        if a.status in [Appointment.STATUS_CONFIRMED, Appointment.STATUS_VERIFIED]:
+        elif a.status == Appointment.STATUS_CALLED and not called_item:
+            called_item = item
+        elif a.status in [Appointment.STATUS_CONFIRMED, Appointment.STATUS_VERIFIED]:
             waiting_count += 1
-        elif a.status == Appointment.STATUS_COMPLETED:
-            completed_count += 1
-            
+            if not next_waiting_item:
+                next_waiting_item = item
+
         results.append(item)
-        
+
+    # If no patient is marked SERVING yet, highlight the currently CALLED patient in the main banner
+    banner_serving = serving_item or called_item
+
     return JsonResponse({
         'status': 'ok',
+        'queue_date': today.isoformat(),
         'queue': results,
-        'total': len(results),
+        'total': len(results) + completed_count,
+        'active_count': len(results),
         'waiting_count': waiting_count,
         'completed_count': completed_count,
-        'serving': serving_item
+        'serving': banner_serving,
+        'called': called_item,
+        'next_waiting': next_waiting_item,
     })
 
 
@@ -815,7 +1033,7 @@ def patient_live_updates(request):
     appointments = Appointment.objects.filter(patient=user).select_related('dentist').order_by('preferred_date', 'preferred_time', 'created_at')
 
     from dental_records.models import DentalRecord
-    confirmed_count = appointments.filter(status=Appointment.STATUS_CONFIRMED).count()
+    confirmed_count = appointments.filter(status__in=[Appointment.STATUS_CONFIRMED, Appointment.STATUS_CALLED, Appointment.STATUS_SERVING]).count()
     pending_count = appointments.filter(status__in=[Appointment.STATUS_PENDING, Appointment.STATUS_VERIFIED]).count()
     records_count = DentalRecord.objects.filter(patient=user, patient_viewable=True).count()
 
@@ -840,7 +1058,7 @@ def patient_live_updates(request):
         time_formatted = a.preferred_time or 'Scheduled Consultation'
         is_checked_in = bool(a.verification_timestamp or a.status in [
             Appointment.STATUS_VERIFIED, Appointment.STATUS_CONFIRMED,
-            Appointment.STATUS_SERVING, Appointment.STATUS_COMPLETED
+            Appointment.STATUS_CALLED, Appointment.STATUS_SERVING, Appointment.STATUS_COMPLETED
         ])
         checkin_message = (
             f"Your visit has been checked in successfully. Your clinic visit for {date_formatted} at {time_formatted} has been recorded."
@@ -858,6 +1076,7 @@ def patient_live_updates(request):
             'status': a.status,
             'status_display': a.get_status_display(),
             'queue_number': a.queue_number,
+            'queue_number_str': Appointment.format_queue_number(a.queue_number) or '--',
             'qr_token': a.qr_token,
             'dentist_name': a.dentist.get_full_name() or a.dentist.username if a.dentist else "Assigned upon confirmation",
             'notes': a.notes or '',
@@ -872,19 +1091,41 @@ def patient_live_updates(request):
             'updated_at': a.updated_at.isoformat()
         })
 
-    # Fetch currently serving appointment for today (if any)
+    # Fetch currently serving or called appointment for today (if any)
     from django.conf import settings
     serving_appt = Appointment.objects.filter(
-        models.Q(queue_date=today) | models.Q(preferred_date=today, queue_number__isnull=False),
-        status=Appointment.STATUS_SERVING
-    ).order_by('queue_number').first()
+        queue_date=today,
+        status__in=[Appointment.STATUS_SERVING, Appointment.STATUS_CALLED]
+    ).order_by('-status', 'queue_number').first()
 
-    now_serving = {
-        'id': serving_appt.id,
-        'queue_number': serving_appt.queue_number,
-        'dentist_name': serving_appt.dentist.get_full_name() or serving_appt.dentist.username if serving_appt.dentist else "Dentist",
-        'service': serving_appt.service,
-    } if serving_appt else None
+    # F-16: Only expose full serving details if it is the patient's own appointment;
+    # otherwise expose only the queue ticket number.
+    if serving_appt:
+        if serving_appt.patient_id == user.id:
+            now_serving = {
+                'id': serving_appt.id,
+                'queue_number': serving_appt.queue_number,
+                'queue_number_str': serving_appt.queue_display,
+                'status': serving_appt.status,
+                'status_display': serving_appt.get_status_display(),
+                'dentist_name': serving_appt.dentist.get_full_name() or serving_appt.dentist.username if serving_appt.dentist else "Dentist",
+                'service': serving_appt.service,
+                'is_own': True,
+            }
+        else:
+            now_serving = {
+                'queue_number': serving_appt.queue_number,
+                'queue_number_str': serving_appt.queue_display,
+                'status': serving_appt.status,
+                'status_display': serving_appt.get_status_display(),
+                'dentist_name': "Consultation Room",
+                'is_own': False,
+            }
+    else:
+        now_serving = None
+
+    from config.views import is_phone_service_available
+    phone_is_open, _, phone_status_message = is_phone_service_available()
 
     clinic_info = {
         'name': getattr(settings, 'CLINIC_NAME', 'Rombines Dental Clinic'),
@@ -892,6 +1133,9 @@ def patient_live_updates(request):
         'mobile': getattr(settings, 'CLINIC_MOBILE', '09654851397'),
         'email': getattr(settings, 'EMAIL_HOST_USER', 'rombines.dental.clinic.bayawan@gmail.com'),
         'address': getattr(settings, 'CLINIC_ADDRESS', 'National Highway Tinago, Bayawan City'),
+        'phone_is_open': phone_is_open,
+        'phone_status_message': phone_status_message,
+        'operating_hours': 'Mon–Fri, 8:00 AM – 5:00 PM PHT',
     }
 
     return JsonResponse({
@@ -916,26 +1160,32 @@ def patient_live_updates(request):
 def dentist_live_updates(request):
     """
     Real-time polling endpoint for on-duty dentists.
-    Returns latest unassigned visits and assigned visits so changes reflect immediately.
+    Returns latest unassigned visits, active assigned visits, and today's queue synchronization state.
     """
     user = request.user
-    if not (user.is_dentist or user.is_admin):
+    if not (user.is_dentist or user.is_admin or user.is_superadmin):
         return HttpResponseForbidden("Access Denied.")
+
+    today = timezone.localdate()
 
     unassigned = Appointment.objects.filter(
         dentist__isnull=True
     ).exclude(
-        status__in=[Appointment.STATUS_COMPLETED, Appointment.STATUS_CANCELLED]
-    ).select_related('patient').order_by('preferred_date')[:50]
+        status__in=[Appointment.STATUS_COMPLETED, Appointment.STATUS_CANCELLED, Appointment.STATUS_REJECTED, Appointment.STATUS_NO_SHOW]
+    ).select_related('patient').order_by('preferred_date', 'queue_number')[:50]
 
     assigned = Appointment.objects.filter(
         dentist=user
-    ).select_related('patient').order_by('preferred_date')
+    ).exclude(
+        status__in=[Appointment.STATUS_COMPLETED, Appointment.STATUS_CANCELLED, Appointment.STATUS_REJECTED, Appointment.STATUS_NO_SHOW]
+    ).select_related('patient').order_by('preferred_date', 'queue_number')
 
     unassigned_items = [
         {
             'id': a.id,
             'ref': a.appointment_ref,
+            'queue_number': a.queue_number,
+            'queue_number_str': a.queue_display or '--',
             'patient_name': a.patient.get_full_name() or a.patient.email,
             'patient_phone': a.patient.phone or a.patient.email,
             'service': a.service,
@@ -951,6 +1201,8 @@ def dentist_live_updates(request):
         {
             'id': a.id,
             'ref': a.appointment_ref,
+            'queue_number': a.queue_number,
+            'queue_number_str': a.queue_display or '--',
             'patient_id': a.patient.id,
             'patient_name': a.patient.get_full_name() or a.patient.email,
             'service': a.service,
@@ -963,12 +1215,29 @@ def dentist_live_updates(request):
         for a in assigned
     ]
 
+    next_waiting = get_next_waiting_appointment(today)
+    next_waiting_payload = None
+    if next_waiting:
+        next_waiting_payload = {
+            'id': next_waiting.id,
+            'ref': next_waiting.appointment_ref,
+            'queue_number': next_waiting.queue_number,
+            'queue_number_str': next_waiting.queue_display,
+            'patient_name': next_waiting.patient.get_full_name() or next_waiting.patient.email,
+            'service': next_waiting.service,
+            'status': next_waiting.status,
+            'status_display': next_waiting.get_status_display(),
+        }
+
     return JsonResponse({
         'status': 'ok',
         'unassigned_appointments': unassigned_items,
         'assigned_appointments': assigned_items,
-        'unassigned_count': len(unassigned_items)
+        'unassigned_count': len(unassigned_items),
+        'assigned_count': len(assigned_items),
+        'next_waiting': next_waiting_payload,
     })
+
 
 
 

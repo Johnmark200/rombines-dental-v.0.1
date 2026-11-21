@@ -1,5 +1,7 @@
 import os
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from accounts.models import User
 from audit.models import log_activity
@@ -53,6 +55,10 @@ class Command(BaseCommand):
         user.is_superuser = True
         user.first_name = 'Super'
         user.last_name = 'Admin'
+        try:
+            validate_password(password, user=user)
+        except ValidationError as exc:
+            raise CommandError(f"Superadmin password failed policy validation: {'; '.join(exc.messages)}")
         user.set_password(password)
         user.save()
 

@@ -91,24 +91,26 @@ def notify_new_appointment_request(appointment, request=None):
             request=request,
         )
 
-    # 2. Staff Portal — New Appointment Request Alert Email
+    # 2. Staff Portal — New Appointment Request Alert Email (PHI-minimized per F-27)
     _, clinic_inbox = parseaddr(
         getattr(settings, "SERVER_EMAIL", "")
         or getattr(settings, "EMAIL_HOST_USER", "")
         or getattr(settings, "DEFAULT_FROM_EMAIL", "")
     )
     if clinic_inbox and "@" in clinic_inbox:
-        staff_subject = f"[Staff Alert] New Appointment Request [{ref}] - {patient_name}"
+        has_notes = "Yes (View in authenticated Staff Portal)" if (appointment.notes and appointment.notes.strip()) else "None"
+        staff_subject = f"[Staff Alert] New Appointment Request [{ref}]"
         staff_text = (
             f"Rombines Dental Clinic — Staff Portal Alert\n\n"
             f"A new patient appointment request requires triage and confirmation.\n\n"
             f"Reference: {ref}\n"
-            f"Patient: {patient_name} ({patient_email or 'No email'} | {patient_phone or 'No phone'})\n"
+            f"Patient: {patient_name}\n"
             f"Service: {service}\n"
             f"Preferred Date: {date_str}\n"
             f"Preferred Time: {time_str}\n"
             f"Priority: {priority_display}\n"
-            f"Notes: {appointment.notes or 'None'}\n"
+            f"Patient Notes: {has_notes}\n\n"
+            f"Please sign in to the Staff Portal to review clinical notes and confirm the appointment."
         )
         staff_html = build_clinical_html_email(
             badge_text=f"New Request • {priority_display} Priority",
@@ -120,13 +122,13 @@ def notify_new_appointment_request(appointment, request=None):
             detail_rows=[
                 ("Reference Code", ref),
                 ("Patient Name", patient_name),
-                ("Patient Contact", f"{patient_email} / {patient_phone or 'N/A'}"),
                 ("Requested Service", service),
                 ("Preferred Schedule", f"{date_str} • {time_str}"),
                 ("Triage Priority", priority_display),
+                ("Clinical Notes", has_notes),
             ],
-            callout_title="Patient Notes",
-            callout_body=appointment.notes or "No additional clinical notes provided.",
+            callout_title="Privacy & Triage Notice",
+            callout_body="To protect patient privacy, clinical notes are only displayed inside the authenticated Staff Portal.",
         )
         send_system_email(
             recipient_email=clinic_inbox,
@@ -161,7 +163,8 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
     time_str = appointment.preferred_time or "Scheduled Window"
     service = appointment.service
     ref = appointment.appointment_ref
-    queue_str = f"Your queue number is #{appointment.queue_number:03d}." if appointment.queue_number else ""
+    formatted_queue = appointment.queue_display
+    queue_str = f"Your queue number is {formatted_queue}." if formatted_queue else ""
     dentist_name = (
         f"Dr. {appointment.dentist.get_full_name() or appointment.dentist.username}"
         if appointment.dentist else "Clinic Attending Dentist"
@@ -200,7 +203,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
                 ("Date", date_str),
                 ("Time Slot", time_str),
                 ("Assigned Dentist", dentist_name),
-                ("Queue Number", f"#{appointment.queue_number:03d}" if appointment.queue_number else "Assigned at Check-in"),
+                ("Queue Number", formatted_queue if formatted_queue else "Assigned at Check-in"),
             ],
             callout_title="Arrival & QR Check-In",
             callout_body=(
@@ -208,7 +211,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
                 "Your digital QR check-in code is ready in your Patient Portal."
             ),
         )
-        sms_text = f"Rombines Clinic: Hello {patient_name}, your appointment {ref} for {date_str} is CONFIRMED. {queue_str}".strip()
+        sms_text = f"Rombines Clinic: Your appointment {ref} for {date_str} is CONFIRMED. {queue_str} Check your Patient Portal for details.".strip()
 
     elif new_status == "VERIFIED":
         notif_type = "APPOINTMENT_CHECKIN"
@@ -236,7 +239,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
             callout_title="Waiting Lounge",
             callout_body="Please make yourself comfortable in the waiting area while our clinical team prepares for your consultation.",
         )
-        sms_text = f"Rombines Clinic: Your visit has been checked in successfully. Your clinic visit for {date_str} at {time_str} has been recorded."
+        sms_text = f"Rombines Clinic: Your visit ({ref}) has been checked in for {date_str} at {time_str}."
 
     elif new_status in ("CANCELLED", "REJECTED"):
         is_rejected = (new_status == "REJECTED")
@@ -273,7 +276,11 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
             callout_bg="#FEF2F2",
             footer_note=f"Need to book a new slot? Sign in to the Patient Portal or call us at {clinic_phone}.",
         )
-        sms_text = f"Rombines Clinic: Your appointment {ref} for {date_str} has been {new_status.lower()}. Details: {reason}"
+        # Do not include raw free-text clinical/cancellation notes in cleartext SMS (F-27)
+        sms_text = (
+            f"Rombines Clinic: Your appointment {ref} for {date_str} has been {new_status.lower()}. "
+            f"Please sign in to your Patient Portal or call {clinic_phone} for details."
+        )
 
     elif new_status == "COMPLETED":
         notif_type = "APPOINTMENT_COMPLETED"

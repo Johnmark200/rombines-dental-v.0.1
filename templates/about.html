@@ -80,7 +80,7 @@
               <a href="contact.html" class="btn btn-primary">Schedule a Consultation</a>
             </div>
           </div>
-          <img class="about-image" src="https://images.pexels.com/photos/3762453/pexels-photo-3762453.jpeg?auto=compress&cs=tinysrgb&w=800" alt="Happy patient smiling during a dental health check">
+          <img class="about-image" loading="lazy" src="{{ site_images.about_main.url }}" alt="{{ site_images.about_main.alt }}" onerror="this.onerror=null;this.src='{{ site_images.about_main.fallback_url|escapejs }}';">
         </div>
       </section>
 

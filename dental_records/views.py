@@ -20,6 +20,7 @@ from inventory.services import (
     InsufficientStockError,
     DuplicateSubmissionError
 )
+from config.security import check_clinical_access_or_break_glass
 
 
 @login_required
@@ -27,8 +28,9 @@ def list_records(request):
     """
     List dental records and patient dental transactions:
     - Patient: only own viewable clinical records
-    - Dentist: all clinic patient dental transactions (with option to filter 'my')
-    - Staff & Admin: all clinic patient dental transactions for coordination & record keeping
+    - Dentist: records for patients under their care (or all if admin/break-glass)
+    - Front-desk Staff (ROLE_STAFF): denied access to clinical dental records (F-05)
+    - Admin / Superadmin: all clinic patient dental transactions
     """
     user = request.user
     query = request.GET.get('q', '').strip()
@@ -36,12 +38,15 @@ def list_records(request):
 
     if user.is_patient:
         records = DentalRecord.objects.filter(patient=user, patient_viewable=True)
-    elif user.is_dentist:
+    elif user.is_dentist and not (user.is_admin or user.is_superadmin):
         if filter_mode == 'my':
             records = DentalRecord.objects.filter(dentist=user)
         else:
-            records = DentalRecord.objects.all()
-    else:  # Staff or Admin
+            assigned_patient_ids = Appointment.objects.filter(dentist=user).values_list('patient_id', flat=True)
+            records = DentalRecord.objects.filter(
+                Q(dentist=user) | Q(patient_id__in=assigned_patient_ids)
+            ).distinct()
+    else:  # Staff (Clinical Assist), Admin, or Superadmin
         records = DentalRecord.objects.all()
 
     records = records.select_related('patient', 'dentist')
@@ -58,6 +63,14 @@ def list_records(request):
             Q(dentist__first_name__icontains=query) |
             Q(dentist__last_name__icontains=query)
         )
+
+    log_activity(
+        'VIEW_DENTAL_RECORD_LIST',
+        user=user,
+        entity_type='DentalRecord',
+        details=f"Viewed clinical dental records list (filter='{filter_mode}', search='{query[:40]}')",
+        request=request,
+    )
 
     return render(request, 'dental_records/list.html', {
         'records': records,
@@ -78,6 +91,23 @@ def view_record_detail(request, record_id):
     if user.is_patient and (record.patient != user or not record.patient_viewable):
         return HttpResponseForbidden("Access Denied: You cannot view another patient's medical records.")
 
+    # Dentists must have a care relationship with the patient or provide break-glass reason (F-05)
+    if user.is_dentist and not (user.is_admin or user.is_superadmin) and record.dentist != user:
+        allowed, err_msg = check_clinical_access_or_break_glass(
+            request, user, record.patient, target_label=f"DentalRecord#{record.id}"
+        )
+        if not allowed:
+            return HttpResponseForbidden(err_msg)
+
+    log_activity(
+        'VIEW_DENTAL_RECORD_DETAIL',
+        user=user,
+        entity_type='DentalRecord',
+        entity_id=str(record.id),
+        details=f"Viewed clinical record #{record.id} ('{record.title}')",
+        request=request,
+    )
+
     consumptions = record.supply_consumptions.select_related('item', 'recorded_by').all()
     transactions = record.inventory_transactions.select_related('item', 'performed_by').all()
 
@@ -92,11 +122,10 @@ def view_record_detail(request, record_id):
 @require_POST
 def create_record(request):
     """
-    Only licensed dentists can author clinical records.
-    Validates that dentist is currently on duty.
-    Option B Integration: processes consumed dental supplies and automatically deducts from inventory.
+    Allows licensed dentists (and staff acting in Clinical Assist mode on behalf of an attending dentist)
+    to author clinical records.
     """
-    if not request.user.is_on_duty and not request.user.is_admin:
+    if request.user.role == User.ROLE_DENTIST and not request.user.is_on_duty:
         return JsonResponse({
             'status': 'error',
             'message': 'You are currently OFF DUTY. Please set your status to On Duty before recording clinical procedures.'
@@ -109,6 +138,7 @@ def create_record(request):
 
     patient_id = data.get('patient_id')
     appointment_id = data.get('appointment_id')
+    dentist_id = data.get('dentist_id')
     title = data.get('title', '').strip()
     record_type = data.get('record_type', 'consultation')
     tooth_number = data.get('tooth_number', '').strip()
@@ -127,10 +157,25 @@ def create_record(request):
         appointment = Appointment.objects.filter(id=appointment_id, patient=patient_user).first()
         if not appointment:
             return JsonResponse({'status': 'error', 'message': 'Specified appointment does not belong to this patient.'}, status=400)
+
+    # Resolve attending dentist (supports Staff acting on behalf of a busy dentist)
+    attending_dentist = request.user
+    if request.user.role != User.ROLE_DENTIST:
+        if dentist_id:
+            attending_dentist = User.objects.filter(id=dentist_id, role=User.ROLE_DENTIST).first() or request.user
+        elif appointment and appointment.dentist:
+            attending_dentist = appointment.dentist
+        else:
+            attending_dentist = (
+                User.objects.filter(role=User.ROLE_DENTIST, status=User.STATUS_ACTIVE, is_on_duty=True).first()
+                or User.objects.filter(role=User.ROLE_DENTIST, status=User.STATUS_ACTIVE).first()
+                or request.user
+            )
+
     if not appointment:
         appointment = Appointment.objects.filter(
             patient=patient_user,
-            dentist=request.user,
+            dentist=attending_dentist,
             status__in=[Appointment.STATUS_CONFIRMED, Appointment.STATUS_SERVING, Appointment.STATUS_VERIFIED, Appointment.STATUS_PENDING]
         ).first()
 
@@ -164,7 +209,7 @@ def create_record(request):
         with transaction.atomic():
             record = DentalRecord.objects.create(
                 patient=patient_user,
-                dentist=request.user,
+                dentist=attending_dentist,
                 appointment=appointment,
                 title=title,
                 record_type=record_type,
@@ -187,8 +232,9 @@ def create_record(request):
             # If linked to appointment, set appointment completed
             if appointment and appointment.status != Appointment.STATUS_COMPLETED:
                 appointment.status = Appointment.STATUS_COMPLETED
+                appointment.completed_by = request.user
                 appointment.completed_at = timezone.now()
-                appointment.save(update_fields=['status', 'completed_at', 'updated_at'])
+                appointment.save(update_fields=['status', 'completed_by', 'completed_at', 'updated_at'])
 
             log_activity(
                 'CREATE_CLINICAL_RECORD',
@@ -210,8 +256,18 @@ def create_record(request):
         }, status=400)
     except ValidationError as e:
         return JsonResponse({'status': 'error', 'message': str(e.message if hasattr(e, 'message') else e)}, status=400)
-    except Exception as e:
-        return JsonResponse({'status': 'error', 'message': f"Failed to save record: {str(e)}"}, status=400)
+    except Exception:
+        log_activity(
+            'CREATE_CLINICAL_RECORD_ERROR',
+            user=request.user,
+            entity_type='DentalRecord',
+            details="Unhandled error while creating clinical record.",
+            request=request,
+        )
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Failed to save clinical record due to an internal error. Please verify your inputs and try again.'
+        }, status=400)
 
     return JsonResponse({
         'status': 'ok',

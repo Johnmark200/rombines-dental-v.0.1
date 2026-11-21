@@ -3,55 +3,147 @@
 {% block title %}Patient Portal{% endblock %}
 
 {% block content %}
-<div class="portal-banner">
-  <div>
-    <h1>Welcome, {{ request.user.first_name|default:request.user.username }}</h1>
-    <p>Manage your dental visits, review clinical care summaries, and coordinate upcoming appointments.</p>
+<!-- Warm-Canvas Patient Greeting Header -->
+<div class="patient-greeting-bar">
+  <div class="patient-greeting-left">
+    <h1 class="patient-greeting-title">Good day, {{ request.user.first_name|default:request.user.username }}</h1>
+    <span class="patient-id-pill">Patient ID: {{ profile.patient_id }}</span>
   </div>
-  <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+  <div class="patient-greeting-actions">
     <button type="button" class="btn btn-coral" id="tour-patient-book-btn" onclick="document.getElementById('modal-book-visit').classList.add('open')">
-      <i data-lucide="calendar-plus" style="width: 16px; height: 16px;"></i> + Request Appointment
+      <i data-lucide="plus" style="width: 16px; height: 16px;"></i> New Appointment
     </button>
   </div>
 </div>
 
-<!-- Patient ID & Metric Cards -->
-<div class="stats-row" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
-  <div class="stat-card">
-    <div class="stat-icon" style="background: #e9e5f5; color: #5a4db2;"><i data-lucide="id-card"></i></div>
-    <div class="stat-meta">
-      <span class="stat-num" style="font-size: 1.35rem; font-family: monospace;">{{ profile.patient_id }}</span>
-      <span class="stat-label">Unique Patient ID</span>
+<!-- 3-Card Actionable KPI Strip -->
+<div class="patient-kpi-strip">
+  <div class="patient-kpi-card">
+    <div class="patient-kpi-top">
+      <span class="patient-kpi-label">Next Visit</span>
+      {% if next_visit %}
+        <span class="badge badge-{{ next_visit.status|lower }}">{{ next_visit.get_status_display }}</span>
+      {% else %}
+        <span class="badge badge-completed">None Scheduled</span>
+      {% endif %}
     </div>
-  </div>
-  <div class="stat-card" style="border-left: 3px solid var(--coral);">
-    <div class="stat-icon" style="background: #fff4ed; color: var(--coral);"><i data-lucide="calendar-check"></i></div>
-    <div class="stat-meta">
-      <span class="stat-num" id="stat-today-count" style="color: var(--coral);">{{ stats.today_appointments_count|default:0 }}</span>
-      <span class="stat-label">Today's Visits</span>
+    <div class="patient-kpi-value">
+      {% if next_visit %}
+        {{ next_visit.preferred_date|date:"M d" }}{% if next_visit.preferred_time %}, {{ next_visit.preferred_time|truncatechars:14 }}{% endif %}
+      {% else %}
+        No upcoming visit
+      {% endif %}
     </div>
+    <span class="patient-kpi-sub">
+      <strong id="stat-today-count">{{ stats.today_appointments_count|default:0 }}</strong> today &bull;
+      <strong id="stat-confirmed-count">{{ stats.confirmed_appointments }}</strong> confirmed &bull;
+      <strong id="stat-pending-count">{{ stats.pending_appointments }}</strong> under review
+    </span>
   </div>
-  <div class="stat-card">
-    <div class="stat-icon"><i data-lucide="check-circle-2"></i></div>
-    <div class="stat-meta">
-      <span class="stat-num" id="stat-confirmed-count">{{ stats.confirmed_appointments }}</span>
-      <span class="stat-label">Confirmed Visits</span>
+
+  <div class="patient-kpi-card">
+    <div class="patient-kpi-top">
+      <span class="patient-kpi-label">Live Queue Position</span>
+      <i data-lucide="activity" style="width: 16px; height: 16px; color: var(--color-teal);"></i>
     </div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon" style="background: var(--warning-bg); color: var(--warning);"><i data-lucide="clock"></i></div>
-    <div class="stat-meta">
-      <span class="stat-num" id="stat-pending-count">{{ stats.pending_appointments }}</span>
-      <span class="stat-label">Under Review</span>
+    <div class="patient-kpi-value">
+      {% if active_queue_display %}{{ active_queue_display }}{% else %}--{% endif %}
     </div>
+    <span class="patient-kpi-sub">
+      {% if active_queue_display %}Active in today's clinic queue{% else %}Assigned when checked in today{% endif %}
+    </span>
   </div>
-  <div class="stat-card">
-    <div class="stat-icon"><i data-lucide="file-heart"></i></div>
-    <div class="stat-meta">
-      <span class="stat-num" id="stat-records-count">{{ stats.records_count }}</span>
-      <span class="stat-label">Dental Records</span>
+
+  <div class="patient-kpi-card">
+    <div class="patient-kpi-top">
+      <span class="patient-kpi-label">Completed Visits</span>
+      <i data-lucide="file-heart" style="width: 16px; height: 16px; color: var(--color-teal);"></i>
     </div>
+    <div class="patient-kpi-value">{{ stats.completed_appointments|default:0 }}</div>
+    <span class="patient-kpi-sub">
+      <strong id="stat-records-count">{{ stats.records_count }}</strong> clinical records on file
+    </span>
   </div>
+</div>
+
+<!-- 2-Column Split: Upcoming Appointments (Left) & Smile Care Plan / Records (Right) -->
+<div class="patient-overview-split">
+  <section class="card" aria-labelledby="upcoming-appts-heading">
+    <div class="card-header">
+      <h2 id="upcoming-appts-heading" class="card-title">Upcoming Appointments</h2>
+      <a href="#section-my-appointments-history" class="btn btn-sm btn-outline">View All</a>
+    </div>
+    <div class="appt-stack-list">
+      {% for appt in appointments|slice:":4" %}
+        <div class="appt-stack-row {% if forloop.first and appt.status|upper != 'COMPLETED' and appt.status|upper != 'CANCELLED' %}is-next{% endif %}">
+          <div class="appt-stack-info">
+            <h4>{{ appt.service }}</h4>
+            <p>{{ appt.preferred_date|date:"M d, Y" }} &bull; {{ appt.preferred_time|default:"Scheduled Slot" }}</p>
+          </div>
+          <div class="appt-stack-actions">
+            <span class="badge badge-{{ appt.status|lower }}">{{ appt.get_status_display }}</span>
+            {% if appt.status|upper != 'COMPLETED' and appt.status|upper != 'CANCELLED' %}
+              <a href="#appt-row-{{ appt.id }}" class="btn btn-sm btn-outline">Manage</a>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p style="color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0;">No appointments scheduled yet. Click <strong>New Appointment</strong> above to book your visit.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="care-plan-heading">
+    <div class="card-header">
+      <h2 id="care-plan-heading" class="card-title">Smile Care Plan &amp; Records</h2>
+    </div>
+    <div class="care-progress-wrap">
+      <div class="care-progress-header">
+        <span>Treatment progress</span>
+        <span>{{ care_progress_pct|default:0 }}%</span>
+      </div>
+      <div class="care-progress-track" role="progressbar" aria-valuenow="{{ care_progress_pct|default:0 }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="care-progress-fill" style="width: {{ care_progress_pct|default:0 }}%;"></div>
+      </div>
+      <div class="care-progress-scale">
+        <span>Started</span>
+        <span>Completed</span>
+      </div>
+    </div>
+
+    {% with latest_rec=dental_records.first %}
+      <a href="{% url 'record_list' %}" class="care-recent-visit">
+        <div>
+          <strong>{% if latest_rec %}{{ latest_rec.title }}{% else %}No recent clinical record yet{% endif %}</strong>
+          <span>{% if latest_rec %}{{ latest_rec.created_at|date:"l, M d, Y" }} &bull; {{ latest_rec.get_record_type_display }}{% else %}Your dental visit summaries will appear here{% endif %}</span>
+        </div>
+        <i data-lucide="chevron-right" style="width: 18px; height: 18px; color: var(--muted);"></i>
+      </a>
+    {% endwith %}
+
+    <div class="care-download-list">
+      <a href="{% url 'appointment_list' %}" class="care-download-card">
+        <div class="care-download-left">
+          <i data-lucide="receipt" style="width: 20px; height: 20px; color: var(--color-navy);"></i>
+          <div>
+            <strong>Visit Summaries &amp; Receipts</strong>
+            <small>View appointment references &amp; QR passes</small>
+          </div>
+        </div>
+        <i data-lucide="download" style="width: 17px; height: 17px; color: var(--color-teal);"></i>
+      </a>
+      <a href="{% url 'record_list' %}" class="care-download-card">
+        <div class="care-download-left">
+          <i data-lucide="file-text" style="width: 20px; height: 20px; color: var(--color-navy);"></i>
+          <div>
+            <strong>Dental Records</strong>
+            <small>{{ stats.records_count }} clinical record{{ stats.records_count|pluralize }} available</small>
+          </div>
+        </div>
+        <i data-lucide="download" style="width: 17px; height: 17px; color: var(--color-teal);"></i>
+      </a>
+    </div>
+  </section>
 </div>
 
 <div class="dashboard-grid">
@@ -223,7 +315,7 @@
               <td id="appt-ref-cell-{{ appt.id }}">
                 <code>{{ appt.appointment_ref }}</code><br>
                 {% if appt.qr_token %}<small style="color:var(--muted);" class="qr-token-label">QR: {{ appt.qr_token|slice:":12" }}...</small><br>{% endif %}
-                {% if appt.queue_number %}<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: #{{ appt.queue_number }}</strong></small>{% endif %}
+                {% if appt.queue_number %}<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: {{ appt.queue_display }}</strong></small>{% endif %}
               </td>
               <td>
                 <strong>{{ appt.service }}</strong>
@@ -634,11 +726,13 @@
   }
 </style>
 
+{{ appointments_data|json_script:"initial-appointments-data" }}
 <script>
-  // Initial Context Payload passed securely from Django View
-  const INITIAL_APPOINTMENTS = {{ appointments_json|safe|default:'[]' }};
-  const TODAY_STR = '{{ today_str }}';
-  const TODAY_FORMATTED = '{{ today_formatted }}';
+  // Initial Context Payload passed securely via Django json_script (F-02)
+  const _initialApptEl = document.getElementById('initial-appointments-data');
+  const INITIAL_APPOINTMENTS = _initialApptEl ? JSON.parse(_initialApptEl.textContent) : [];
+  const TODAY_STR = '{{ today_str|escapejs }}';
+  const TODAY_FORMATTED = '{{ today_formatted|escapejs }}';
 
   const patientAppointmentsCache = {};
   let currentQRToken = '';
@@ -944,9 +1038,10 @@
         </div>
       ` : '';
 
-      const queueBadge = v.queue_number ? `
+      const qLabel = v.queue_number_str || (v.queue_number ? `Number ${String(v.queue_number).padStart(2, '0')}` : '');
+      const queueBadge = qLabel ? `
         <div style="font-size: 0.82rem; font-weight: 800; color: var(--coral); background: #fff4ed; border: 1px solid #ffd8bf; padding: 0.2rem 0.55rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.3rem;">
-          <span>Queue Ticket:</span> <strong>#${v.queue_number}</strong>
+          <span>Queue Ticket:</span> <strong>${qLabel}</strong>
         </div>
       ` : '';
 
@@ -1102,7 +1197,7 @@
 
     if (queueBox && queueVal) {
       if (appt.queue_number) {
-        queueVal.textContent = `#${appt.queue_number}`;
+        queueVal.textContent = appt.queue_number_str || `Number ${String(appt.queue_number).padStart(2, '0')}`;
         queueBox.style.display = 'block';
       } else {
         queueBox.style.display = 'none';
@@ -1198,7 +1293,8 @@
     if (refCell) {
       let queueHtml = '';
       if (appt.queue_number) {
-        queueHtml = `<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: #${appt.queue_number}</strong></small>`;
+        const qLabel = appt.queue_number_str || `Number ${String(appt.queue_number).padStart(2, '0')}`;
+        queueHtml = `<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: ${qLabel}</strong></small>`;
       }
       const qrHtml = appt.qr_token ? `<small style="color:var(--muted);" class="qr-token-label">QR: ${appt.qr_token.substring(0,12)}...</small><br>` : '';
       refCell.innerHTML = `<code>${escapeHtml(appt.ref)}</code><br>${qrHtml}${queueHtml}`;
@@ -1251,7 +1347,8 @@
 
     let queueHtml = '';
     if (appt.queue_number) {
-      queueHtml = `<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: #${appt.queue_number}</strong></small>`;
+      const qLabel = appt.queue_number_str || `Number ${String(appt.queue_number).padStart(2, '0')}`;
+      queueHtml = `<small style="color:var(--coral);" class="queue-num-label"><strong>Queue No: ${qLabel}</strong></small>`;
     }
     const qrHtml = appt.qr_token ? `<small style="color:var(--muted);" class="qr-token-label">QR: ${appt.qr_token.substring(0,12)}...</small><br>` : '';
 

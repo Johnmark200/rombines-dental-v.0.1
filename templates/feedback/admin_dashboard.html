@@ -1,0 +1,444 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Feedback Management{% endblock %}
+
+{% block breadcrumb %}
+  <span class="portal-breadcrumb-tag">Administration &bull; Feedback Management</span>
+{% endblock %}
+
+{% block content %}
+<div class="portal-banner">
+  <div>
+    <h1>Feedback &amp; Star-Rating Management</h1>
+    <p>Monitor patient satisfaction, website usability, and application ratings from one centralized dashboard.</p>
+  </div>
+  <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+    <button type="button" class="btn btn-outline" style="background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.28);" onclick="exportFeedbackCsv()">
+      <i data-lucide="download" style="width: 16px; height: 16px;"></i> Export CSV Report
+    </button>
+    <button type="button" class="btn btn-coral" onclick="document.getElementById('modal-feedback-settings').classList.add('open')">
+      <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px;"></i> Invitation Settings
+    </button>
+  </div>
+</div>
+
+<!-- 8-Metric Dashboard Statistics Row -->
+<div class="stats-row" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));">
+  <div class="stat-card">
+    <div class="stat-icon"><i data-lucide="message-square-heart"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-total">{{ stats.total }}</span>
+      <span class="stat-label">Total Submissions</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background: #fdf5ea; color: #c78b1b;"><i data-lucide="star"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-avg">{{ stats.average_rating }}</span>
+      <span class="stat-label">Average Rating</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background: #e7f4ed; color: #26745d;"><i data-lucide="calendar-days"></i></div>
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-month">{{ stats.this_month }}</span>
+      <span class="stat-label">This Month</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-5">{{ stats.five_star }}</span>
+      <span class="stat-label">5-Star Ratings</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-4">{{ stats.four_star }}</span>
+      <span class="stat-label">4-Star Ratings</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-3">{{ stats.three_star }}</span>
+      <span class="stat-label">3-Star Ratings</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-2">{{ stats.two_star }}</span>
+      <span class="stat-label">2-Star Ratings</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-meta">
+      <span class="stat-num" id="fb-stat-1" style="color: var(--error);">{{ stats.one_star }}</span>
+      <span class="stat-label">1-Star Ratings</span>
+    </div>
+  </div>
+</div>
+
+<!-- Filters & Feedback Management Table -->
+<div class="card">
+  <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+    <h2 class="card-title" style="margin: 0;">All Feedback Submissions</h2>
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+      <input type="search" id="filter-q" class="form-control" style="width: 210px; padding: 0.45rem 0.75rem; font-size: 0.84rem;" placeholder="Search feedback..." oninput="debouncedLoadFeedback()">
+      <select id="filter-source" class="form-control" style="width: auto; padding: 0.45rem 0.75rem; font-size: 0.84rem;" onchange="loadFeedback(1)">
+        <option value="">All Sources</option>
+        {% for val, label in sources %}
+          <option value="{{ val }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select id="filter-rating" class="form-control" style="width: auto; padding: 0.45rem 0.75rem; font-size: 0.84rem;" onchange="loadFeedback(1)">
+        <option value="">All Ratings</option>
+        <option value="5">5 Stars</option>
+        <option value="4">4 Stars</option>
+        <option value="3">3 Stars</option>
+        <option value="2">2 Stars</option>
+        <option value="1">1 Star</option>
+      </select>
+      <select id="filter-category" class="form-control" style="width: auto; max-width: 200px; padding: 0.45rem 0.75rem; font-size: 0.84rem;" onchange="loadFeedback(1)">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+      </select>
+      <select id="filter-status" class="form-control" style="width: auto; padding: 0.45rem 0.75rem; font-size: 0.84rem;" onchange="loadFeedback(1)">
+        <option value="">All Statuses</option>
+        {% for val, label in statuses %}
+          <option value="{{ val }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="portal-table" id="table-admin-feedback">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Source</th>
+          <th>Rating</th>
+          <th>Category</th>
+          <th>Feedback Summary</th>
+          <th>User Type</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-admin-feedback">
+        <tr>
+          <td colspan="8" style="text-align: center; padding: 2rem; color: var(--muted);">Loading feedback submissions...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pager-footer" id="fb-pager-footer">
+    <span id="fb-pager-info">Showing 0 items</span>
+    <div style="display: flex; gap: 0.4rem;">
+      <button type="button" class="btn btn-sm btn-outline" id="fb-prev-btn" onclick="changeFeedbackPage(-1)">Prev</button>
+      <button type="button" class="btn btn-sm btn-outline" id="fb-next-btn" onclick="changeFeedbackPage(1)">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: View Full Feedback & Respond -->
+<div id="modal-feedback-detail" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fb-detail-title">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3 id="fb-detail-title" style="font-family: var(--font-serif); font-size: 1.3rem;">Feedback Details</h3>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeDetailModal()">&times;</button>
+    </div>
+    <div id="fb-detail-body" style="font-size: 0.9rem;"></div>
+  </div>
+</div>
+
+<!-- Modal: Invitation Frequency & Feature Settings -->
+<div id="modal-feedback-settings" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fb-settings-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="fb-settings-title" style="font-family: var(--font-serif); font-size: 1.3rem;">Feedback Invitation Settings</h3>
+      <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('modal-feedback-settings').classList.remove('open')">&times;</button>
+    </div>
+    <form id="form-feedback-settings" onsubmit="saveFeedbackSettings(event)">
+      <div class="form-group">
+        <label style="display: flex; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="cfg-public-enabled" {% if feedback_settings.public_enabled %}checked{% endif %}>
+          <span>Enable Public Website Floating Feedback</span>
+        </label>
+        <input type="number" id="cfg-public-cooldown" class="form-control" min="1" max="8760" value="{{ feedback_settings.public_cooldown_hours }}" placeholder="Cooldown hours">
+      </div>
+      <div class="form-group">
+        <label style="display: flex; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="cfg-app-enabled" {% if feedback_settings.app_enabled %}checked{% endif %}>
+          <span>Enable Main Application Feedback Invitation</span>
+        </label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+          <input type="number" id="cfg-app-cooldown" class="form-control" min="1" max="8760" value="{{ feedback_settings.app_cooldown_hours }}" title="Cooldown hours">
+          <input type="number" id="cfg-app-delay" class="form-control" min="2" max="600" value="{{ feedback_settings.app_delay_seconds }}" title="Delay seconds">
+        </div>
+      </div>
+      <div class="form-group">
+        <label style="display: flex; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="cfg-patient-enabled" {% if feedback_settings.patient_enabled %}checked{% endif %}>
+          <span>Enable Patient Portal Feedback Pop-up</span>
+        </label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+          <input type="number" id="cfg-patient-cooldown" class="form-control" min="1" max="8760" value="{{ feedback_settings.patient_cooldown_hours }}" title="Cooldown hours">
+          <input type="number" id="cfg-patient-delay" class="form-control" min="2" max="600" value="{{ feedback_settings.patient_delay_seconds }}" title="Delay seconds">
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-feedback-settings').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-coral">Save Settings</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  let fbCurrentPage = 1;
+  let fbTotalPages = 1;
+  let fbSearchTimer = null;
+
+  function getCookie(name) {
+    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function buildFilterQuery(page) {
+    const params = new URLSearchParams();
+    if (page) params.set('page', page);
+    const source = document.getElementById('filter-source').value;
+    const rating = document.getElementById('filter-rating').value;
+    const category = document.getElementById('filter-category').value;
+    const status = document.getElementById('filter-status').value;
+    const q = document.getElementById('filter-q').value.trim();
+    if (source) params.set('source', source);
+    if (rating) params.set('rating', rating);
+    if (category) params.set('category', category);
+    if (status) params.set('status', status);
+    if (q) params.set('q', q);
+    return params.toString();
+  }
+
+  function updateStatsCards(stats) {
+    if (!stats) return;
+    document.getElementById('fb-stat-total').textContent = stats.total;
+    document.getElementById('fb-stat-avg').textContent = stats.average_rating;
+    document.getElementById('fb-stat-month').textContent = stats.this_month;
+    document.getElementById('fb-stat-5').textContent = stats.five_star;
+    document.getElementById('fb-stat-4').textContent = stats.four_star;
+    document.getElementById('fb-stat-3').textContent = stats.three_star;
+    document.getElementById('fb-stat-2').textContent = stats.two_star;
+    document.getElementById('fb-stat-1').textContent = stats.one_star;
+  }
+
+  function renderStars(n) {
+    return '<span style="color:#e5a93c;letter-spacing:1px;">' + '&#9733;'.repeat(n) + '</span>' +
+           '<span style="color:#d4dbd8;">' + '&#9733;'.repeat(5 - n) + '</span>';
+  }
+
+  function statusBadgeClass(st) {
+    if (st === 'resolved') return 'badge-confirmed';
+    if (st === 'reviewed') return 'badge-pending';
+    if (st === 'archived') return 'badge-completed';
+    return 'badge-active';
+  }
+
+  async function loadFeedback(page) {
+    fbCurrentPage = page || 1;
+    const tbody = document.getElementById('tbody-admin-feedback');
+    try {
+      const resp = await fetch('/feedback/api/admin/list/?' + buildFilterQuery(fbCurrentPage), {
+        credentials: 'same-origin',
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.status !== 'ok') {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--error);padding:1.5rem;">Failed to load feedback.</td></tr>';
+        return;
+      }
+      updateStatsCards(data.stats);
+      fbTotalPages = data.pagination.total_pages || 1;
+      document.getElementById('fb-pager-info').textContent =
+        'Page ' + data.pagination.page + ' of ' + fbTotalPages + ' (' + data.pagination.total_items + ' total)';
+      document.getElementById('fb-prev-btn').disabled = !data.pagination.has_previous;
+      document.getElementById('fb-next-btn').disabled = !data.pagination.has_next;
+
+      if (!data.items.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:2rem;">No feedback submissions match your current filters.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.items.map(function (item) {
+        return (
+          '<tr>' +
+          '  <td style="font-size:0.8rem;color:var(--muted);white-space:nowrap;">' + escapeHtml(item.submission_date) + '</td>' +
+          '  <td><span class="badge" style="background:var(--secondary-soft);color:var(--secondary);">' + escapeHtml(item.source_display) + '</span></td>' +
+          '  <td style="white-space:nowrap;">' + renderStars(item.rating) + '</td>' +
+          '  <td><strong>' + escapeHtml(item.category) + '</strong></td>' +
+          '  <td style="max-width:260px;">' + escapeHtml(item.summary) + '</td>' +
+          '  <td>' + escapeHtml(item.user_type) + '</td>' +
+          '  <td><span class="badge ' + statusBadgeClass(item.status) + '">' + escapeHtml(item.status_display) + '</span></td>' +
+          '  <td style="white-space:nowrap;">' +
+          '    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
+          '      <button type="button" class="btn btn-sm btn-primary" onclick="openDetailModal(' + item.id + ')">View</button>' +
+          '      <button type="button" class="btn btn-sm btn-outline" onclick="quickUpdateStatus(' + item.id + ', \'reviewed\')">Reviewed</button>' +
+          '      <button type="button" class="btn btn-sm btn-secondary" onclick="quickUpdateStatus(' + item.id + ', \'resolved\')">Resolve</button>' +
+          '      <button type="button" class="btn btn-sm btn-outline" onclick="quickUpdateStatus(' + item.id + ', \'archived\')">Archive</button>' +
+          '    </div>' +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join('');
+    } catch (_) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--error);padding:1.5rem;">Network error loading feedback.</td></tr>';
+    }
+  }
+
+  function debouncedLoadFeedback() {
+    clearTimeout(fbSearchTimer);
+    fbSearchTimer = setTimeout(function () { loadFeedback(1); }, 250);
+  }
+
+  function changeFeedbackPage(delta) {
+    const next = fbCurrentPage + delta;
+    if (next >= 1 && next <= fbTotalPages) loadFeedback(next);
+  }
+
+  async function quickUpdateStatus(id, statusVal) {
+    const resp = await fetch('/feedback/api/admin/' + id + '/update/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({ status: statusVal }),
+    });
+    if (resp.ok) {
+      loadFeedback(fbCurrentPage);
+    }
+  }
+
+  async function openDetailModal(id) {
+    const modal = document.getElementById('modal-feedback-detail');
+    const body = document.getElementById('fb-detail-body');
+    body.innerHTML = '<p style="color:var(--muted);">Loading details...</p>';
+    modal.classList.add('open');
+
+    const resp = await fetch('/feedback/api/admin/' + id + '/', { credentials: 'same-origin' });
+    const data = await resp.json();
+    if (!resp.ok || !data.feedback) {
+      body.innerHTML = '<p style="color:var(--error);">Unable to load feedback record.</p>';
+      return;
+    }
+    const fb = data.feedback;
+    const recText = fb.would_recommend === true ? 'Yes' : (fb.would_recommend === false ? 'No' : 'Not specified');
+    let subHtml = '';
+    if (fb.sub_ratings && Object.keys(fb.sub_ratings).length) {
+      subHtml = '<div style="margin:0.75rem 0;"><strong>Dimension Ratings:</strong> ' +
+        Object.entries(fb.sub_ratings).map(function (kv) {
+          return '<span class="badge" style="margin-right:0.35rem;">' + escapeHtml(kv[0].replace(/_/g, ' ')) + ': ' + kv[1] + '&#9733;</span>';
+        }).join('') + '</div>';
+    }
+
+    body.innerHTML =
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;background:var(--bg);padding:0.9rem;border-radius:10px;">' +
+      '  <div><strong>Source:</strong> ' + escapeHtml(fb.source_display) + '</div>' +
+      '  <div><strong>Rating:</strong> ' + renderStars(fb.rating) + ' (' + fb.rating + '/5)</div>' +
+      '  <div><strong>Category:</strong> ' + escapeHtml(fb.category) + '</div>' +
+      '  <div><strong>Submitted:</strong> ' + escapeHtml(fb.submission_date) + '</div>' +
+      '  <div><strong>User Type:</strong> ' + escapeHtml(fb.user_type) + '</div>' +
+      '  <div><strong>Submitted By:</strong> ' + escapeHtml(fb.user_display) + '</div>' +
+      '</div>' +
+      subHtml +
+      '<div class="form-group"><label>Comments</label><div style="padding:0.75rem;background:#fff;border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;">' + escapeHtml(fb.comments || '(None)') + '</div></div>' +
+      (fb.suggestions ? '<div class="form-group"><label>Suggestions</label><div style="padding:0.75rem;background:#fff;border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;">' + escapeHtml(fb.suggestions) + '</div></div>' : '') +
+      (fb.source === 'patient_portal' ? '<div style="margin-bottom:0.85rem;"><strong>Would Recommend Clinic:</strong> ' + recText + '</div>' : '') +
+      '<form onsubmit="submitAdminResponse(event, ' + fb.id + ')">' +
+      '  <div class="form-group"><label for="detail-status">Status</label>' +
+      '    <select id="detail-status" class="form-control">' +
+      '      <option value="new" ' + (fb.status === 'new' ? 'selected' : '') + '>New</option>' +
+      '      <option value="reviewed" ' + (fb.status === 'reviewed' ? 'selected' : '') + '>Reviewed</option>' +
+      '      <option value="resolved" ' + (fb.status === 'resolved' ? 'selected' : '') + '>Resolved</option>' +
+      '      <option value="archived" ' + (fb.status === 'archived' ? 'selected' : '') + '>Archived</option>' +
+      '    </select>' +
+      '  </div>' +
+      '  <div class="form-group"><label for="detail-response">Administrator Response / Internal Resolution Note</label>' +
+      '    <textarea id="detail-response" class="form-control" placeholder="Record response or follow-up notes...">' + escapeHtml(fb.admin_response || '') + '</textarea>' +
+      '  </div>' +
+      '  <div style="display:flex;justify-content:flex-end;gap:0.5rem;">' +
+      '    <button type="button" class="btn btn-outline" onclick="closeDetailModal()">Close</button>' +
+      '    <button type="submit" class="btn btn-coral">Save Update</button>' +
+      '  </div>' +
+      '</form>';
+  }
+
+  function closeDetailModal() {
+    document.getElementById('modal-feedback-detail').classList.remove('open');
+  }
+
+  async function submitAdminResponse(e, id) {
+    e.preventDefault();
+    const statusVal = document.getElementById('detail-status').value;
+    const responseText = document.getElementById('detail-response').value.trim();
+    const resp = await fetch('/feedback/api/admin/' + id + '/update/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({ status: statusVal, admin_response: responseText }),
+    });
+    if (resp.ok) {
+      closeDetailModal();
+      loadFeedback(fbCurrentPage);
+    }
+  }
+
+  async function saveFeedbackSettings(e) {
+    e.preventDefault();
+    const payload = {
+      public_enabled: document.getElementById('cfg-public-enabled').checked,
+      public_cooldown_hours: Number(document.getElementById('cfg-public-cooldown').value || 168),
+      app_enabled: document.getElementById('cfg-app-enabled').checked,
+      app_cooldown_hours: Number(document.getElementById('cfg-app-cooldown').value || 336),
+      app_delay_seconds: Number(document.getElementById('cfg-app-delay').value || 12),
+      patient_enabled: document.getElementById('cfg-patient-enabled').checked,
+      patient_cooldown_hours: Number(document.getElementById('cfg-patient-cooldown').value || 168),
+      patient_delay_seconds: Number(document.getElementById('cfg-patient-delay').value || 10),
+    };
+    const resp = await fetch('/feedback/api/admin/settings/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      document.getElementById('modal-feedback-settings').classList.remove('open');
+    }
+  }
+
+  function exportFeedbackCsv() {
+    window.location.href = '/feedback/api/admin/export/?' + buildFilterQuery('');
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    loadFeedback(1);
+  });
+</script>
+{% endblock %}

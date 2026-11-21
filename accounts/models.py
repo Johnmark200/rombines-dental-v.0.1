@@ -18,10 +18,12 @@ class User(AbstractUser):
     )
 
     STATUS_ACTIVE = 'active'
+    STATUS_PENDING_VERIFICATION = 'pending_verification'
     STATUS_DEACTIVATED = 'deactivated'
 
     STATUS_CHOICES = (
         (STATUS_ACTIVE, 'Active'),
+        (STATUS_PENDING_VERIFICATION, 'Pending Email Verification'),
         (STATUS_DEACTIVATED, 'Deactivated'),
     )
 
@@ -41,6 +43,17 @@ class User(AbstractUser):
     is_italic = models.BooleanField(default=False)
     custom_accent = models.CharField(max_length=25, default='', blank=True)
     notification_preferences = models.JSONField(default=dict, blank=True)
+
+    # Security, Multi-Factor Authentication, Email Verification & Consent Governance (F-08, F-10, F-22)
+    mfa_enabled = models.BooleanField(default=False, help_text="Whether TOTP Multi-Factor Authentication is enabled for this account.")
+    mfa_secret = models.CharField(max_length=64, blank=True, default='', help_text="Base32 RFC 6238 TOTP secret.")
+    must_change_password = models.BooleanField(default=False, help_text="Requires user to set a new password upon next sign-in.")
+    email_verified = models.BooleanField(default=True, help_text="Whether the user has verified ownership of their email address.")
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    email_verification_token_hash = models.CharField(max_length=64, blank=True, default='', help_text="SHA-256 hash of active email verification token (never plaintext).")
+    email_verification_sent_at = models.DateTimeField(null=True, blank=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    privacy_policy_version = models.CharField(max_length=32, blank=True, default='')
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

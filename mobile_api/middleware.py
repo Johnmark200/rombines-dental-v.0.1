@@ -82,6 +82,12 @@ class BearerTokenMiddleware:
                      'message': 'This account has been deactivated.'},
                     status=403,
                 )
+            if not getattr(user, 'email_verified', True) or getattr(user, 'status', 'active') == 'pending_verification':
+                return JsonResponse(
+                    {'status': 'error', 'code': 'email_unverified',
+                     'message': 'Please verify your email address before accessing the portal.'},
+                    status=403,
+                )
             request.user = user
             request._dont_enforce_csrf_checks = True
             request.auth_via_bearer = True

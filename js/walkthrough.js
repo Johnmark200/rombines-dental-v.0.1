@@ -331,9 +331,9 @@
           },
           {
             selector: '.nav-actions',
-            title: 'Sign In & One-Click Role Demos',
+            title: 'Role-Based Portal Sign In',
             icon: 'log-in',
-            body: 'Access your secure Patient Portal, or test drive Admin, Staff, and Dentist features with preloaded credentials on the Sign In page!',
+            body: 'Access your secure Patient, Dentist, Staff, or Administrator portal using your authorized clinic credentials.',
             demoAction: null
           }
         ];
@@ -706,8 +706,8 @@
           <div class="wt-feature-pill">
             <div class="wt-feat-icon">🔑</div>
             <div class="wt-feat-text">
-              <strong>Role Demos</strong>
-              <p>Explore patient, dentist, and staff portals with demo accounts.</p>
+              <strong>Role-Based Portals</strong>
+              <p>Dedicated secure portals for patients, dentists, and clinic staff.</p>
             </div>
           </div>
         `;

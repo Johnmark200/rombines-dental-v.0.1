@@ -1,5 +1,6 @@
 import json
-from django.test import TestCase, Client
+from unittest.mock import patch
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from accounts.models import User
 
@@ -73,6 +74,8 @@ class WalkthroughStatusAPITest(TestCase):
 
 class PersonalizationSettingsTest(TestCase):
     def setUp(self):
+        from config.security import reset_all_rate_limits
+        reset_all_rate_limits()
         self.client = Client()
         self.user = User.objects.create_user(
             username='settings_user',
@@ -545,6 +548,21 @@ class GmailSmtpAndCentralizedNotificationTests(TestCase):
             content_type='application/json',
         )
         self.assertEqual(resp_signup.status_code, 200)
+        verify_log = NotificationLog.objects.filter(
+            notification_type='EMAIL_VERIFICATION',
+            recipient='carlo.mendoza@example.com',
+        ).first()
+        self.assertIsNotNone(verify_log)
+        self.assertEqual(verify_log.status, NotificationLog.STATUS_SENT)
+
+        import re
+        from django.core import mail
+        verify_email = next(m for m in mail.outbox if 'carlo.mendoza@example.com' in m.to)
+        match = re.search(r'/accounts/verify-email/([^/]+)/([^/\s"\']+)/', verify_email.body)
+        self.assertIsNotNone(match)
+        resp_verify = self.client.get(reverse('verify_email', args=[match.group(1), match.group(2)]))
+        self.assertEqual(resp_verify.status_code, 200)
+
         reg_log = NotificationLog.objects.filter(
             notification_type='ACCOUNT_REGISTRATION',
             recipient='carlo.mendoza@example.com',
@@ -714,35 +732,37 @@ class GmailSmtpAndCentralizedNotificationTests(TestCase):
 
     def test_09_forgot_password_nonexistent_vs_existing_email_validation(self):
         """
-        Verify Forgot Password notifies the user when the typed email does NOT exist
-        in the database, and sends the password reset link to the typed email when it exists.
+        Verify Forgot Password prevents account enumeration (F-11) by returning
+        uniform responses when the typed email does NOT exist vs. when it exists,
+        while only dispatching an actual reset email for registered accounts.
         """
         from django.core import mail
+        from config.security import reset_all_rate_limits
 
+        reset_all_rate_limits()
         self.client.logout()
         mail.outbox.clear()
 
-        # 1. Non-existent email on HTML form (/accounts/password-reset/)
+        # 1. Non-existent email on HTML form (/accounts/password-reset/) -> uniform 302 redirect, 0 emails sent
         resp_missing = self.client.post(
             reverse('password_reset'),
             {'email': 'unknown_user_not_in_db@gmail.com'},
         )
-        self.assertEqual(resp_missing.status_code, 200)
-        self.assertContains(resp_missing, "This email account does not exist in our database.")
+        self.assertEqual(resp_missing.status_code, 302)
         self.assertEqual(len(mail.outbox), 0)
 
-        # 2. Non-existent email on JSON API (/accounts/api/password-reset/)
+        # 2. Non-existent email on JSON API (/accounts/api/password-reset/) -> uniform 200 OK, 0 emails sent
         api_missing = self.client.post(
             reverse('api_password_reset'),
             data=json.dumps({'email': 'unknown_user_not_in_db@gmail.com'}),
             content_type='application/json',
         )
-        self.assertEqual(api_missing.status_code, 404)
-        self.assertFalse(api_missing.json()['exists'])
-        self.assertIn("does not exist in our database", api_missing.json()['message'])
+        self.assertEqual(api_missing.status_code, 200)
+        self.assertEqual(api_missing.json()['status'], 'ok')
+        self.assertNotIn('exists', api_missing.json())
         self.assertEqual(len(mail.outbox), 0)
 
-        # 3. Existing registered email on HTML form -> sends reset link to that email
+        # 3. Existing registered email on HTML form -> uniform 302 redirect, sends reset link to that email
         resp_valid = self.client.post(
             reverse('password_reset'),
             {'email': self.patient_user.email},
@@ -754,16 +774,206 @@ class GmailSmtpAndCentralizedNotificationTests(TestCase):
         self.assertEqual(len(mail.outbox[0].alternatives), 1)
         self.assertIn('Reset My Password', mail.outbox[0].alternatives[0][0])
 
-        # 4. Existing registered email on JSON API -> sends reset link to that email
+        # 4. Existing registered email on JSON API -> uniform 200 OK, sends reset link to that email
         api_valid = self.client.post(
             reverse('api_password_reset'),
             data=json.dumps({'email': self.patient_user.email}),
             content_type='application/json',
         )
         self.assertEqual(api_valid.status_code, 200)
-        self.assertTrue(api_valid.json()['exists'])
+        self.assertEqual(api_valid.json()['status'], 'ok')
+        self.assertNotIn('exists', api_valid.json())
         self.assertEqual(len(mail.outbox), 2)
         self.assertIn(self.patient_user.email, mail.outbox[1].to)
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    EMAIL_HOST_USER='rombines.dental.clinic.bayawan@gmail.com',
+    DEFAULT_FROM_EMAIL='Rombines Dental Clinic <rombines.dental.clinic.bayawan@gmail.com>',
+)
+class EmailValidationAndRegistrationConfirmationTests(TestCase):
+    """
+    Tests all 10 required scenarios for Email Validation and Registration Confirmation.
+    """
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = Client()
+
+    def _post_signup(self, email, username, name='Test Patient'):
+        return self.client.post(
+            reverse('signup'),
+            data=json.dumps({
+                'name': name,
+                'email': email,
+                'username': username,
+                'phone': '09171234567',
+                'password': 'StrongPassword123!',
+                'confirmPassword': 'StrongPassword123!',
+                'termsAccepted': True,
+            }),
+            content_type='application/json',
+        )
+
+    def test_01_valid_gmail_creates_pending_unverified_account_until_verified(self):
+        """Scenario 1 & 7: Valid Gmail address creates pending unverified account; login blocked until verified."""
+        from django.core import mail
+        import re
+
+        res = self._post_signup('juan.delacruz.valid@gmail.com', 'juandelacruz')
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data['status'], 'ok')
+        self.assertTrue(data['verification_required'])
+
+        user = User.objects.get(email='juan.delacruz.valid@gmail.com')
+        self.assertFalse(user.email_verified)
+        self.assertFalse(user.is_active)
+        self.assertEqual(user.status, User.STATUS_PENDING_VERIFICATION)
+        self.assertTrue(bool(user.email_verification_token_hash))
+
+        # Scenario 7: Attempt to access account before email verification -> blocked (403)
+        login_res = self.client.post(
+            reverse('login'),
+            data=json.dumps({'identifier': 'juan.delacruz.valid@gmail.com', 'password': 'StrongPassword123!'}),
+            content_type='application/json',
+        )
+        self.assertEqual(login_res.status_code, 403)
+        self.assertTrue(login_res.json().get('email_verification_required'))
+
+        # Verify email using token from outbox
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r'/accounts/verify-email/([^/]+)/([^/\s"\']+)/', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        # Ensure plaintext token is NOT stored in DB (only SHA-256 hash)
+        self.assertNotEqual(user.email_verification_token_hash, match.group(2))
+
+        verify_res = self.client.get(reverse('verify_email', args=[match.group(1), match.group(2)]))
+        self.assertEqual(verify_res.status_code, 200)
+        self.assertContains(verify_res, 'Email successfully verified!')
+
+        user.refresh_from_db()
+        self.assertTrue(user.email_verified)
+        self.assertTrue(user.is_active)
+        self.assertEqual(user.status, User.STATUS_ACTIVE)
+        self.assertEqual(user.email_verification_token_hash, '')
+
+        # Scenario 10: Registration confirmation email sent after activation without exposing password/token
+        self.assertEqual(len(mail.outbox), 2)
+        confirm_msg = mail.outbox[1]
+        self.assertIn('juan.delacruz.valid@gmail.com', confirm_msg.to)
+        self.assertIn('Patient', confirm_msg.body)
+        self.assertNotIn('StrongPassword123!', confirm_msg.body)
+        self.assertNotIn(match.group(2), confirm_msg.body)
+
+        # Reusing the same token is rejected
+        reuse_res = self.client.get(reverse('verify_email', args=[match.group(1), match.group(2)]))
+        self.assertEqual(reuse_res.status_code, 400)
+
+    def test_02_valid_non_gmail_address_supported(self):
+        """Scenario 2: Non-Gmail addresses (e.g. yahoo.com) are accepted and verified via email."""
+        from django.core import mail
+        import re
+
+        res = self._post_signup('maria.santos@yahoo.com', 'mariasantos', name='Maria Santos')
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['verification_required'])
+        self.assertEqual(len(mail.outbox), 1)
+
+        match = re.search(r'/accounts/verify-email/([^/]+)/([^/\s"\']+)/', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        verify_res = self.client.get(reverse('verify_email', args=[match.group(1), match.group(2)]))
+        self.assertEqual(verify_res.status_code, 200)
+        user = User.objects.get(email='maria.santos@yahoo.com')
+        self.assertTrue(user.email_verified)
+        self.assertTrue(user.is_active)
+
+    def test_03_invalid_and_undeliverable_email_rejected(self):
+        """Scenario 3: Rejects malformed, disposable, typo, and nonexistent/undeliverable domains."""
+        # Malformed
+        r1 = self._post_signup('not-an-email', 'baduser1')
+        self.assertEqual(r1.status_code, 400)
+
+        # Disposable domain
+        r2 = self._post_signup('temp@mailinator.com', 'baduser2')
+        self.assertEqual(r2.status_code, 400)
+
+        # Typo domain
+        r3 = self._post_signup('user@gmial.com', 'baduser3')
+        self.assertEqual(r3.status_code, 400)
+
+        # Nonexistent / unresolvable domain (DNS lookup raises gaierror)
+        with patch('socket.getaddrinfo', side_effect=OSError('DNS resolution failed')):
+            r4 = self._post_signup('person@nonexistent-domain-xyz-9999.invalid', 'baduser4')
+            self.assertEqual(r4.status_code, 400)
+
+    def test_04_duplicate_email_rejected(self):
+        """Scenario 4: Already registered email address is rejected."""
+        User.objects.create_user(
+            username='existingp',
+            email='existing@gmail.com',
+            password='StrongPassword123!',
+            role=User.ROLE_PATIENT,
+            email_verified=True,
+        )
+        res = self._post_signup('existing@gmail.com', 'newuser2')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('already registered', res.json()['message'].lower())
+
+    def test_05_expired_verification_token_rejected(self):
+        """Scenario 6: Expired verification tokens (>24 hours) are rejected."""
+        from django.core import mail
+        import re
+
+        res = self._post_signup('expired.user@gmail.com', 'expireduser')
+        self.assertEqual(res.status_code, 200)
+        match = re.search(r'/accounts/verify-email/([^/]+)/([^/\s"\']+)/', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+
+        user = User.objects.get(email='expired.user@gmail.com')
+        with patch('accounts.views.EMAIL_VERIFICATION_MAX_AGE_SECONDS', -1):
+            verify_res = self.client.get(reverse('verify_email', args=[match.group(1), match.group(2)]))
+        self.assertEqual(verify_res.status_code, 400)
+        self.assertContains(verify_res, 'expired', status_code=400)
+        user.refresh_from_db()
+        self.assertFalse(user.email_verified)
+
+    def test_06_resend_verification_email_and_rate_limit(self):
+        """Scenario 8: Resending verification emails works and enforces rate limiting (max 3 per 15 min)."""
+        from django.core import mail
+
+        res = self._post_signup('resend.user@gmail.com', 'resenduser')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Up to 3 resends allowed within window
+        for _ in range(3):
+            r_ok = self.client.post(
+                reverse('api_resend_verification_email'),
+                data=json.dumps({'email': 'resend.user@gmail.com'}),
+                content_type='application/json',
+            )
+            self.assertEqual(r_ok.status_code, 200)
+        self.assertEqual(len(mail.outbox), 4)
+
+        # 4th resend is rate-limited (429)
+        r_limited = self.client.post(
+            reverse('api_resend_verification_email'),
+            data=json.dumps({'email': 'resend.user@gmail.com'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_limited.status_code, 429)
+
+    def test_07_smtp_connection_failure_handled_gracefully(self):
+        """Scenario 9: SMTP connection failure returns 502 with clear feedback and does not activate user."""
+        with patch('config.email_service.EmailMultiAlternatives.send', side_effect=ConnectionRefusedError('SMTP down')):
+            res = self._post_signup('smtp.fail@gmail.com', 'smtpfailuser')
+        self.assertEqual(res.status_code, 502)
+        self.assertIn('could not deliver the verification email', res.json()['message'].lower())
+        self.assertFalse(User.objects.filter(email='smtp.fail@gmail.com', email_verified=True).exists())
+
 
 
 

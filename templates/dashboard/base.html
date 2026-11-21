@@ -67,12 +67,12 @@
     }
 
     .brand-name {
-      font-family: var(--font-script, "Great Vibes", cursive) !important;
-      font-size: 1.7rem !important;
-      font-weight: 400 !important;
-      letter-spacing: 0.02em !important;
-      color: var(--primary) !important;
-      line-height: 1.05 !important;
+      font-family: var(--font-serif, "Fraunces", serif);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--primary);
+      line-height: 1.1;
     }
 
     /* Dark Theme Token Overrides */
@@ -1424,16 +1424,20 @@
       color: var(--primary);
     }
   </style>
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <link rel="stylesheet" href="/static/css/feedback.css">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="{% if request.user.is_authenticated and request.user.theme == 'dark' %}theme-dark{% endif %}" style="font-size: var(--base-font-size, 16px); {% if request.user.is_authenticated and request.user.is_bold %}font-weight: 600;{% endif %} {% if request.user.is_authenticated and request.user.is_italic %}font-style: italic;{% endif %}">
+<body class="{% if request.user.is_authenticated and request.user.theme == 'dark' %}theme-dark{% endif %} {% block body_class %}{% endblock %}" style="font-size: var(--base-font-size, 16px); {% if request.user.is_authenticated and request.user.is_bold %}font-weight: 600;{% endif %} {% if request.user.is_authenticated and request.user.is_italic %}font-style: italic;{% endif %}">
   <!-- Mobile Topbar for Smaller Screens -->
   <header class="portal-mobile-topbar" role="banner">
     <button type="button" class="sidebar-toggle-btn" id="portal-sidebar-toggle" aria-label="Open navigation sidebar">
       <i data-lucide="menu"></i>
     </button>
     <a class="mobile-brand" href="/" title="Back to Public Website">
-      <span class="brand-mark" aria-hidden="true">R</span>
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5C5.2 3.5 3.5 5.4 3.5 8c0 2.7 1.2 4.6 1.8 6.8.6 2.1 1 5.7 2.6 5.7 1.3 0 1.8-2.6 2.6-4.2.4-.8 1.1-1.3 1.5-1.3s1.1.5 1.5 1.3c.8 1.6 1.3 4.2 2.6 4.2 1.6 0 2-3.6 2.6-5.7.6-2.2 1.8-4.1 1.8-6.8 0-2.6-1.7-4.5-4-4.5-1.6 0-2.7.7-4.5.7s-2.9-.7-4.5-.7z"/></svg>
+      </span>
       <span class="brand-name">Rombines Dental</span>
     </a>
     <div class="mobile-user-avatar" title="{{ request.user.get_full_name|default:request.user.username }}">
@@ -1450,7 +1454,9 @@
       <!-- Sidebar Brand Header -->
       <div class="sidebar-brand-wrapper">
         <a class="brand" href="/" title="Back to Public Website">
-          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5C5.2 3.5 3.5 5.4 3.5 8c0 2.7 1.2 4.6 1.8 6.8.6 2.1 1 5.7 2.6 5.7 1.3 0 1.8-2.6 2.6-4.2.4-.8 1.1-1.3 1.5-1.3s1.1.5 1.5 1.3c.8 1.6 1.3 4.2 2.6 4.2 1.6 0 2-3.6 2.6-5.7.6-2.2 1.8-4.1 1.8-6.8 0-2.6-1.7-4.5-4-4.5-1.6 0-2.7.7-4.5.7s-2.9-.7-4.5-.7z"/></svg>
+          </span>
           <div class="brand-text">
             <span class="brand-name">Rombines Dental</span>
             <span class="brand-badge">Clinical Portal</span>
@@ -1514,12 +1520,20 @@
             <i data-lucide="shield-check"></i>
             <span>Audit Logs</span>
           </a>
+          <a href="{% url 'admin_feedback_dashboard' %}" class="{% if request.resolver_match.url_name == 'admin_feedback_dashboard' %}active{% endif %}">
+            <i data-lucide="star"></i>
+            <span>Feedback &amp; Ratings</span>
+          </a>
 
         {% elif request.user.is_dentist %}
-          <div class="nav-section-title">Doctor Workspace</div>
+          <div class="nav-section-title">Clinic Operations Hub</div>
           <a href="{% url 'dentist_dashboard' %}" class="{% if request.resolver_match.url_name == 'dentist_dashboard' %}active{% endif %}">
             <i data-lucide="stethoscope"></i>
-            <span>Consultations</span>
+            <span>Dentist Workspace</span>
+          </a>
+          <a href="{% url 'staff_dashboard' %}" class="{% if request.resolver_match.url_name == 'staff_dashboard' %}active{% endif %}">
+            <i data-lucide="calendar-clock"></i>
+            <span>Front Desk Hub</span>
           </a>
           <a href="{% url 'queue_portal' %}" class="{% if request.resolver_match.url_name == 'queue_portal' %}active{% endif %}">
             <i data-lucide="monitor-play"></i>
@@ -1539,10 +1553,14 @@
           </a>
 
         {% elif request.user.is_staff_member %}
-          <div class="nav-section-title">Front Desk Operations</div>
+          <div class="nav-section-title">Clinic Operations Hub</div>
           <a href="{% url 'staff_dashboard' %}" class="{% if request.resolver_match.url_name == 'staff_dashboard' %}active{% endif %}">
             <i data-lucide="calendar-clock"></i>
-            <span>Daily Schedule</span>
+            <span>Front Desk Hub</span>
+          </a>
+          <a href="{% url 'dentist_dashboard' %}" class="{% if request.resolver_match.url_name == 'dentist_dashboard' %}active{% endif %}">
+            <i data-lucide="stethoscope"></i>
+            <span>Dentist Workspace</span>
           </a>
           <a href="{% url 'queue_portal' %}" class="{% if request.resolver_match.url_name == 'queue_portal' %}active{% endif %}">
             <i data-lucide="monitor-play"></i>
@@ -1551,6 +1569,10 @@
           <a href="{% url 'appointment_list' %}" class="{% if request.resolver_match.url_name == 'appointment_list' %}active{% endif %}">
             <i data-lucide="calendar"></i>
             <span>All Appointments</span>
+          </a>
+          <a href="{% url 'record_list' %}" class="{% if request.resolver_match.url_name == 'record_list' or request.resolver_match.url_name == 'record_detail' %}active{% endif %}">
+            <i data-lucide="clipboard-list"></i>
+            <span>Dental Records</span>
           </a>
           <a href="{% url 'patient_list' %}" class="{% if request.resolver_match.url_name == 'patient_list' %}active{% endif %}">
             <i data-lucide="users"></i>
@@ -1591,6 +1613,10 @@
 
       <!-- Sidebar Footer -->
       <div class="sidebar-footer">
+        <button type="button" class="sidebar-footer-btn" id="btn-manual-feedback" onclick="window.RombinesFeedback && window.RombinesFeedback.open('{% if request.user.is_patient %}patient_portal{% else %}application{% endif %}')" title="Share Feedback">
+          <i data-lucide="star"></i>
+          <span>{% if request.user.is_patient %}Share Feedback{% else %}App Feedback{% endif %}</span>
+        </button>
         <button type="button" class="sidebar-footer-btn" id="btn-portal-tour" aria-label="System Walkthrough" title="Start System Walkthrough">
           <i data-lucide="compass"></i>
           <span>Walkthrough</span>
@@ -1599,10 +1625,13 @@
           <i data-lucide="globe"></i>
           <span>Public Website</span>
         </a>
-        <a href="{% url 'logout' %}" class="sidebar-logout-btn" title="Sign Out">
-          <i data-lucide="log-out"></i>
-          <span>Sign Out</span>
-        </a>
+        <form method="POST" action="{% url 'logout' %}" style="margin:0;width:100%;">
+          {% csrf_token %}
+          <button type="submit" class="sidebar-logout-btn" title="Sign Out" style="width:100%;background:none;border:none;cursor:pointer;text-align:left;">
+            <i data-lucide="log-out"></i>
+            <span>Sign Out</span>
+          </button>
+        </form>
       </div>
     </aside>
 
@@ -1662,10 +1691,13 @@
               </button>
 
               <div class="dropdown-divider"></div>
-              <a href="{% url 'logout' %}" class="dropdown-item dropdown-item-danger" role="menuitem">
-                <i data-lucide="log-out"></i>
-                <span>Sign Out</span>
-              </a>
+              <form method="POST" action="{% url 'logout' %}" style="margin:0;width:100%;">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-item dropdown-item-danger" role="menuitem" style="width:100%;background:none;border:none;cursor:pointer;text-align:left;">
+                  <i data-lucide="log-out"></i>
+                  <span>Sign Out</span>
+                </button>
+              </form>
             </div>
           </div>
         </div>
@@ -2090,5 +2122,9 @@
     }
   </script>
   {% block extra_scripts %}{% endblock %}
+  {% if request.user.is_authenticated and request.resolver_match.url_name != 'admin_feedback_dashboard' %}
+    <div data-feedback-source="{% if request.user.is_patient %}patient_portal{% else %}application{% endif %}" hidden></div>
+  {% endif %}
+  <script src="/static/js/feedback-widget.js" defer></script>
 </body>
 </html>

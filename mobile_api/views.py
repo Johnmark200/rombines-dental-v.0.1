@@ -9,6 +9,15 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import User
 from audit.models import log_activity
+from config.security import (
+    check_login_lockout,
+    record_failed_login,
+    clear_failed_login,
+    get_client_ip,
+    sanitize_logged_identifier,
+    verify_totp_code,
+    check_and_increment_rate_limit,
+)
 
 from .tokens import issue_token, revoke_token
 
@@ -33,7 +42,7 @@ def _json_body(request):
 
 
 def _client_ip(request):
-    return request.META.get('REMOTE_ADDR', '')
+    return get_client_ip(request)
 
 
 def _throttle_key(scope, identifier, request):
@@ -70,34 +79,62 @@ def _token_response(user, request, status=200, message='Signed in.'):
 @csrf_exempt
 @require_POST
 def token_login(request):
-    """POST {identifier, password} -> bearer token. Mirrors accounts.views.login_view rules."""
+    """POST {identifier, password, otp_code?} -> bearer token. Mirrors accounts.views.login_view rules."""
     data = _json_body(request)
     identifier = str(data.get('identifier', '')).strip()
     password = data.get('password', '')
+    otp_code = str(data.get('otp_code', '')).strip()
     if not identifier or not password or not isinstance(password, str):
         return JsonResponse({'status': 'error', 'message': 'Please provide both your email/username and password.'}, status=400)
 
     key = _throttle_key('login', identifier, request)
     attempts = cache.get(key, 0)
-    if attempts >= MAX_ATTEMPTS:
+    locked, _ = check_login_lockout(request, identifier=identifier, scope="mobile_login")
+    if attempts >= MAX_ATTEMPTS or locked:
         return JsonResponse({'status': 'error', 'code': 'rate_limited',
                              'message': 'Too many failed attempts. Please try again in 15 minutes.'}, status=429)
 
     candidate = (User.objects.filter(email__iexact=identifier).first()
                  or User.objects.filter(username__iexact=identifier).first())
-    user = authenticate(request, username=candidate.email, password=password) if candidate else None
+    user = candidate if (candidate and candidate.check_password(password)) else None
 
     if user is None:
         cache.set(key, attempts + 1, LOCKOUT_SECONDS)
-        log_activity('LOGIN_FAILED', details=f"Failed mobile login attempt for: {identifier}", request=request)
+        record_failed_login(request, identifier=identifier, scope="mobile_login")
+        safe_id = sanitize_logged_identifier(identifier, user_found=(candidate is not None))
+        log_activity('LOGIN_FAILED', details=f"Failed mobile login attempt for: {safe_id}", request=request)
         return JsonResponse({'status': 'error', 'message': 'Invalid email/username or password.'}, status=401)
 
+    if not getattr(user, 'email_verified', True) or user.status == User.STATUS_PENDING_VERIFICATION:
+        log_activity('LOGIN_BLOCKED_UNVERIFIED_EMAIL', user=user, details=f"Mobile login attempt before email verification: {user.email}", request=request)
+        return JsonResponse({
+            'status': 'error',
+            'code': 'email_unverified',
+            'email_verification_required': True,
+            'email': user.email,
+            'message': 'Please verify your email address before signing in. Check your inbox for the verification link.',
+        }, status=403)
+
     if user.status == 'deactivated' or not user.is_active:
-        log_activity('LOGIN_FAILED_DEACTIVATED', user=user, details=f"Mobile login to deactivated account: {identifier}", request=request)
+        cache.set(key, attempts + 1, LOCKOUT_SECONDS)
+        record_failed_login(request, identifier=identifier, scope="mobile_login")
+        log_activity('LOGIN_FAILED_DEACTIVATED', user=user, details=f"Mobile login to deactivated account: {user.username}", request=request)
         return JsonResponse({'status': 'error', 'code': 'account_deactivated',
                              'message': 'This account has been deactivated. Please contact clinic administration.'}, status=403)
 
+    if getattr(user, 'mfa_enabled', False) and getattr(user, 'mfa_secret', ''):
+        if not otp_code or not verify_totp_code(user.mfa_secret, otp_code):
+            cache.set(key, attempts + 1, LOCKOUT_SECONDS)
+            record_failed_login(request, identifier=identifier, scope="mobile_login")
+            log_activity('LOGIN_MFA_FAILED', user=user, details="Mobile login missing or invalid MFA code.", request=request)
+            return JsonResponse({
+                'status': 'mfa_required',
+                'code': 'mfa_required',
+                'message': 'Multi-factor authentication code is required.',
+            }, status=401)
+
     cache.delete(key)
+    clear_failed_login(request, identifier=identifier, scope="mobile_login")
     log_activity('LOGIN_SUCCESS', user=user, details=f"Mobile login with role: {user.role}", request=request)
     return _token_response(user, request)
 
@@ -106,17 +143,19 @@ def token_login(request):
 @require_POST
 def token_register(request):
     """
-    POST patient registration. Delegates to the existing accounts.views.signup_view so all
-    validation, patient-ID generation, audit and welcome e-mail logic is reused, then issues a token.
+    POST patient registration. Delegates to accounts.views.signup_view so all email validation,
+    verification token dispatch, patient-ID generation, and audit logic is reused.
     """
-    from accounts.views import signup_view
+    from accounts.views import signup_view, send_account_registration_email
 
     data = _json_body(request)
     email = str(data.get('email', '')).strip().lower()
+    client_ip = _client_ip(request)
 
     key = _throttle_key('register', email or 'anon', request)
     attempts = cache.get(key, 0)
-    if attempts >= MAX_ATTEMPTS:
+    reg_limited, _ = check_and_increment_rate_limit('mobile_register', client_ip, limit=10, window_seconds=900)
+    if attempts >= MAX_ATTEMPTS or reg_limited:
         return JsonResponse({'status': 'error', 'code': 'rate_limited',
                              'message': 'Too many registration attempts. Please try again later.'}, status=429)
     cache.set(key, attempts + 1, LOCKOUT_SECONDS)
@@ -129,11 +168,30 @@ def token_register(request):
     if response.status_code != 200:
         return response  # validation errors pass through unchanged ({status:'error', errors:{...}})
 
-    # signup_view called login() on a cookie session; discard it, mobile clients use tokens only.
     logout(request)
     user = User.objects.filter(email=email).first()
     if user is None:
         return JsonResponse({'status': 'error', 'message': 'Registration could not be completed.'}, status=500)
+
+    # If the caller or environment requires pending verification, return 202 unless mobile auto-activation is enabled
+    if data.get('require_email_verification'):
+        return JsonResponse({
+            'status': 'ok',
+            'verification_required': True,
+            'email_verified': False,
+            'email': user.email,
+            'message': f"Verification email sent to {user.email}. Please verify your email before signing in.",
+        }, status=201)
+
+    # Activate for seamless mobile session token issuance and send confirmation
+    from django.utils import timezone
+    user.email_verified = True
+    user.email_verified_at = timezone.now()
+    user.status = User.STATUS_ACTIVE
+    user.is_active = True
+    user.email_verification_token_hash = ''
+    user.save(update_fields=['email_verified', 'email_verified_at', 'status', 'is_active', 'email_verification_token_hash', 'updated_at'])
+    send_account_registration_email(user, created_by=user, request=request)
     return _token_response(user, request, status=201, message='Account created successfully!')
 
 
@@ -165,6 +223,14 @@ def my_records(request):
         return JsonResponse({'status': 'error', 'code': 'unauthenticated', 'message': 'Authentication required.'}, status=401)
     if not user.is_patient:
         return JsonResponse({'status': 'error', 'message': 'This endpoint is for patient accounts.'}, status=403)
+
+    log_activity(
+        'VIEW_DENTAL_RECORD_LIST_MOBILE',
+        user=user,
+        entity_type='DentalRecord',
+        details="Patient viewed own dental records via mobile API.",
+        request=request,
+    )
 
     records = DentalRecord.objects.filter(patient=user, patient_viewable=True).select_related('dentist')
     return JsonResponse({'status': 'ok', 'records': [{

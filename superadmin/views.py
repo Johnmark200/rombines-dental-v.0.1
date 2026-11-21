@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponseForbidden
 from django.views.decorators.http import require_POST, require_http_methods
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.db.models import Count, Q
 
 from accounts.models import User
@@ -20,6 +21,16 @@ from patients.models import PatientProfile
 from inventory.models import InventoryItem
 from audit.models import AuditLog, log_activity
 from config.email_service import build_clinical_html_email, send_system_email
+from config.security import (
+    check_login_lockout,
+    record_failed_login,
+    clear_failed_login,
+    get_client_ip,
+    sanitize_logged_identifier,
+    verify_totp_code,
+    validate_and_sanitize_avatar,
+    revoke_user_sessions,
+)
 from .models import ClinicTask
 
 
@@ -27,6 +38,7 @@ def superadmin_login_view(request):
     """
     Dedicated entry point for Superadmin authentication.
     Restricts access solely to accounts with the superadmin role or superusers.
+    Enforces brute-force lockout, TOTP MFA verification, and non-enumerating errors.
     """
     if request.user.is_authenticated:
         if getattr(request.user, 'is_superadmin', False) or request.user.role == User.ROLE_SUPERADMIN:
@@ -39,12 +51,14 @@ def superadmin_login_view(request):
                 data = json.loads(request.body)
             except Exception:
                 data = {}
-            identifier = data.get('identifier', '').strip()
-            password = data.get('password', '')
-            remember_me = data.get('rememberMe', False)
+            identifier = str(data.get('identifier', '')).strip()
+            password = str(data.get('password', ''))
+            otp_code = str(data.get('otp_code', '')).strip()
+            remember_me = bool(data.get('rememberMe', False))
         else:
             identifier = request.POST.get('identifier', '').strip()
             password = request.POST.get('password', '')
+            otp_code = request.POST.get('otp_code', '').strip()
             remember_me = request.POST.get('rememberMe') == 'on'
 
         if not identifier or not password:
@@ -53,6 +67,16 @@ def superadmin_login_view(request):
                 return JsonResponse({'status': 'error', 'message': msg}, status=400)
             messages.error(request, msg)
             return render(request, 'superadmin/login.html')
+
+        locked, lock_msg = check_login_lockout(request, identifier=identifier, scope="superadmin_login")
+        if locked:
+            safe_id = sanitize_logged_identifier(identifier, user_found=False)
+            log_activity('SUPERADMIN_LOGIN_LOCKOUT', details=f"Rate-limited superadmin login attempt for {safe_id}", request=request)
+            msg = lock_msg or "Too many failed login attempts. Please wait 15 minutes before trying again."
+            if request.content_type == 'application/json':
+                return JsonResponse({'status': 'error', 'message': msg}, status=429)
+            messages.error(request, msg)
+            return render(request, 'superadmin/login.html', status=429)
 
         user_candidate = (
             User.objects.filter(email__iexact=identifier).first() or
@@ -63,30 +87,53 @@ def superadmin_login_view(request):
         if user_candidate:
             user = authenticate(request, username=user_candidate.email, password=password)
 
+        generic_err = "Invalid Superadmin credentials. Please verify your username and password."
+
         if user is not None:
-            # Check superadmin role
             is_super = (user.role == User.ROLE_SUPERADMIN) or user.is_superuser
-            if not is_super:
-                log_activity('SUPERADMIN_LOGIN_REJECTED', user=user, details=f"Non-superadmin tried accessing superadmin portal: {identifier}", request=request)
-                msg = "Access Denied: Your account does not have Superadmin privileges."
+            if not is_super or user.status == User.STATUS_DEACTIVATED or not user.is_active:
+                record_failed_login(request, identifier=identifier, scope="superadmin_login")
+                log_activity(
+                    'SUPERADMIN_LOGIN_REJECTED',
+                    user=user,
+                    details=f"Unauthorized or inactive superadmin login attempt: {user.username}",
+                    request=request
+                )
+                msg = "Access Denied: Your account does not have Superadmin privileges." if not is_super else generic_err
                 if request.content_type == 'application/json':
                     return JsonResponse({'status': 'error', 'message': msg}, status=403)
                 messages.error(request, msg)
                 return render(request, 'superadmin/login.html')
 
-            if user.status == User.STATUS_DEACTIVATED or not user.is_active:
-                log_activity('SUPERADMIN_LOGIN_FAILED_DEACTIVATED', user=user, details=f"Deactivated superadmin attempt: {identifier}", request=request)
-                msg = "This superadmin account has been deactivated."
-                if request.content_type == 'application/json':
-                    return JsonResponse({'status': 'error', 'message': msg}, status=403)
-                messages.error(request, msg)
-                return render(request, 'superadmin/login.html')
+            # Enforce MFA when enabled on the superadmin account (F-10)
+            if getattr(user, 'mfa_enabled', False) and getattr(user, 'mfa_secret', ''):
+                if not otp_code:
+                    request.session['pending_mfa_user_id'] = user.id
+                    request.session['pending_mfa_remember'] = remember_me
+                    request.session['pending_mfa_next'] = '/superadmin/dashboard/'
+                    if request.content_type == 'application/json':
+                        return JsonResponse({
+                            'status': 'mfa_required',
+                            'message': 'Multi-factor authentication code required.',
+                            'redirect_url': '/accounts/mfa/verify/'
+                        }, status=200)
+                    return redirect('mfa_verify')
+                if not verify_totp_code(user.mfa_secret, otp_code):
+                    record_failed_login(request, identifier=identifier, scope="superadmin_login")
+                    log_activity('SUPERADMIN_MFA_FAILED', user=user, details="Invalid TOTP code during superadmin login.", request=request)
+                    mfa_err = "Invalid multi-factor authentication code."
+                    if request.content_type == 'application/json':
+                        return JsonResponse({'status': 'error', 'message': mfa_err}, status=401)
+                    messages.error(request, mfa_err)
+                    return render(request, 'superadmin/login.html')
 
+            clear_failed_login(request, identifier=identifier, scope="superadmin_login")
             login(request, user)
+            request.session['mfa_verified'] = True
             if not remember_me:
                 request.session.set_expiry(0)
             else:
-                request.session.set_expiry(1209600)  # 2 weeks
+                request.session.set_expiry(getattr(settings, 'SESSION_COOKIE_AGE', 28800))
 
             log_activity('SUPERADMIN_LOGIN_SUCCESS', user=user, details="Superadmin authenticated successfully.", request=request)
 
@@ -94,19 +141,21 @@ def superadmin_login_view(request):
                 return JsonResponse({'status': 'success', 'redirect_url': '/superadmin/dashboard/'})
             return redirect('superadmin_dashboard')
         else:
-            log_activity('SUPERADMIN_LOGIN_FAILED', details=f"Invalid superadmin credentials for: {identifier}", request=request)
-            msg = "Invalid Superadmin credentials. Please verify your username and password."
+            record_failed_login(request, identifier=identifier, scope="superadmin_login")
+            safe_id = sanitize_logged_identifier(identifier, user_found=(user_candidate is not None))
+            log_activity('SUPERADMIN_LOGIN_FAILED', details=f"Invalid superadmin credentials for: {safe_id}", request=request)
             if request.content_type == 'application/json':
-                return JsonResponse({'status': 'error', 'message': msg}, status=401)
-            messages.error(request, msg)
+                return JsonResponse({'status': 'error', 'message': generic_err}, status=401)
+            messages.error(request, generic_err)
             return render(request, 'superadmin/login.html')
 
     return render(request, 'superadmin/login.html')
 
 
+@require_POST
 def superadmin_logout_view(request):
     """
-    Dedicated Superadmin logout.
+    Dedicated Superadmin logout (POST-only to prevent CSRF forced logout).
     """
     if request.user.is_authenticated:
         log_activity('SUPERADMIN_LOGOUT', user=request.user, details="Superadmin logged out.", request=request)
@@ -309,6 +358,8 @@ def superadmin_toggle_staff_status(request, user_id):
         action_text = "activated"
 
     staff_user.save()
+    if not staff_user.is_active:
+        revoke_user_sessions(staff_user.id)
     log_activity(
         'SUPERADMIN_TOGGLE_STAFF_STATUS',
         user=request.user,
@@ -331,16 +382,20 @@ def superadmin_update_staff(request, user_id):
     staff_user.phone = request.POST.get('phone', staff_user.phone).strip()
 
     new_password = request.POST.get('new_password', '').strip()
+    password_changed = False
     if new_password:
         try:
             validate_password(new_password, user=staff_user)
             staff_user.set_password(new_password)
+            password_changed = True
             messages.info(request, "Password was also updated.")
         except ValidationError as e:
             messages.error(request, f"Password invalid: {', '.join(e.messages)}")
             return redirect('superadmin_staff')
 
     staff_user.save()
+    if password_changed:
+        revoke_user_sessions(staff_user.id)
     log_activity(
         'SUPERADMIN_UPDATE_STAFF',
         user=request.user,
@@ -476,6 +531,8 @@ def superadmin_toggle_dentist_status(request, user_id):
         action_text = "activated"
 
     dentist_user.save()
+    if not dentist_user.is_active:
+        revoke_user_sessions(dentist_user.id)
     log_activity(
         'SUPERADMIN_TOGGLE_DENTIST_STATUS',
         user=request.user,
@@ -498,16 +555,20 @@ def superadmin_update_dentist(request, user_id):
     dentist_user.phone = request.POST.get('phone', dentist_user.phone).strip()
 
     new_password = request.POST.get('new_password', '').strip()
+    password_changed = False
     if new_password:
         try:
             validate_password(new_password, user=dentist_user)
             dentist_user.set_password(new_password)
+            password_changed = True
             messages.info(request, "Password was updated.")
         except ValidationError as e:
             messages.error(request, f"Password invalid: {', '.join(e.messages)}")
             return redirect('superadmin_dentists')
 
     dentist_user.save()
+    if password_changed:
+        revoke_user_sessions(dentist_user.id)
     log_activity(
         'SUPERADMIN_UPDATE_DENTIST',
         user=request.user,
@@ -629,7 +690,14 @@ def superadmin_update_task_status(request, task_id):
     else:
         messages.error(request, "Invalid task status.")
 
-    return redirect(request.META.get('HTTP_REFERER', 'superadmin_tasks'))
+    referer = request.META.get('HTTP_REFERER', '')
+    if referer and url_has_allowed_host_and_scheme(
+        url=referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect('superadmin_tasks')
 
 
 @superadmin_required
@@ -774,14 +842,9 @@ def superadmin_settings_view(request):
 
             if 'avatar' in request.FILES:
                 avatar_file = request.FILES['avatar']
-                ext = os.path.splitext(avatar_file.name)[1].lower()
-                if ext not in ['.jpg', '.jpeg', '.png', '.webp']:
-                    messages.error(request, "Invalid image format. Only JPG, JPEG, PNG, and WebP are allowed.")
-                    return redirect('/superadmin/settings/?section=profile')
-                max_bytes = getattr(settings, 'MAX_AVATAR_UPLOAD_SIZE_BYTES', 2 * 1024 * 1024)
-                max_mb = getattr(settings, 'MAX_AVATAR_UPLOAD_SIZE_MB', 2)
-                if avatar_file.size > max_bytes:
-                    messages.error(request, f"Avatar image exceeds maximum size of {max_mb}MB.")
+                clean_file, safe_name, err_msg = validate_and_sanitize_avatar(avatar_file)
+                if err_msg or not clean_file:
+                    messages.error(request, err_msg or "Invalid avatar image.")
                     return redirect('/superadmin/settings/?section=profile')
 
                 if user.avatar:
@@ -789,7 +852,7 @@ def superadmin_settings_view(request):
                         user.avatar.delete(save=False)
                     except Exception:
                         pass
-                user.avatar = avatar_file
+                user.avatar.save(safe_name, clean_file, save=False)
 
             user.save()
             log_activity('SUPERADMIN_UPDATE_PROFILE', user=user, details="Superadmin updated profile details and avatar.", request=request)

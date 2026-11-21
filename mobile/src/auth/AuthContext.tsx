@@ -5,7 +5,7 @@ import type { TokenResponse, User } from '../api/types'
 interface AuthState {
   user: User | null
   loading: boolean
-  login: (identifier: string, password: string) => Promise<void>
+  login: (identifier: string, password: string) => Promise<User>
   register: (payload: Record<string, unknown>) => Promise<void>
   logout: () => Promise<void>
 }
@@ -37,7 +37,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const login = useCallback(async (identifier: string, password: string) => {
-    accept(await api<TokenResponse>('/api/v1/auth/token/', { body: { identifier, password }, public: true }))
+    const res = await api<TokenResponse>('/api/v1/auth/token/', { body: { identifier, password }, public: true })
+    accept(res)
+    return res.user
   }, [])
 
   const register = useCallback(async (payload: Record<string, unknown>) => {

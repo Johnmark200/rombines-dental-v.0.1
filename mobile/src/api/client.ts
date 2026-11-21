@@ -1,19 +1,45 @@
+function isLocalDevHost(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?(\/|$)/i.test(url)
+}
+
+function normalizeApiUrl(url: string): string {
+  const cleaned = url.trim().replace(/\/$/, '')
+  if (!cleaned) return ''
+  if (cleaned.startsWith('https://') && isLocalDevHost(cleaned)) {
+    return cleaned.replace(/^https:\/\//i, 'http://')
+  }
+  if (import.meta.env.PROD && cleaned.startsWith('http://') && !isLocalDevHost(cleaned)) {
+    return cleaned.replace(/^http:\/\//i, 'https://')
+  }
+  return cleaned
+}
+
 export function getApiBase(): string {
   const custom = typeof localStorage !== 'undefined' ? localStorage.getItem('rombines.api_base') : null
-  if (custom) return custom.replace(/\/$/, '')
-  const envBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '')
-  if (envBase) return envBase
-  // Fallback for native Capacitor builds where origin is https://localhost
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:' && window.location.hostname === 'localhost') {
-    return 'http://10.0.0.64:8000'
+  if (custom) {
+    return normalizeApiUrl(custom)
+  }
+  const envBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
+  if (envBase) {
+    return normalizeApiUrl(envBase)
+  }
+  // Native Capacitor WebView runs on http(s)://localhost without port 8000; default to USB-forwarded Django
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost' && window.location.port !== '5173' && window.location.port !== '8000') {
+    return 'http://127.0.0.1:8000'
   }
   return ''
 }
 
 export function setApiBase(url: string): void {
   if (typeof localStorage !== 'undefined') {
-    if (!url.trim()) localStorage.removeItem('rombines.api_base')
-    else localStorage.setItem('rombines.api_base', url.trim().replace(/\/$/, ''))
+    const trimmed = url.trim().replace(/\/$/, '')
+    if (!trimmed) {
+      localStorage.removeItem('rombines.api_base')
+    } else if (import.meta.env.PROD && !trimmed.startsWith('https://') && !isLocalDevHost(trimmed)) {
+      throw new Error('Public API base URL must use HTTPS.')
+    } else {
+      localStorage.setItem('rombines.api_base', trimmed)
+    }
   }
 }
 

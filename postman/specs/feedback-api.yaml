@@ -1,0 +1,209 @@
+openapi: 3.0.3
+info:
+  title: Rombines Dental Clinic - Unified Feedback & Star-Rating API
+  version: 1.0.0
+  description: >
+    Centralized feedback and star-rating API serving the Public Website,
+    Main Application, Patient Portal, and Administrator Feedback Management Dashboard.
+servers:
+  - url: http://localhost:8000
+    description: Local Django development server
+paths:
+  /feedback/api/config/:
+    get:
+      summary: Get feedback widget configuration
+      description: Returns enabled flags, cooldown periods, and delay settings per feedback source. Does not expose PII.
+      responses:
+        '200':
+          description: Widget configuration object
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  config:
+                    type: object
+  /feedback/api/submit/:
+    post:
+      summary: Submit star-rating feedback
+      description: >
+        Accepts feedback from public_website (anonymous or authenticated),
+        application (authenticated), or patient_portal (authenticated patient).
+        Enforces CSRF protection, rate limiting, duplicate submission control, and server-side validation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - source
+                - rating
+                - category
+              properties:
+                source:
+                  type: string
+                  enum: [public_website, application, patient_portal]
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                category:
+                  type: string
+                comments:
+                  type: string
+                suggestions:
+                  type: string
+                would_recommend:
+                  type: boolean
+                  nullable: true
+                sub_ratings:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                visitor_name:
+                  type: string
+                visitor_email:
+                  type: string
+                  format: email
+                website_hp:
+                  type: string
+                  description: Honeypot field (must remain empty)
+      responses:
+        '201':
+          description: Feedback submitted and persisted in PostgreSQL
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required for application or patient_portal source
+        '403':
+          description: Source disabled or role not permitted
+        '429':
+          description: Rate limit or duplicate submission cooldown triggered
+  /feedback/api/admin/stats/:
+    get:
+      summary: Retrieve aggregated feedback statistics (Admin only)
+      responses:
+        '200':
+          description: Aggregated rating statistics
+        '403':
+          description: Administrator authorization required
+  /feedback/api/admin/list/:
+    get:
+      summary: List paginated feedback submissions with filters (Admin only)
+      parameters:
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: rating
+          in: query
+          schema:
+            type: integer
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated feedback items and metadata
+        '403':
+          description: Administrator authorization required
+  /feedback/api/admin/{feedback_id}/:
+    get:
+      summary: Retrieve complete feedback detail (Admin only)
+      parameters:
+        - name: feedback_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Full feedback record
+        '403':
+          description: Administrator authorization required
+        '404':
+          description: Feedback not found
+  /feedback/api/admin/{feedback_id}/update/:
+    post:
+      summary: Update feedback status and/or record admin response (Admin only)
+      parameters:
+        - name: feedback_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [new, reviewed, resolved, archived]
+                admin_response:
+                  type: string
+      responses:
+        '200':
+          description: Feedback updated and audit logged
+        '400':
+          description: Invalid status
+        '403':
+          description: Administrator authorization required
+  /feedback/api/admin/export/:
+    get:
+      summary: Export filtered feedback report as CSV (Admin only)
+      responses:
+        '200':
+          description: CSV file download
+        '403':
+          description: Administrator authorization required
+  /feedback/api/admin/settings/:
+    post:
+      summary: Update feedback feature toggles and cooldown settings (Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                public_enabled:
+                  type: boolean
+                public_cooldown_hours:
+                  type: integer
+                app_enabled:
+                  type: boolean
+                app_cooldown_hours:
+                  type: integer
+                app_delay_seconds:
+                  type: integer
+                patient_enabled:
+                  type: boolean
+                patient_cooldown_hours:
+                  type: integer
+                patient_delay_seconds:
+                  type: integer
+      responses:
+        '200':
+          description: Settings saved and audit logged
+        '403':
+          description: Administrator authorization required

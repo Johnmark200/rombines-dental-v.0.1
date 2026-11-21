@@ -13,26 +13,28 @@ logger = logging.getLogger("rombines.contact")
 
 def is_phone_service_available():
     """
-    Checks if current Philippine Local Time (Asia/Manila) is within duty hours:
-    Monday to Saturday, 8:00 AM to 5:00 PM (08:00 - 17:00).
-    Sundays closed.
+    Checks if current Philippine Local Time (Asia/Manila) is within clinic operating hours:
+    Monday to Friday, 8:00 AM to 5:00 PM (08:00 - 17:00).
+    Saturdays and Sundays closed.
     """
     now = timezone.localtime()  # Timezone aware Asia/Manila
-    if now.weekday() == 6:  # Sunday
-        return False, now, "Clinic phone lines are closed on Sundays."
+    if now.weekday() >= 5:  # Saturday (5) or Sunday (6)
+        return False, now, "Clinic phone lines are closed on weekends (Saturday & Sunday). Operating hours: Monday–Friday, 8:00 AM – 5:00 PM PHT."
     if 8 <= now.hour < 17:
         return True, now, "Clinic phone lines are open."
-    return False, now, "Phone contact is available from 8:00 AM to 5:00 PM PHT, Monday to Saturday."
+    return False, now, "Phone reservations are available Monday to Friday, 8:00 AM – 5:00 PM PHT."
 
 
 @ensure_csrf_cookie
 def home_view(request):
-    return render(request, 'index.html')
+    from dashboard.public_images import get_public_site_images_context
+    return render(request, 'index.html', {'site_images': get_public_site_images_context()})
 
 
 @ensure_csrf_cookie
 def about_view(request):
-    return render(request, 'about.html')
+    from dashboard.public_images import get_public_site_images_context
+    return render(request, 'about.html', {'site_images': get_public_site_images_context()})
 
 
 @ensure_csrf_cookie
@@ -144,6 +146,15 @@ def api_send_contact_email(request):
     Dedicated 24/7 email contact endpoint.
     Validates fields, recipient, generates email and sends via centralized Gmail SMTP service.
     """
+    from config.security import check_and_increment_rate_limit, get_client_ip
+    client_ip = get_client_ip(request)
+    contact_limited, _ = check_and_increment_rate_limit('contact_email', client_ip, limit=5, window_seconds=900)
+    if contact_limited:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Too many inquiries submitted recently. Please wait 15 minutes before sending another message.'
+        }, status=429)
+
     try:
         data = json.loads(request.body)
     except Exception:
@@ -162,8 +173,8 @@ def api_send_contact_email(request):
     subject = (data.get('subject') or '').strip()
     message = (data.get('message') or '').strip()
 
-    if not sender_name:
-        return JsonResponse({'status': 'error', 'message': 'Please enter your name.'}, status=400)
+    if not sender_name or len(sender_name) > 120:
+        return JsonResponse({'status': 'error', 'message': 'Please enter a valid name (max 120 characters).'}, status=400)
     if not sender_email:
         return JsonResponse({'status': 'error', 'message': 'Please enter your email address.'}, status=400)
     try:
@@ -171,12 +182,12 @@ def api_send_contact_email(request):
     except ValidationError:
         return JsonResponse({'status': 'error', 'message': 'Please enter a valid email address.'}, status=400)
 
-    if not purpose:
-        return JsonResponse({'status': 'error', 'message': 'Please describe the purpose of your inquiry.'}, status=400)
-    if not subject or '\r' in subject or '\n' in subject:
+    if not purpose or len(purpose) > 200:
+        return JsonResponse({'status': 'error', 'message': 'Please describe the purpose of your inquiry (max 200 characters).'}, status=400)
+    if not subject or len(subject) > 200 or '\r' in subject or '\n' in subject:
         return JsonResponse({'status': 'error', 'message': 'A valid email subject line is required.'}, status=400)
-    if not message:
-        return JsonResponse({'status': 'error', 'message': 'Email message body is required.'}, status=400)
+    if not message or len(message) > 4000:
+        return JsonResponse({'status': 'error', 'message': 'Email message body is required (max 4000 characters).'}, status=400)
 
     clinic_from_header = getattr(settings, 'DEFAULT_FROM_EMAIL', 'rombines.dental.clinic.bayawan@gmail.com')
     _, parsed_clinic_addr = parseaddr(
@@ -359,4 +370,84 @@ def api_admin_smtp_test(request):
         'result': result,
         'smtp': updated_status,
     }, status=http_status)
+
+
+def serve_protected_media(request, path):
+    """
+    Authenticated media file delivery view with path-traversal protection,
+    MIME sniffing defense, and restrictive Content-Security-Policy (F-15, F-30).
+    """
+    import mimetypes
+    from pathlib import Path
+    from django.http import FileResponse, Http404, HttpResponseForbidden
+
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden("Authentication required to access media files.")
+
+    media_root = Path(settings.MEDIA_ROOT).resolve()
+    target_path = (media_root / path).resolve()
+
+    try:
+        target_path.relative_to(media_root)
+    except ValueError:
+        raise Http404("Invalid media path.")
+
+    if not target_path.exists() or not target_path.is_file():
+        raise Http404("Media file not found.")
+
+    content_type, _ = mimetypes.guess_type(str(target_path))
+    allowed_media_mimes = {'image/jpeg', 'image/png', 'image/webp'}
+    if content_type not in allowed_media_mimes:
+        content_type = 'application/octet-stream'
+
+    response = FileResponse(open(target_path, 'rb'), content_type=content_type)
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'"
+    response['Cache-Control'] = 'private, max-age=3600'
+    return response
+
+
+def serve_public_site_image(request, slot_key):
+    """
+    Serves ONLY published public landing-page images (stored under public_site/published/).
+    Draft previews and private media remain strictly inaccessible here.
+    """
+    import mimetypes
+    from pathlib import Path
+    from django.http import FileResponse, Http404
+    from django.shortcuts import redirect
+    from dashboard.models import PublicSiteImage
+
+    slot = PublicSiteImage.objects.filter(slot_key=slot_key).first()
+    if not slot:
+        raise Http404("Image slot not found.")
+
+    if not slot.published_image_path:
+        if slot.fallback_url:
+            return redirect(slot.fallback_url)
+        raise Http404("No published image.")
+
+    pub_root = (Path(settings.MEDIA_ROOT).resolve() / "public_site" / "published").resolve()
+    target_path = (Path(settings.MEDIA_ROOT).resolve() / slot.published_image_path).resolve()
+
+    try:
+        target_path.relative_to(pub_root)
+    except ValueError:
+        raise Http404("Invalid published image path.")
+
+    if not target_path.exists() or not target_path.is_file():
+        if slot.fallback_url:
+            return redirect(slot.fallback_url)
+        raise Http404("Published image file not found.")
+
+    content_type, _ = mimetypes.guess_type(str(target_path))
+    if content_type not in {'image/jpeg', 'image/png', 'image/webp'}:
+        content_type = 'application/octet-stream'
+
+    response = FileResponse(open(target_path, 'rb'), content_type=content_type)
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'"
+    response['Cache-Control'] = 'public, max-age=300'
+    return response
+
 

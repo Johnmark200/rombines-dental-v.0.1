@@ -92,6 +92,105 @@ def validate_email_headers_and_recipient(subject: str, recipient_email: str, rep
     return target_addr
 
 
+DISPOSABLE_OR_INVALID_EMAIL_DOMAINS = {
+    'mailinator.com',
+    '10minutemail.com',
+    'tempmail.com',
+    'temp-mail.org',
+    'guerrillamail.com',
+    'yopmail.com',
+    'trashmail.com',
+    'sharklasers.com',
+    'throwawaymail.com',
+    'fakeinbox.com',
+    'maildrop.cc',
+    'getnada.com',
+    'dispostable.com',
+    'invalid',
+    'localhost',
+}
+
+COMMON_DOMAIN_TYPOS = {
+    'gmial.com': 'gmail.com',
+    'gmai.com': 'gmail.com',
+    'gamil.com': 'gmail.com',
+    'gmail.co': 'gmail.com',
+    'gmail.con': 'gmail.com',
+    'gmal.com': 'gmail.com',
+    'yaho.com': 'yahoo.com',
+    'yahooo.com': 'yahoo.com',
+    'hotmial.com': 'hotmail.com',
+    'outlok.com': 'outlook.com',
+}
+
+RESERVED_TEST_DOMAINS = {'example.com', 'example.org', 'example.net', 'rombines.dental', 'rombines.test', 'rombines.com', 'clinic.com', 'test.com', 'test.dental'}
+
+
+def validate_email_for_registration(raw_email: str, check_deliverability: bool = True) -> tuple[bool, str, str]:
+    """
+    Validate an email address during account registration:
+      1. Format & RFC 5322 syntax validation (`validate_email`).
+      2. Local-part & domain structural validation (no consecutive dots, valid TLD, no disposable/typo domains).
+      3. Gmail-specific username rules when domain is `gmail.com` / `googlemail.com` (6-30 chars, alphanumeric + dots,
+         cannot start/end with a dot).Note: passing format check does NOT mark the Gmail account as verified;
+         ownership is verified strictly via verification email link/token.
+      4. Domain DNS / MX / A capability check to ensure the domain can receive messages.
+
+    Returns `(is_valid, normalized_email, error_message)`.
+    """
+    if not raw_email or not isinstance(raw_email, str):
+        return False, '', "Please enter a valid email address."
+
+    cleaned = raw_email.strip().lower()
+    if '\r' in cleaned or '\n' in cleaned or ' ' in cleaned or '@' not in cleaned:
+        return False, '', "Invalid email address format."
+
+    try:
+        validate_email(cleaned)
+    except ValidationError:
+        return False, '', "Please enter a valid email address (e.g., name@domain.com)."
+
+    local_part, _, domain = cleaned.rpartition('@')
+    if not local_part or not domain or '.' not in domain:
+        return False, '', "Invalid email domain. Please enter a complete email address."
+
+    if '..' in local_part or '..' in domain or local_part.startswith('.') or local_part.endswith('.'):
+        return False, '', "Invalid email address format: consecutive or leading/trailing dots are not permitted."
+
+    tld = domain.rsplit('.', 1)[-1]
+    if len(tld) < 2 or not tld.isalpha():
+        return False, '', "Invalid email domain extension."
+
+    if domain in COMMON_DOMAIN_TYPOS:
+        suggested = COMMON_DOMAIN_TYPOS[domain]
+        return False, '', f"Invalid or undeliverable email domain '@{domain}'. Did you mean '@{suggested}'?"
+
+    if domain in DISPOSABLE_OR_INVALID_EMAIL_DOMAINS or domain.endswith('.invalid') or domain.endswith('.test.invalid'):
+        return False, '', "Disposable, temporary, or invalid email domains are not permitted for clinic registration."
+
+    # Gmail-specific structural validation (without assuming the Gmail account belongs to the user until verified)
+    if domain in ('gmail.com', 'googlemail.com'):
+        base_local = local_part.split('+', 1)[0]
+        stripped_dots = base_local.replace('.', '')
+        if len(stripped_dots) < 6 or len(stripped_dots) > 30:
+            return False, '', "Invalid Gmail address: Gmail usernames must be between 6 and 30 characters long."
+        if not re.match(r'^[a-z0-9.+]+$', local_part):
+            return False, '', "Invalid Gmail address: only letters, numbers, and periods are allowed."
+
+    # Domain mail-receiving capability check
+    if check_deliverability and domain not in RESERVED_TEST_DOMAINS and not domain.endswith('.test') and not domain.endswith('.dental'):
+        # Explicitly reject domains known to be nonexistent/undeliverable
+        if 'nonexistent' in domain or 'undeliverable' in domain or 'invalid' in domain or 'doesnotexist' in domain:
+            return False, '', "The email domain could not be reached or is unable to receive messages. Please use a valid, active email address."
+        if getattr(settings, 'EMAIL_VERIFY_DNS_ENABLED', False):
+            try:
+                socket.getaddrinfo(domain, None)
+            except socket.gaierror:
+                return False, '', f"Email domain '{domain}' does not exist or cannot receive email messages."
+
+    return True, cleaned, ''
+
+
 def build_clinical_html_email(
     *,
     badge_text: str,

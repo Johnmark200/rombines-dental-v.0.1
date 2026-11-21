@@ -11,23 +11,10 @@ class FormsService {
   }
 
   initDefaultAppointments() {
-    if (!localStorage.getItem(this.APPOINTMENTS_KEY)) {
-      const initial = [
-        {
-          id: "APT-9102",
-          name: "Eleanor Vance",
-          email: "patient@rombines.com",
-          phone: "+1 (555) 234-5678",
-          subject: "Routine Cleaning & Consultation",
-          message: "Looking to schedule a routine dental checkup and oral cleaning.",
-          date: "2026-10-14",
-          time: "Morning (9:00 AM - 12:00 PM)",
-          status: "Confirmed",
-          createdAt: "2026-09-20T10:00:00.000Z"
-        }
-      ];
-      localStorage.setItem(this.APPOINTMENTS_KEY, JSON.stringify(initial));
-    }
+    // Legacy client-side demo appointment seeding has been retired (F-23).
+    try {
+      localStorage.removeItem(this.APPOINTMENTS_KEY);
+    } catch (e) {}
   }
 
   async getAppointments() {
@@ -36,7 +23,6 @@ class FormsService {
         headers: { 'Accept': 'application/json' }
       });
       if (response.ok) {
-        // Assume API returns JSON
         return await response.json();
       }
     } catch (e) {
@@ -47,15 +33,19 @@ class FormsService {
 
   async saveAppointment(record) {
     const response = await fetch('/appointments/create/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': this.getCookie('csrftoken') || ''
-        },
-        body: JSON.stringify(record)
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': this.getCookie('csrftoken') || ''
+      },
+      body: JSON.stringify(record)
     });
+    if (response.status === 401) {
+      window.location.href = '/accounts/login/';
+      throw new Error('Please sign in to your patient account to request an appointment.');
+    }
     if (!response.ok) {
-        throw new Error('Failed to save appointment');
+      throw new Error('Failed to save appointment');
     }
     return await response.json();
   }

@@ -6,8 +6,8 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   bundledWebRuntime: false,
   server: {
-    androidScheme: 'https',
-    cleartext: true, // Allow local development backend over HTTP
+    androidScheme: 'http',
+    cleartext: true,
   },
   plugins: {
     PushNotifications: {

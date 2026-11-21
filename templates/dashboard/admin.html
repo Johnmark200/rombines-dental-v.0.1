@@ -54,6 +54,15 @@
       </a>
     </div>
   </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background: #fdf5ea; color: #c78b1b;"><i data-lucide="star"></i></div>
+    <div class="stat-meta">
+      <a href="{% url 'admin_feedback_dashboard' %}" style="text-decoration: none; color: inherit;">
+        <span class="stat-num">{{ feedback_stats.average_rating|default:"0.0" }}&#9733;</span>
+        <span class="stat-label">Feedback ({{ feedback_stats.total|default:0 }} Total)</span>
+      </a>
+    </div>
+  </div>
 </div>
 
 <!-- User & Role Management Table -->
@@ -310,6 +319,164 @@
   </div>
 </div>
 
+<!-- Public Landing Page Images & Live Preview Management -->
+<style>
+  @keyframes adminHeroKenBurns {
+    0%   { transform: scale(1) translate(0, 0); }
+    50%  { transform: scale(1.12) translate(-2%, -1.5%); }
+    100% { transform: scale(1.2) translate(2%, 1.5%); }
+  }
+  .admin-banner-preview-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #143547;
+    border: 1px solid var(--border);
+  }
+  .admin-banner-preview-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    animation: adminHeroKenBurns 24s ease-in-out infinite alternate;
+    transform-origin: center center;
+  }
+  .admin-banner-preview-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 34, 46, 0.58);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1.25rem;
+    color: #fff;
+  }
+  .admin-card-img-frame {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #edf5f8;
+    border: 1px solid var(--border);
+  }
+  .admin-card-img-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease;
+  }
+  .admin-card-img-frame:hover img {
+    transform: scale(1.04);
+  }
+</style>
+
+<div class="card" id="tour-admin-public-images-card" style="margin-top: 1.5rem;">
+  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <div>
+      <h2 class="card-title" style="margin: 0;">Public Landing Page Images &amp; Live Preview</h2>
+      <p style="font-size: 0.82rem; color: var(--muted); margin: 0.2rem 0 0;">
+        Upload, preview in actual layout, cancel, or publish images for the public website (JPG, JPEG, PNG, WebP &bull; Max 5 MB).
+      </p>
+    </div>
+    <a href="{% url 'home' %}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">
+      <i data-lucide="external-link" style="width: 14px; height: 14px;"></i> View Live Public Page
+    </a>
+  </div>
+
+  <div style="padding: 1.25rem;">
+    <!-- 1. Dentist Animation Banner Management -->
+    <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem; background: var(--surface-alt, #f8fafc);" data-image-slot="hero_banner">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem;">
+        <div>
+          <h3 style="margin: 0; font-size: 1.05rem; color: var(--primary);">Dentist Animation Banner (Hero)</h3>
+          <span style="font-size: 0.78rem; color: var(--muted);">Preserves full Ken Burns motion animation, overlay, and responsive scaling.</span>
+        </div>
+        <span class="badge {% if public_images.hero_banner.has_draft %}badge-pending{% else %}badge-confirmed{% endif %}" id="status-badge-hero_banner">
+          {% if public_images.hero_banner.has_draft %}Draft Preview Ready{% else %}Published Active{% endif %}
+        </span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+        <div>
+          <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 0.35rem;">Currently Published Banner</div>
+          <div class="admin-banner-preview-frame">
+            <img id="published-img-hero_banner" src="{{ public_images.hero_banner.url }}" alt="{{ public_images.hero_banner.alt }}">
+            <div class="admin-banner-preview-overlay">
+              <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #a7f3d0;">Live on Website</div>
+              <div style="font-family: var(--font-serif); font-size: 1.05rem; font-weight: 700;">Modern Dental Care, Effortless Appointments</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 0.35rem;">Animated Preview Before Publishing</div>
+          <div class="admin-banner-preview-frame" style="border-style: dashed;">
+            <img id="preview-img-hero_banner" src="{% if public_images.hero_banner.has_draft %}{{ public_images.hero_banner.draft_url }}{% else %}{{ public_images.hero_banner.url }}{% endif %}" alt="Banner preview">
+            <div class="admin-banner-preview-overlay">
+              <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #fde68a;" id="preview-label-hero_banner">
+                {% if public_images.hero_banner.has_draft %}Unpublished Draft Preview{% else %}Same as Published{% endif %}
+              </div>
+              <div style="font-family: var(--font-serif); font-size: 1.05rem; font-weight: 700;">Modern Dental Care, Effortless Appointments</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+        <input type="file" id="file-input-hero_banner" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="form-control" style="max-width: 290px; font-size: 0.82rem;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="uploadPublicImagePreview('hero_banner')">Upload &amp; Preview</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-publish-hero_banner" onclick="publishPublicImage('hero_banner')" {% if not public_images.hero_banner.has_draft %}disabled{% endif %}>Save &amp; Publish</button>
+        <button type="button" class="btn btn-sm btn-outline" id="btn-cancel-hero_banner" onclick="cancelPublicImagePreview('hero_banner')" {% if not public_images.hero_banner.has_draft %}disabled{% endif %}>Cancel Changes</button>
+        <button type="button" class="btn btn-sm btn-outline" id="btn-restore-hero_banner" onclick="restorePublicImage('hero_banner', false)" {% if not public_images.hero_banner.has_previous %}disabled{% endif %}>Restore Previous</button>
+      </div>
+      <div id="alert-slot-hero_banner" class="alert-banner" style="display: none; margin-top: 0.75rem; font-size: 0.82rem;"></div>
+    </div>
+
+    <!-- 2. About the Clinic & Card Images Management -->
+    <h3 style="margin: 0 0 0.85rem; font-size: 1.05rem; color: var(--primary);">About the Clinic &amp; Card Images</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
+      {% for card in public_card_images %}
+        <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1rem; background: var(--surface);" data-image-slot="{{ card.slot_key }}">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem;">
+            <strong style="font-size: 0.92rem; color: var(--primary);">{{ card.title }}</strong>
+            <span class="badge {% if card.has_draft %}badge-pending{% else %}badge-confirmed{% endif %}" id="status-badge-{{ card.slot_key }}">
+              {% if card.has_draft %}Draft Ready{% else %}Published{% endif %}
+            </span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-bottom: 0.75rem;">
+            <div>
+              <div style="font-size: 0.7rem; font-weight: 700; color: var(--muted); margin-bottom: 0.25rem;">CURRENT</div>
+              <div class="admin-card-img-frame">
+                <img id="published-img-{{ card.slot_key }}" src="{{ card.url }}" alt="{{ card.alt }}">
+              </div>
+            </div>
+            <div>
+              <div style="font-size: 0.7rem; font-weight: 700; color: var(--muted); margin-bottom: 0.25rem;">PREVIEW</div>
+              <div class="admin-card-img-frame" style="border-style: dashed;">
+                <img id="preview-img-{{ card.slot_key }}" src="{% if card.has_draft %}{{ card.draft_url }}{% else %}{{ card.url }}{% endif %}" alt="Preview">
+              </div>
+            </div>
+          </div>
+
+          <input type="file" id="file-input-{{ card.slot_key }}" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="form-control" style="font-size: 0.78rem; margin-bottom: 0.6rem;">
+
+          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="uploadPublicImagePreview('{{ card.slot_key }}')">Preview</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-publish-{{ card.slot_key }}" onclick="publishPublicImage('{{ card.slot_key }}')" {% if not card.has_draft %}disabled{% endif %}>Publish</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-cancel-{{ card.slot_key }}" onclick="cancelPublicImagePreview('{{ card.slot_key }}')" {% if not card.has_draft %}disabled{% endif %}>Cancel</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-restore-{{ card.slot_key }}" onclick="restorePublicImage('{{ card.slot_key }}', false)" {% if not card.has_previous %}disabled{% endif %}>Restore</button>
+          </div>
+          <div id="alert-slot-{{ card.slot_key }}" class="alert-banner" style="display: none; margin-top: 0.65rem; font-size: 0.78rem;"></div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
 <!-- Modal: Create Staff / Dentist User -->
 <div id="modal-add-user" class="modal-overlay">
   <div class="modal-box">
@@ -337,8 +504,13 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Initial Temporary Password *</label>
-        <input type="password" name="password" class="form-control" required minlength="8" placeholder="Enter initial password (min 8 chars)">
+        <label for="admin-create-password">Initial Temporary Password *</label>
+        <div style="position: relative; display: flex; align-items: center;">
+          <input id="admin-create-password" type="password" name="password" class="form-control" required minlength="8" placeholder="Enter initial password (min 8 chars)" style="padding-right: 2.6rem;">
+          <button type="button" onclick="(function(btn){ const inp = document.getElementById('admin-create-password'); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; btn.setAttribute('aria-pressed', String(show)); btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); btn.innerHTML = '<i data-lucide=&quot;' + (show ? 'eye-off' : 'eye') + '&quot; style=&quot;width:18px;height:18px;&quot;></i>'; if(window.lucide) window.lucide.createIcons(); })(this)" aria-label="Show password" aria-pressed="false" title="Show password" style="position: absolute; right: 0.65rem; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0.25rem; display: grid; place-items: center;">
+            <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+          </button>
+        </div>
       </div>
       <div class="form-group">
         <label>Phone</label>
@@ -490,6 +662,122 @@
         alertBox.style.display = "block";
       });
     });
+  }
+
+  function setSlotFeedback(slotKey, type, message) {
+    const box = document.getElementById(`alert-slot-${slotKey}`);
+    if (!box) return;
+    box.className = `alert-banner ${type === 'ok' ? 'alert-success' : 'alert-error'}`;
+    box.textContent = message;
+    box.style.display = 'block';
+  }
+
+  function applySlotState(slotKey, slotData) {
+    const pubImg = document.getElementById(`published-img-${slotKey}`);
+    const prevImg = document.getElementById(`preview-img-${slotKey}`);
+    const badge = document.getElementById(`status-badge-${slotKey}`);
+    const prevLabel = document.getElementById(`preview-label-${slotKey}`);
+    const btnPublish = document.getElementById(`btn-publish-${slotKey}`);
+    const btnCancel = document.getElementById(`btn-cancel-${slotKey}`);
+    const btnRestore = document.getElementById(`btn-restore-${slotKey}`);
+
+    if (pubImg && slotData.url) pubImg.src = slotData.url;
+    if (prevImg) prevImg.src = slotData.has_draft && slotData.draft_url ? slotData.draft_url : slotData.url;
+    if (badge) {
+      badge.className = `badge ${slotData.has_draft ? 'badge-pending' : 'badge-confirmed'}`;
+      badge.textContent = slotData.has_draft ? (slotKey === 'hero_banner' ? 'Draft Preview Ready' : 'Draft Ready') : (slotKey === 'hero_banner' ? 'Published Active' : 'Published');
+    }
+    if (prevLabel) {
+      prevLabel.textContent = slotData.has_draft ? 'Unpublished Draft Preview' : 'Same as Published';
+    }
+    if (btnPublish) btnPublish.disabled = !slotData.has_draft;
+    if (btnCancel) btnCancel.disabled = !slotData.has_draft;
+    if (btnRestore) btnRestore.disabled = !slotData.has_previous;
+  }
+
+  function uploadPublicImagePreview(slotKey) {
+    const input = document.getElementById(`file-input-${slotKey}`);
+    if (!input || !input.files || !input.files[0]) {
+      setSlotFeedback(slotKey, 'error', 'Please select an image file (JPG, JPEG, PNG, or WebP) first.');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('image', input.files[0]);
+
+    fetch(`/dashboard/admin/public-images/${slotKey}/preview/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') },
+      body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        applySlotState(slotKey, data.slot);
+        setSlotFeedback(slotKey, 'ok', data.message);
+      } else {
+        setSlotFeedback(slotKey, 'error', data.message || 'Failed to stage preview.');
+      }
+    })
+    .catch(() => setSlotFeedback(slotKey, 'error', 'Network error while uploading preview image.'));
+  }
+
+  function publishPublicImage(slotKey) {
+    fetch(`/dashboard/admin/public-images/${slotKey}/publish/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        applySlotState(slotKey, data.slot);
+        const input = document.getElementById(`file-input-${slotKey}`);
+        if (input) input.value = '';
+        setSlotFeedback(slotKey, 'ok', data.message);
+      } else {
+        setSlotFeedback(slotKey, 'error', data.message || 'Failed to publish image.');
+      }
+    })
+    .catch(() => setSlotFeedback(slotKey, 'error', 'Network error while publishing image.'));
+  }
+
+  function cancelPublicImagePreview(slotKey) {
+    fetch(`/dashboard/admin/public-images/${slotKey}/cancel/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        applySlotState(slotKey, data.slot);
+        const input = document.getElementById(`file-input-${slotKey}`);
+        if (input) input.value = '';
+        setSlotFeedback(slotKey, 'ok', data.message);
+      } else {
+        setSlotFeedback(slotKey, 'error', data.message || 'Failed to cancel preview.');
+      }
+    })
+    .catch(() => setSlotFeedback(slotKey, 'error', 'Network error while cancelling preview.'));
+  }
+
+  function restorePublicImage(slotKey, toDefault = false) {
+    fetch(`/dashboard/admin/public-images/${slotKey}/restore/`, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ to_default: toDefault })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        applySlotState(slotKey, data.slot);
+        setSlotFeedback(slotKey, 'ok', data.message);
+      } else {
+        setSlotFeedback(slotKey, 'error', data.message || 'Failed to restore image.');
+      }
+    })
+    .catch(() => setSlotFeedback(slotKey, 'error', 'Network error while restoring image.'));
   }
 </script>
 {% endblock %}

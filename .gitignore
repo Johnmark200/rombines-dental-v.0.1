@@ -39,6 +39,9 @@ secrets/
 db/*.db
 backups/
 *.sqlite3.gz
+*.sqlite3.gz.enc
+*.enc
+*.sha256
 *.sql
 *.dump
 *.bak
@@ -85,7 +88,19 @@ error_page.html
 grok_logs.csv
 
 # ------------------------------------------------------------------------------
-# 7. Temporary, IDE & OS Files
+# 7. Mobile Build & Playwright Test Artifacts
+# ------------------------------------------------------------------------------
+mobile/dist/
+mobile/node_modules/
+mobile/test-results/
+mobile/playwright-report/
+mobile/android/app/build/
+mobile/android/.gradle/
+*.apk
+*.aab
+
+# ------------------------------------------------------------------------------
+# 8. Temporary, IDE & OS Files
 # ------------------------------------------------------------------------------
 *.tmp
 *.temp

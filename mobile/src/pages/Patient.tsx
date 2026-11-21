@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import QrModal from '../components/QrModal'
 import { useOnline, usePatientFeed } from '../hooks'
 import { playCallingChime, triggerSystemNotification } from '../utils/notify'
+import { useClinicPhoneStatus, verifyAndInitiateClinicCall } from '../utils/clinicHours'
 
 const CANCELLABLE = ['PENDING', 'VERIFIED', 'CONFIRMED']
 
@@ -15,26 +16,98 @@ export function ClinicContactCard({ clinic }: { clinic?: ClinicInfo }) {
   const phone = clinic?.phone || '09654851397'
   const email = clinic?.email || 'rombines.dental.clinic.bayawan@gmail.com'
   const address = clinic?.address || 'National Highway Tinago, Bayawan City'
+  const { isOpen, message, operatingHours } = useClinicPhoneStatus(clinic)
+  const [calling, setCalling] = useState(false)
+  const [callNotice, setCallNotice] = useState('')
+
+  const handleCall = async () => {
+    if (!isOpen || calling) return
+    setCallNotice('')
+    setCalling(true)
+    try {
+      const res = await verifyAndInitiateClinicCall(phone)
+      if (!res.allowed && res.message) {
+        setCallNotice(res.message)
+      }
+    } finally {
+      setCalling(false)
+    }
+  }
 
   return (
     <div className="clinic-contact-card">
       <div className="contact-header">
         <span style={{ fontSize: '1.6rem' }}>🏥</span>
-        <div>
-          <h3>Rombines Dental Clinic</h3>
-          <p className="muted" style={{ margin: 0, fontSize: '0.82rem' }}>
-            Front Desk & Patient Support · Mon–Sat (8:00 AM – 5:00 PM)
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0 }}>Rombines Dental Clinic</h3>
+            <span
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                padding: '0.15rem 0.55rem',
+                borderRadius: 999,
+                background: isOpen ? '#e7f4ed' : '#fff0ee',
+                color: isOpen ? '#26745d' : '#af493f',
+              }}
+            >
+              {isOpen ? 'Open Now' : 'Closed'}
+            </span>
+          </div>
+          <p className="muted" style={{ margin: '0.15rem 0 0', fontSize: '0.82rem' }}>
+            Front Desk &amp; Patient Support · {operatingHours}
           </p>
         </div>
       </div>
+
       <div className="contact-grid">
-        <a href={`tel:${phone}`} className="btn-contact phone">
-          <span>📞</span> Call Front Desk: {phone}
-        </a>
+        <button
+          type="button"
+          className="btn-contact phone"
+          disabled={!isOpen || calling}
+          aria-disabled={!isOpen || calling}
+          onClick={handleCall}
+          style={
+            !isOpen
+              ? { opacity: 0.55, cursor: 'not-allowed', filter: 'grayscale(0.35)' }
+              : { cursor: 'pointer', border: 'none' }
+          }
+        >
+          <span>📞</span>{' '}
+          {calling
+            ? 'Checking hours…'
+            : isOpen
+              ? `Call Front Desk: ${phone}`
+              : 'Call Unavailable (Closed)'}
+        </button>
         <a href={`mailto:${email}?subject=Patient%20Inquiry%20-%20Rombines%20Dental`} className="btn-contact email">
           <span>✉️</span> Email Clinic
         </a>
       </div>
+
+      {(!isOpen || callNotice) && (
+        <div
+          role="status"
+          style={{
+            marginTop: '0.65rem',
+            padding: '0.6rem 0.8rem',
+            borderRadius: 10,
+            background: '#fdf5ea',
+            border: '1px solid #f0d7b5',
+            color: '#7c4d12',
+            fontSize: '0.8rem',
+            lineHeight: 1.45,
+          }}
+        >
+          <div>{callNotice || message}</div>
+          <div style={{ marginTop: '0.35rem' }}>
+            <Link to="/book" style={{ fontWeight: 700, color: 'var(--secondary)', textDecoration: 'underline' }}>
+              Book an appointment online anytime →
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="clinic-address-row">
         <span>📍</span>
         <span>{address}</span>
@@ -43,9 +116,34 @@ export function ClinicContactCard({ clinic }: { clinic?: ClinicInfo }) {
   )
 }
 
-function ApptCard({ a, onQr, onCancel, canAct }: { a: Appointment; onQr: (a: Appointment) => void; onCancel: (a: Appointment) => void; canAct: boolean }) {
+function ApptCard({
+  a,
+  clinic,
+  onQr,
+  onCancel,
+  canAct,
+}: {
+  a: Appointment
+  clinic?: ClinicInfo
+  onQr: (a: Appointment) => void
+  onCancel: (a: Appointment) => void
+  canAct: boolean
+}) {
   const isNoShow = a.status === 'NO_SHOW'
   const isServing = a.status === 'SERVING'
+  const phone = clinic?.phone || '09654851397'
+  const { isOpen } = useClinicPhoneStatus(clinic)
+  const [calling, setCalling] = useState(false)
+
+  const handleRescheduleCall = async () => {
+    if (!isOpen || calling) return
+    setCalling(true)
+    try {
+      await verifyAndInitiateClinicCall(phone)
+    } finally {
+      setCalling(false)
+    }
+  }
 
   return (
     <div className={`card ${isNoShow ? 'is-no-show' : ''}`}>
@@ -63,7 +161,12 @@ function ApptCard({ a, onQr, onCancel, canAct }: { a: Appointment; onQr: (a: App
       {isNoShow && (
         <div className="no-show-notice">
           <span>⚠️</span>
-          <span>Marked as <strong>No Show</strong> by clinic staff. Please call our front desk to reschedule your consultation.</span>
+          <span>
+            Marked as <strong>No Show</strong> by clinic staff.{' '}
+            {isOpen
+              ? 'Please call our front desk to reschedule your consultation.'
+              : 'Phone lines are currently closed (Mon–Fri, 8:00 AM – 5:00 PM PHT). Please book a new appointment online.'}
+          </span>
         </div>
       )}
 
@@ -77,7 +180,7 @@ function ApptCard({ a, onQr, onCancel, canAct }: { a: Appointment; onQr: (a: App
 
       {a.queue_number != null && (
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: '#e1efe9', padding: '0.2rem 0.65rem', borderRadius: 'var(--radius-pill)', fontSize: '0.82rem', fontWeight: 700, color: 'var(--secondary)', marginBottom: '0.5rem' }}>
-          <span>🎫</span> Queue Ticket #{a.queue_number}
+          <span>🎫</span> Queue Ticket Number {String(a.queue_number).padStart(2, '0')}
         </div>
       )}
 
@@ -93,9 +196,16 @@ function ApptCard({ a, onQr, onCancel, canAct }: { a: Appointment; onQr: (a: App
           <button className="btn sm danger" disabled={!canAct} onClick={() => onCancel(a)}>Cancel</button>
         )}
         {isNoShow && (
-          <a href="tel:09654851397" className="btn sm secondary" style={{ textDecoration: 'none' }}>
-            📞 Call Front Desk
-          </a>
+          <button
+            type="button"
+            className="btn sm secondary"
+            disabled={!isOpen || calling}
+            aria-disabled={!isOpen || calling}
+            onClick={handleRescheduleCall}
+            style={!isOpen ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+          >
+            📞 {isOpen ? 'Call Front Desk' : 'Call Unavailable (Closed)'}
+          </button>
         )}
       </div>
     </div>
@@ -131,7 +241,7 @@ export function Home() {
 
   // Find if patient's appointment is being actively called right now
   const callingAppt = feed?.appointments.find(
-    (a) => a.is_today && (a.status === 'SERVING' || (feed.now_serving && a.queue_number === feed.now_serving.queue_number))
+    (a) => a.is_today && (['SERVING', 'CALLED'].includes(a.status) || (feed.now_serving && a.queue_number === feed.now_serving.queue_number))
   )
 
   // Trigger audio chime and device alert when called
@@ -139,9 +249,10 @@ export function Home() {
     if (callingAppt && callingAppt.id !== lastCalledRef.current) {
       lastCalledRef.current = callingAppt.id
       playCallingChime()
+      const qLabel = `Number ${String(callingAppt.queue_number ?? '').padStart(2, '0')}`
       triggerSystemNotification(
         '🔔 Clinic Queue Call: Your Turn!',
-        `Queue #${callingAppt.queue_number} is now being called for ${callingAppt.service}. Please proceed to the room!`
+        `${qLabel} is now being called for ${callingAppt.service}. Please proceed to the room!`
       )
     }
   }, [callingAppt])
@@ -156,16 +267,47 @@ export function Home() {
     (a) => !a.is_past && !['CANCELLED', 'REJECTED', 'COMPLETED'].includes(a.status)
   ) ?? []
 
+  const firstName = (user?.name || 'Patient').trim().split(/\s+/)[0]
+
   return (
     <>
-      <div className="row between" style={{ marginBottom: '0.4rem' }}>
-        <div>
-          <h1 style={{ margin: 0 }}>Hello, {user?.name.split(' ')[0]}</h1>
-          <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>{feed?.today_formatted ?? 'Welcome to Rombines'}</p>
+      {/* Hero Greeting & Live Stats Banner */}
+      <div className="hero-patient-card">
+        <div className="row between" style={{ marginBottom: '0.55rem' }}>
+          <span className="hero-sync-pill">
+            <span className="live-dot" /> Live Clinic Sync
+          </span>
+          <span style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.78)' }}>
+            {feed?.today_formatted ?? 'Rombines Dental'}
+          </span>
         </div>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'var(--surface)', border: '1px solid var(--border)', padding: '0.3rem 0.65rem', borderRadius: 'var(--radius-pill)', fontSize: '0.78rem', fontWeight: 600 }}>
-          <span className="live-dot" /> Live Clinic Sync
-        </div>
+        <h1 style={{ color: '#ffffff', margin: '0 0 0.2rem', fontSize: '1.55rem' }}>
+          Hello, {firstName}
+        </h1>
+        <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.88rem', margin: '0 0 1rem' }}>
+          Your smile &amp; clinical queue, synchronized in real time.
+        </p>
+
+        {feed && (
+          <div className="hero-kpi-strip">
+            <div className="hero-kpi-item">
+              <div className="hero-kpi-val">{feed.stats.today_appointments_count}</div>
+              <div className="hero-kpi-lbl">Today</div>
+            </div>
+            <div className="hero-kpi-item">
+              <div className="hero-kpi-val">{feed.stats.upcoming_appointments_count}</div>
+              <div className="hero-kpi-lbl">Upcoming</div>
+            </div>
+            <div className="hero-kpi-item">
+              <div className="hero-kpi-val">{feed.stats.pending_appointments}</div>
+              <div className="hero-kpi-lbl">Pending</div>
+            </div>
+            <div className="hero-kpi-item">
+              <div className="hero-kpi-val">{feed.stats.records_count}</div>
+              <div className="hero-kpi-lbl">Records</div>
+            </div>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -178,9 +320,9 @@ export function Home() {
       {/* Hero Calling Banner when Staff Calls Patient Number */}
       {callingAppt && (
         <div className="queue-calling-hero" role="alert">
-          <div className="queue-calling-pill">🔔 NOW CALLING YOUR TICKET</div>
-          <h2 style={{ color: '#ffffff', margin: '0 0 0.2rem' }}>It's your turn for {callingAppt.service}!</h2>
-          <div className="queue-number-huge">#{callingAppt.queue_number}</div>
+          <div className="queue-calling-pill">NOW CALLING YOUR TICKET</div>
+          <h2 style={{ color: '#ffffff', margin: '0 0 0.2rem' }}>It&apos;s your turn for {callingAppt.service}!</h2>
+          <div className="queue-number-huge">Number {String(callingAppt.queue_number ?? '').padStart(2, '0')}</div>
           <p style={{ margin: 0, opacity: 0.95, fontSize: '0.92rem' }}>
             Dr. <strong>{callingAppt.dentist_name}</strong> is calling you to the treatment room. Please proceed to the dental chair now.
           </p>
@@ -198,14 +340,14 @@ export function Home() {
             <div>
               <div className="muted" style={{ fontSize: '0.8rem' }}>Your Queue Ticket</div>
               <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--primary)', lineHeight: 1.1 }}>
-                #{waitingAppt.queue_number}
+                Number {String(waitingAppt.queue_number ?? '').padStart(2, '0')}
               </div>
             </div>
             {feed?.now_serving ? (
               <div style={{ textAlign: 'right' }}>
                 <div className="muted" style={{ fontSize: '0.8rem' }}>Now Calling</div>
                 <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--secondary)', lineHeight: 1.1 }}>
-                  #{feed.now_serving.queue_number}
+                  Number {String(feed.now_serving.queue_number ?? '').padStart(2, '0')}
                 </div>
               </div>
             ) : (
@@ -218,61 +360,88 @@ export function Home() {
           {feed?.now_serving && waitingAppt.queue_number && (
             <p className="muted" style={{ marginTop: '0.65rem', marginBottom: 0, fontSize: '0.84rem' }}>
               {waitingAppt.queue_number > feed.now_serving.queue_number
-                ? `📌 ${waitingAppt.queue_number - feed.now_serving.queue_number} patient(s) ahead of you in line.`
+                ? `${waitingAppt.queue_number - feed.now_serving.queue_number} patient(s) ahead of you in line.`
                 : waitingAppt.queue_number === feed.now_serving.queue_number
-                ? '🔔 Your number is currently being called!'
+                ? 'Your number is currently being called!'
                 : 'Your consultation is up next.'}
             </p>
           )}
         </div>
       )}
 
-      {/* Quick Action Tiles */}
+      {/* Quick Action Tiles with Vector Icon Badges */}
       <div className="quick-grid">
-        <Link to="/book" className="quick-tile">
-          <span className="ico">📅</span>
-          <span className="label">Book Visit</span>
+        <Link to="/book" className="quick-tile-modern">
+          <span className="tile-icon-badge tone-blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </span>
+          <span className="tile-title">Book Visit</span>
+          <span className="tile-sub">Schedule online</span>
         </Link>
-        <Link to="/appointments" className="quick-tile">
-          <span className="ico">📋</span>
-          <span className="label">My Visits</span>
+        <Link to="/appointments" className="quick-tile-modern">
+          <span className="tile-icon-badge tone-teal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </span>
+          <span className="tile-title">My Visits</span>
+          <span className="tile-sub">QR &amp; status</span>
         </Link>
-        <Link to="/records" className="quick-tile">
-          <span className="ico">🦷</span>
-          <span className="label">Records</span>
+        <Link to="/records" className="quick-tile-modern">
+          <span className="tile-icon-badge tone-amber">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </span>
+          <span className="tile-title">Records</span>
+          <span className="tile-sub">Treatment notes</span>
         </Link>
-        <a href={`tel:${feed?.clinic?.phone || '09654851397'}`} className="quick-tile">
-          <span className="ico">📞</span>
-          <span className="label">Call Clinic</span>
+        <a href={`tel:${feed?.clinic?.phone || '09654851397'}`} className="quick-tile-modern">
+          <span className="tile-icon-badge tone-coral">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </span>
+          <span className="tile-title">Call Clinic</span>
+          <span className="tile-sub">Front desk</span>
         </a>
       </div>
 
       {loading && !feed ? (
-        <Spinner />
+        <div className="card skeleton-card" aria-busy="true" />
       ) : (
         feed && (
           <>
-            <div className="grid-stats">
-              <div className="card stat"><div className="n">{feed.stats.today_appointments_count}</div><div className="l">Today</div></div>
-              <div className="card stat"><div className="n">{feed.stats.upcoming_appointments_count}</div><div className="l">Upcoming</div></div>
-              <div className="card stat"><div className="n">{feed.stats.pending_appointments}</div><div className="l">Awaiting confirmation</div></div>
-              <div className="card stat"><div className="n">{feed.stats.records_count}</div><div className="l">Dental records</div></div>
-            </div>
-
             <div className="row between" style={{ marginTop: '0.5rem', marginBottom: '0.5rem' }}>
-              <h2>Active & Upcoming Visits</h2>
+              <h2>Active &amp; Upcoming Visits</h2>
               <Link className="btn sm" to="/book">Book New</Link>
             </div>
 
             {activeVisits.length === 0 ? (
-              <div className="card empty">
-                No active visits scheduled. <Link to="/book">Request an appointment</Link>.
+              <div className="card empty-state-modern">
+                <div className="tile-icon-badge tone-teal" style={{ margin: '0 auto 0.65rem' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </div>
+                <strong style={{ color: 'var(--primary)' }}>No active visits scheduled</strong>
+                <p className="muted" style={{ fontSize: '0.86rem', margin: '0.25rem 0 0.85rem' }}>
+                  Ready for your next checkup or cleaning? Request a slot in seconds.
+                </p>
+                <Link className="btn sm" to="/book">Request an Appointment</Link>
               </div>
             ) : (
               activeVisits.slice(0, 3).map((a) => (
-                <ApptCard key={a.id} a={a} onQr={act.setQr} onCancel={act.cancel} canAct={act.online} />
+                <ApptCard key={a.id} a={a} clinic={feed?.clinic} onQr={act.setQr} onCancel={act.cancel} canAct={act.online} />
               ))
             )}
+
+            {/* Dental Wellness Tip Card */}
+            <div className="card" style={{ background: 'linear-gradient(135deg, #f0f9f6 0%, #fffdf8 100%)', borderColor: '#cde3db' }}>
+              <div className="row" style={{ gap: '0.65rem', alignItems: 'flex-start' }}>
+                <span className="tile-icon-badge tone-teal" style={{ width: 36, height: 36 }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                </span>
+                <div>
+                  <strong style={{ fontSize: '0.92rem', color: 'var(--primary)' }}>Daily Care Reminder</strong>
+                  <p className="muted" style={{ fontSize: '0.84rem', margin: '0.2rem 0 0' }}>
+                    Arrive 10–15 minutes before your confirmed window and present your digital QR ticket at the front desk.
+                  </p>
+                </div>
+              </div>
+            </div>
 
             {/* Interactive Clinic Contact Section */}
             <ClinicContactCard clinic={feed.clinic} />
@@ -309,7 +478,7 @@ export function Appointments() {
           ) : (
             <>
               {[...feed.appointments].reverse().map((a) => (
-                <ApptCard key={a.id} a={a} onQr={act.setQr} onCancel={act.cancel} canAct={act.online} />
+                <ApptCard key={a.id} a={a} clinic={feed?.clinic} onQr={act.setQr} onCancel={act.cancel} canAct={act.online} />
               ))}
               <ClinicContactCard clinic={feed.clinic} />
             </>

@@ -36,13 +36,13 @@
 }
 
 .brand-mark {
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 2.25rem;
+  height: 2.25rem;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--primary);
-  color: #fff;
+  background: transparent;
+  color: var(--color-navy, #102c3e);
   font-family: var(--font-serif);
   font-size: 1.18rem;
   line-height: 1;
@@ -50,18 +50,32 @@
   transition: transform 0.2s ease;
 }
 
+.brand-mark svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
 .brand:hover .brand-mark {
-  transform: scale(1.05);
+  transform: scale(1.06);
 }
 
 .brand-name {
-  font-family: var(--font-script, "Great Vibes", "Allura", "Alex Brush", cursive);
-  font-size: 1.85rem;
-  font-weight: 400;
-  color: var(--primary);
-  letter-spacing: 0.02em;
-  line-height: 1.05;
+  font-family: var(--font-serif, "Fraunces", serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-navy, #102c3e);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   text-rendering: optimizeLegibility;
+}
+
+.nav-book-btn {
+  border-radius: 999px;
+  padding: 0.62rem 1.35rem;
+  min-height: 2.5rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(201, 109, 98, 0.24);
 }
 
 .desktop-nav {

@@ -121,7 +121,7 @@
           {% for appt in appointments %}
           <tr>
             <td style="font-weight:700; color:var(--primary);">
-              #{{ appt.queue_number|default:appt.id }}
+              {{ appt.queue_display|default:"--" }}
             </td>
             <td>
               <div style="font-weight:600; color:var(--primary);">{{ appt.patient.get_full_name|default:appt.patient.username }}</div>

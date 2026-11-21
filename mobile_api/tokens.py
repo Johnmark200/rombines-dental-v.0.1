@@ -13,7 +13,8 @@ def issue_token(user, backend='django.contrib.auth.backends.ModelBackend'):
     store[BACKEND_SESSION_KEY] = getattr(user, 'backend', backend)
     store[HASH_SESSION_KEY] = user.get_session_auth_hash()
     store['via'] = 'mobile_api'
-    store.set_expiry(settings.SESSION_COOKIE_AGE)
+    ttl = getattr(settings, 'MOBILE_TOKEN_TTL_SECONDS', getattr(settings, 'SESSION_COOKIE_AGE', 28800))
+    store.set_expiry(ttl)
     store.create()
     return store.session_key
 
@@ -23,7 +24,8 @@ def get_session_for_token(token):
         return None
     store = SessionStore(session_key=token)
     # `exists` avoids silently creating a new empty session for unknown keys.
-    if not store.exists(token) or SESSION_KEY not in store:
+    # Require `via == 'mobile_api'` so web session cookies cannot be replayed as mobile bearer tokens (F-19).
+    if not store.exists(token) or SESSION_KEY not in store or store.get('via') != 'mobile_api':
         return None
     return store
 

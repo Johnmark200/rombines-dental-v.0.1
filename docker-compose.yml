@@ -1,6 +1,4 @@
-# ==============================================================================
-# ROMBINES DENTAL CLINIC - DOCKER COMPOSE CONFIGURATION
-# ==============================================================================
+
 services:
   db:
     image: postgres:16-alpine
@@ -8,12 +6,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-rombines_db}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-rombines_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+   
+    networks:
+      - internal_db_net
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-rombines_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rombines_app} -d ${POSTGRES_DB:-rombines_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,14 +31,24 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
+    
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    networks:
+      - internal_db_net
+      - web_proxy_net
     volumes:
       - static_volume:/app/staticfiles
       - media_volume:/app/media
     depends_on:
       db:
         condition: service_healthy
+
+networks:
+  internal_db_net:
+    internal: true
+  web_proxy_net:
+    driver: bridge
 
 volumes:
   postgres_data:

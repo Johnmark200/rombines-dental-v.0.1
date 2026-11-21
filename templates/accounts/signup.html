@@ -84,13 +84,19 @@
             <div class="form-group">
               <label for="password">Password (min 8) *</label>
               <div class="input-wrapper">
-                <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••">
+                <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••" style="padding-right: 2.75rem;">
+                <button type="button" class="toggle-password" onclick="toggleSignupPassword('password', this)" aria-label="Show password" aria-pressed="false" title="Show password">
+                  <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+                </button>
               </div>
             </div>
             <div class="form-group">
               <label for="confirmPassword">Confirm Password *</label>
               <div class="input-wrapper">
-                <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••">
+                <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••" style="padding-right: 2.75rem;">
+                <button type="button" class="toggle-password" onclick="toggleSignupPassword('confirmPassword', this)" aria-label="Show confirm password" aria-pressed="false" title="Show password">
+                  <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+                </button>
               </div>
             </div>
           </div>
@@ -119,6 +125,18 @@
   </main>
 
   <script>
+    function toggleSignupPassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', String(isHidden));
+      btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+      btn.setAttribute('title', isHidden ? 'Hide password' : 'Show password');
+      btn.innerHTML = '<i data-lucide="' + (isHidden ? 'eye-off' : 'eye') + '" style="width: 18px; height: 18px;"></i>';
+      if (window.lucide) window.lucide.createIcons();
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
       if (window.lucide) window.lucide.createIcons();
     });

@@ -25,6 +25,8 @@ def make_user(email, role, **kw):
 @override_settings(CORS_ALLOWED_ORIGINS=['https://localhost', 'capacitor://localhost'])
 class MobileAuthTests(TestCase):
     def setUp(self):
+        from config.security import reset_all_rate_limits
+        reset_all_rate_limits()
         cache.clear()
         # enforce_csrf_checks mimics a real mobile client that has no CSRF cookie.
         self.client = Client(enforce_csrf_checks=True)

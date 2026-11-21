@@ -1,22 +1,464 @@
 {% extends "dashboard/base.html" %}
 
-{% block title %}Staff / Secretary Operations{% endblock %}
+{% block title %}Clinic Operations &amp; Clinical Assist Hub{% endblock %}
 
 {% block content %}
 <div class="portal-banner">
   <div>
-    <h1>Clinic Front Desk &amp; Scheduling Operations</h1>
-    <p>Coordinate daily appointment queues, review pending requests, and register incoming clinic patients.</p>
+    <h1>Clinic Operations &amp; Clinical Assist Hub</h1>
+    <p>Unified front-desk scheduling, live patient queue, odontogram charting, and delegated clinical record authoring.</p>
   </div>
   <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
     <button type="button" class="btn btn-outline" id="tour-staff-reports-btn" onclick="openReportsModal()" style="background: white;">
       <i data-lucide="file-text" style="width: 16px; height: 16px;"></i> PDF Reports &amp; Dossiers
+    </button>
+    <button type="button" class="btn btn-secondary" onclick="openUnifiedClinicalModal()">
+      <i data-lucide="clipboard-pen" style="width: 16px; height: 16px;"></i> + Author Clinical Record
     </button>
     <button type="button" class="btn btn-coral" id="tour-staff-register-btn" onclick="document.getElementById('modal-register-patient').classList.add('open')">
       <i data-lucide="user-plus" style="width: 16px; height: 16px;"></i> + Register Walk-In Patient
     </button>
   </div>
 </div>
+
+<!-- Unified 2-Tab Mode Switcher -->
+<div class="ops-tab-bar" role="tablist" aria-label="Clinic Operations Modes" style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.35rem;">
+  <button type="button" role="tab" id="tab-btn-frontdesk" class="btn {% if default_tab != 'clinical' %}btn-primary{% else %}btn-outline{% endif %}" aria-selected="{% if default_tab != 'clinical' %}true{% else %}false{% endif %}" onclick="switchClinicTab('frontdesk')">
+    <i data-lucide="calendar-clock" style="width: 16px; height: 16px;"></i> Front Desk &amp; Scheduling
+  </button>
+  <button type="button" role="tab" id="tab-btn-clinical" class="btn {% if default_tab == 'clinical' %}btn-primary{% else %}btn-outline{% endif %}" aria-selected="{% if default_tab == 'clinical' %}true{% else %}false{% endif %}" onclick="switchClinicTab('clinical')">
+    <i data-lucide="stethoscope" style="width: 16px; height: 16px;"></i> Clinical &amp; Dentist Assist
+  </button>
+</div>
+
+<!-- ======================================================================
+     TAB 2: CLINICAL & DENTIST ASSIST WORKSPACE (Staff + Dentist Shared)
+     ====================================================================== -->
+<div id="clinic-tab-clinical" style="display: {% if default_tab == 'clinical' %}block{% else %}none{% endif %};">
+  <!-- Dentist Duty Controls Bar -->
+  <div class="ops-utility-bar" style="margin-bottom: 1.25rem;">
+    <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+      <strong style="font-size: 0.85rem; letter-spacing: 0.03em; text-transform: uppercase; color: #9cd4cf;">Doctor Duty Controls:</strong>
+      {% for d in dentists %}
+        <div class="duty-pill-switch">
+          <span>Dr. {{ d.get_full_name|default:d.username }}</span>
+          <button type="button"
+                  class="duty-toggle-btn {% if d.is_on_duty %}is-on{% else %}is-off{% endif %}"
+                  data-dentist-id="{{ d.id }}"
+                  data-on-duty="{% if d.is_on_duty %}true{% else %}false{% endif %}"
+                  onclick="toggleClinicDentistDuty(this, {{ d.id }})"
+                  title="Toggle duty status for Dr. {{ d.get_full_name|default:d.username }}">
+            <span>{% if d.is_on_duty %}On Duty{% else %}Off Duty{% endif %}</span>
+            <span class="duty-dot" aria-hidden="true"></span>
+          </button>
+        </div>
+      {% empty %}
+        <span style="font-size: 0.82rem; color: rgba(255,253,248,0.75);">No active dentists configured.</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- 3-Column Clinical Workspace -->
+  <section class="ops-workspace-grid" aria-label="Clinical and Dentist Assist Workspace">
+    <!-- Left Column: Live Patient Queue -->
+    <div class="ops-panel">
+      <div class="ops-panel-header">
+        <h2 class="ops-panel-title">Live Patient Queue</h2>
+        <a href="{% url 'queue_portal' %}" class="btn btn-sm btn-outline">Full Queue</a>
+      </div>
+      <div class="ops-queue-list">
+        {% for appt in active_consultations|slice:":6" %}
+          <div class="ops-queue-card {% if forloop.first %}is-active{% endif %}">
+            <div class="ops-queue-row">
+              <span class="ops-queue-num">{{ appt.queue_display|default:forloop.counter }}</span>
+              <div class="ops-queue-meta">
+                <strong>{{ appt.patient.get_full_name|default:appt.patient.email }}</strong>
+                <span>{{ appt.service }} &bull; {% if appt.dentist %}Dr. {{ appt.dentist.get_full_name|default:appt.dentist.username }}{% else %}Unassigned{% endif %}</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.65rem;">
+              <button type="button" class="btn btn-sm btn-outline" onclick="updateClinicApptStatus('{{ appt.id }}', 'CALLED')">Call</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="updateClinicApptStatus('{{ appt.id }}', 'SERVING')">Cater</button>
+              <button type="button" class="btn btn-sm btn-coral" onclick="openUnifiedClinicalModal('{{ appt.patient.id }}', '{{ appt.id }}', '{{ appt.dentist.id|default:'' }}', '{{ appt.service|escapejs }}')">Chart</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="updateClinicApptStatus('{{ appt.id }}', 'COMPLETED')">Complete</button>
+            </div>
+          </div>
+        {% empty %}
+          <p style="font-size: 0.84rem; color: var(--muted); margin: 0;">No active consultations in the queue.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Center Column: Active Patient Chart (Interactive SVG Odontogram + Treatment Notes) -->
+    <div class="ops-panel">
+      <div class="ops-panel-header">
+        <h2 class="ops-panel-title">Active Patient Chart</h2>
+        <span id="staff-odontogram-label" class="badge badge-confirmed">Tooth: General</span>
+      </div>
+      <div class="ops-chart-split">
+        <div class="odontogram-canvas">
+          <svg class="odontogram-svg" viewBox="0 0 220 290" role="img" aria-label="Interactive adult dental odontogram">
+            <g>
+              <ellipse class="odontogram-tooth state-treated" data-tooth="1" cx="44" cy="128" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-treated" data-tooth="2" cx="46" cy="108" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-treated" data-tooth="3" cx="50" cy="88" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="4" cx="57" cy="70" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="5" cx="66" cy="54" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="6" cx="78" cy="40" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="7" cx="92" cy="31" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="8" cx="104" cy="27" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-treated" data-tooth="9" cx="118" cy="27" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="10" cx="131" cy="31" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="11" cx="144" cy="40" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="12" cx="155" cy="54" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="13" cx="164" cy="70" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="14" cx="171" cy="88" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="15" cx="175" cy="108" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="16" cx="177" cy="128" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+            </g>
+            <g>
+              <ellipse class="odontogram-tooth" data-tooth="32" cx="44" cy="162" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="31" cx="46" cy="182" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="30" cx="50" cy="202" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-treated" data-tooth="29" cx="57" cy="220" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="28" cx="66" cy="236" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="27" cx="78" cy="250" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="26" cx="92" cy="259" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="25" cx="104" cy="263" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-treated" data-tooth="24" cx="118" cy="263" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="23" cx="131" cy="259" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="22" cx="144" cy="250" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="21" cx="155" cy="236" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="20" cx="164" cy="220" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="19" cx="171" cy="202" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth state-attention" data-tooth="18" cx="175" cy="182" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+              <ellipse class="odontogram-tooth" data-tooth="17" cx="177" cy="162" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
+            </g>
+          </svg>
+          <div class="odontogram-legend">
+            <span><i class="odontogram-dot" style="background: #84b4b0;"></i> Treated</span>
+            <span><i class="odontogram-dot" style="background: #d88b81;"></i> Attention</span>
+            <span><i class="odontogram-dot" style="background: #fffdf8; border: 1px solid var(--color-navy);"></i> Healthy</span>
+          </div>
+        </div>
+
+        <div>
+          <label for="staff-quick-notes" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--color-navy); margin-bottom: 0.45rem;">Clinical Notes Draft</label>
+          <div class="ops-notes-box">
+            <textarea id="staff-quick-notes" placeholder="Select a tooth or click procedure tags below to draft clinical notes on behalf of the attending dentist..."></textarea>
+          </div>
+          <div style="font-size: 0.82rem; font-weight: 700; color: var(--color-navy); margin-bottom: 0.45rem;">Procedure Tags</div>
+          <div class="procedure-tags-grid">
+            <button type="button" class="procedure-tag-pill" onclick="toggleStaffProcedureTag(this, 'Oral Prophylaxis')">Oral Prophylaxis</button>
+            <button type="button" class="procedure-tag-pill" onclick="toggleStaffProcedureTag(this, 'Composite Filling')">Composite Filling</button>
+            <button type="button" class="procedure-tag-pill" onclick="toggleStaffProcedureTag(this, 'Root Canal')">Root Canal</button>
+            <button type="button" class="procedure-tag-pill" onclick="toggleStaffProcedureTag(this, 'Crown / Bridge')">Crown / Bridge</button>
+            <button type="button" class="procedure-tag-pill" onclick="toggleStaffProcedureTag(this, 'Extraction')">Extraction</button>
+            <button type="button" class="procedure-tag-pill" onclick="toggleStaffProcedureTag(this, 'Digital X-Ray')">Digital X-Ray</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" style="width: 100%; justify-content: center;" onclick="openUnifiedClinicalModal()">
+            <i data-lucide="clipboard-pen" style="width: 14px; height: 14px;"></i> Save to Clinical Record Modal
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Today Schedule + Inventory Alerts -->
+    <div class="ops-right-stack">
+      <div class="ops-panel">
+        <div class="ops-panel-header">
+          <h2 class="ops-panel-title">Today Schedule</h2>
+          <span style="font-size: 0.76rem; color: var(--muted);">{{ active_consultations|length }} active</span>
+        </div>
+        <div class="schedule-timeline">
+          {% for appt in active_consultations|slice:":4" %}
+            <div class="schedule-block {% if appt.status|upper == 'SERVING' or forloop.first %}is-now{% endif %}">
+              <span class="schedule-block-time">{{ appt.preferred_time|default:"Scheduled" }} &bull; {{ appt.preferred_date|date:"M d" }}</span>
+              <strong>{{ appt.patient.get_full_name|default:appt.patient.email }}</strong>
+              <span>{{ appt.service }}</span>
+            </div>
+          {% empty %}
+            <p style="font-size: 0.82rem; color: var(--muted); margin: 0;">No active consultations scheduled.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="ops-panel">
+        <div class="ops-panel-header">
+          <h2 class="ops-panel-title">Inventory Alerts</h2>
+          <a href="{% url 'inventory_dashboard' %}" class="btn btn-sm btn-outline">Manage</a>
+        </div>
+        <div class="inventory-alert-list">
+          {% for item in low_stock_items %}
+            <div class="inventory-alert-row">
+              <span class="inventory-alert-name" title="{{ item.name }}">{{ item.name }}</span>
+              <span class="inventory-low-pill">{% if item.is_out_of_stock %}Out of stock{% else %}Low ({{ item.quantity }}){% endif %}</span>
+            </div>
+          {% empty %}
+            <p style="font-size: 0.82rem; color: var(--color-teal); margin: 0;">All clinical supplies are well stocked.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Clinical Records Table -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Clinical Records</h2>
+      <a href="{% url 'record_list' %}" class="btn btn-sm btn-outline">View All Records</a>
+    </div>
+    <div class="table-responsive">
+      <table class="portal-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Patient</th>
+            <th>Attending Dentist</th>
+            <th>Tooth</th>
+            <th>Title &amp; Notes</th>
+            <th>Visibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in recent_records|slice:":8" %}
+            <tr>
+              <td style="font-size: 0.8rem; color: var(--muted);">{{ rec.created_at|date:"M d, Y" }}</td>
+              <td><strong>{{ rec.patient.get_full_name|default:rec.patient.email }}</strong></td>
+              <td>Dr. {{ rec.dentist.get_full_name|default:rec.dentist.username }}</td>
+              <td><code>{{ rec.tooth_number|default:"General" }}</code></td>
+              <td>
+                <a href="{% url 'record_detail' rec.id %}"><strong>{{ rec.title }}</strong></a>
+                <div style="font-size: 0.8rem; color: var(--muted);">{{ rec.clinical_notes|truncatechars:65 }}</div>
+              </td>
+              <td>
+                {% if rec.patient_viewable %}
+                  <span class="badge badge-active">Visible</span>
+                {% else %}
+                  <span class="badge badge-deactivated">Internal</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--muted); padding: 1.5rem;">No clinical records authored yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Unified Author Clinical Record (Supports Staff Clinical Assist with Attending Dentist attribution) -->
+<div id="modal-unified-clinical-record" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="unified-rec-title">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3 id="unified-rec-title" style="font-family: var(--font-serif); font-size: 1.3rem;">Author Clinical Dental Record</h3>
+      <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('modal-unified-clinical-record').classList.remove('open')">&times;</button>
+    </div>
+    <form id="form-unified-clinical-record" onsubmit="submitUnifiedClinicalRecord(event)">
+      <input type="hidden" id="unified-rec-appt-id" value="">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+        <div class="form-group">
+          <label for="unified-rec-patient">Patient *</label>
+          <select id="unified-rec-patient" class="form-control" required>
+            <option value="">-- Select Patient --</option>
+            {% for p in patients %}
+              <option value="{{ p.user.id }}">{{ p.user.get_full_name|default:p.user.email }} ({{ p.patient_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="unified-rec-dentist">Attending Dentist *</label>
+          <select id="unified-rec-dentist" class="form-control" required>
+            {% for d in dentists %}
+              <option value="{{ d.id }}" {% if d.id == request.user.id %}selected{% endif %}>
+                Dr. {{ d.get_full_name|default:d.username }}{% if d.is_on_duty %} (On Duty){% else %} (Off Duty){% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+        <div class="form-group">
+          <label for="unified-rec-type">Record Type</label>
+          <select id="unified-rec-type" class="form-control">
+            <option value="consultation">Consultation</option>
+            <option value="procedure">Procedure / Treatment</option>
+            <option value="diagnosis">Diagnosis</option>
+            <option value="xray">Radiograph / X-Ray</option>
+            <option value="prescription">Prescription</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="unified-rec-tooth">Tooth / Area</label>
+          <input type="text" id="unified-rec-tooth" class="form-control" placeholder="e.g. #14 or General">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="unified-rec-title-input">Procedure / Record Title *</label>
+        <input type="text" id="unified-rec-title-input" class="form-control" required placeholder="e.g. Composite Restoration — Upper Molar">
+      </div>
+      <div class="form-group">
+        <label for="unified-rec-notes">Clinical Notes *</label>
+        <textarea id="unified-rec-notes" class="form-control" required placeholder="Enter clinical findings and treatment performed..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="unified-rec-plan">Treatment Plan / Follow-up (Optional)</label>
+        <textarea id="unified-rec-plan" class="form-control" placeholder="Recommended next steps or follow-up date..."></textarea>
+      </div>
+      <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+        <input type="checkbox" id="unified-rec-visible" checked>
+        <label for="unified-rec-visible" style="margin: 0;">Make record visible in Patient Portal</label>
+      </div>
+      <div id="unified-rec-error" class="alert-banner alert-error" style="display: none;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-unified-clinical-record').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-coral" id="btn-submit-unified-rec">Save Clinical Record</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  let staffSelectedTooth = '';
+
+  function switchClinicTab(tab) {
+    const fdPanel = document.getElementById('clinic-tab-frontdesk');
+    const clPanel = document.getElementById('clinic-tab-clinical');
+    const fdBtn = document.getElementById('tab-btn-frontdesk');
+    const clBtn = document.getElementById('tab-btn-clinical');
+    const isClinical = (tab === 'clinical');
+    if (fdPanel) fdPanel.style.display = isClinical ? 'none' : 'block';
+    if (clPanel) clPanel.style.display = isClinical ? 'block' : 'none';
+    if (fdBtn) {
+      fdBtn.className = 'btn ' + (isClinical ? 'btn-outline' : 'btn-primary');
+      fdBtn.setAttribute('aria-selected', String(!isClinical));
+    }
+    if (clBtn) {
+      clBtn.className = 'btn ' + (isClinical ? 'btn-primary' : 'btn-outline');
+      clBtn.setAttribute('aria-selected', String(isClinical));
+    }
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function selectStaffTooth(el) {
+    document.querySelectorAll('#clinic-tab-clinical .odontogram-tooth.is-selected').forEach(t => t.classList.remove('is-selected'));
+    el.classList.add('is-selected');
+    staffSelectedTooth = el.getAttribute('data-tooth') || '';
+    const lbl = document.getElementById('staff-odontogram-label');
+    if (lbl) lbl.textContent = staffSelectedTooth ? ('Tooth #' + staffSelectedTooth) : 'Tooth: General';
+  }
+
+  function toggleStaffProcedureTag(btn, tag) {
+    btn.classList.toggle('active');
+    const box = document.getElementById('staff-quick-notes');
+    if (!box) return;
+    if (btn.classList.contains('active') && !box.value.includes(tag)) {
+      box.value = box.value ? (box.value + '\n• ' + tag) : ('• ' + tag);
+    }
+  }
+
+  function openUnifiedClinicalModal(patientId, apptId, dentistId, serviceTitle) {
+    const modal = document.getElementById('modal-unified-clinical-record');
+    if (!modal) return;
+    if (patientId) document.getElementById('unified-rec-patient').value = patientId;
+    document.getElementById('unified-rec-appt-id').value = apptId || '';
+    if (dentistId) document.getElementById('unified-rec-dentist').value = dentistId;
+    if (serviceTitle) document.getElementById('unified-rec-title-input').value = serviceTitle;
+    if (staffSelectedTooth) document.getElementById('unified-rec-tooth').value = '#' + staffSelectedTooth;
+    const draft = document.getElementById('staff-quick-notes');
+    if (draft && draft.value.trim() && !document.getElementById('unified-rec-notes').value.trim()) {
+      document.getElementById('unified-rec-notes').value = draft.value.trim();
+    }
+    modal.classList.add('open');
+  }
+
+  function getUnifiedCsrf() {
+    const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  async function toggleClinicDentistDuty(btn, dentistId) {
+    const currentlyOn = btn.getAttribute('data-on-duty') === 'true';
+    const resp = await fetch('{% url "toggle_dentist_duty_status" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getUnifiedCsrf() },
+      credentials: 'same-origin',
+      body: JSON.stringify({ dentist_id: dentistId, is_on_duty: !currentlyOn }),
+    });
+    const data = await resp.json();
+    if (resp.ok && data.status === 'ok') {
+      const on = !!data.is_on_duty;
+      btn.setAttribute('data-on-duty', String(on));
+      btn.classList.toggle('is-on', on);
+      btn.classList.toggle('is-off', !on);
+      btn.querySelector('span').textContent = on ? 'On Duty' : 'Off Duty';
+    }
+  }
+
+  async function updateClinicApptStatus(apptId, newStatus) {
+    const resp = await fetch('/appointments/' + apptId + '/status/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getUnifiedCsrf() },
+      credentials: 'same-origin',
+      body: JSON.stringify({ status: newStatus }),
+    });
+    if (resp.ok) {
+      window.location.reload();
+    }
+  }
+
+  async function submitUnifiedClinicalRecord(e) {
+    e.preventDefault();
+    const errBox = document.getElementById('unified-rec-error');
+    const submitBtn = document.getElementById('btn-submit-unified-rec');
+    errBox.style.display = 'none';
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Saving...';
+
+    const payload = {
+      patient_id: document.getElementById('unified-rec-patient').value,
+      appointment_id: document.getElementById('unified-rec-appt-id').value || null,
+      dentist_id: document.getElementById('unified-rec-dentist').value,
+      record_type: document.getElementById('unified-rec-type').value,
+      tooth_number: document.getElementById('unified-rec-tooth').value.trim(),
+      title: document.getElementById('unified-rec-title-input').value.trim(),
+      clinical_notes: document.getElementById('unified-rec-notes').value.trim(),
+      treatment_plan: document.getElementById('unified-rec-plan').value.trim(),
+      patient_viewable: document.getElementById('unified-rec-visible').checked,
+    };
+
+    try {
+      const resp = await fetch('{% url "create_record" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getUnifiedCsrf() },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.status !== 'ok') {
+        errBox.textContent = data.message || 'Unable to save clinical record.';
+        errBox.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Clinical Record';
+        return;
+      }
+      window.location.reload();
+    } catch (_) {
+      errBox.textContent = 'Network error while saving clinical record.';
+      errBox.style.display = 'block';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Save Clinical Record';
+    }
+  }
+</script>
+
+<!-- ======================================================================
+     TAB 1: FRONT DESK & SCHEDULING WORKSPACE
+     ====================================================================== -->
+<div id="clinic-tab-frontdesk" style="display: {% if default_tab == 'clinical' %}none{% else %}block{% endif %};">
 
 <style>
   /* Priority badges */
@@ -968,9 +1410,10 @@ async function scanQR() {
                 </button>
             `;
         } else if (isAlreadyConfirmed) {
+            const qLabel = appt.queue_number_str || (appt.queue_number ? `Number ${String(appt.queue_number).padStart(2, '0')}` : '--');
             actionButtons = `
                 <span class="badge badge-confirmed" style="font-size: 0.88rem; padding: 0.45rem 0.85rem;">
-                    ✓ Checked In - Queue Ticket #${appt.queue_number || '--'}
+                    ✓ Checked In - Queue Ticket ${qLabel}
                 </span>
             `;
         } else {
@@ -992,6 +1435,7 @@ async function scanQR() {
             `;
         }
 
+        const apptQLabel = appt.queue_number_str || (appt.queue_number ? `Number ${String(appt.queue_number).padStart(2, '0')}` : '');
         resultDiv.innerHTML = `<div class="alert-banner alert-success" style="margin-top: 1rem; border-left: 4px solid var(--secondary); background: #f0fdf4;">
             <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.25rem; color: var(--primary);">
                 Appointment Found: <code>${appt.ref}</code> - ${appt.patient}
@@ -1001,7 +1445,7 @@ async function scanQR() {
             </div>
             <div style="font-size: 0.85rem; margin-bottom: 0.6rem;">
                 Current Status: <strong>${appt.status_display || appt.status}</strong>
-                ${appt.queue_number ? `&bull; <strong style="color: var(--coral); font-size: 0.95rem;">Queue No: #${appt.queue_number}</strong>` : ''}
+                ${apptQLabel ? `&bull; <strong style="color: var(--coral); font-size: 0.95rem;">Queue No: ${apptQLabel}</strong>` : ''}
             </div>
             <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                 ${actionButtons}
@@ -1048,7 +1492,8 @@ async function confirmCheckin(id) {
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
         });
         const data = await res.json();
-        const msg = data.message + (data.queue_number ? " Assigned Queue Ticket: #" + data.queue_number : "");
+        const qLabel = data.queue_number_str || (data.queue_number ? `Number ${String(data.queue_number).padStart(2, '0')}` : '--');
+        const msg = data.message + (data.queue_number ? " Assigned Queue Ticket: " + qLabel : "");
         if (window.showLiveToast) {
             showLiveToast(data.status === 'ok' ? 'Check-in Confirmed' : 'Check-in Issue', msg, data.status === 'ok' ? 'success' : 'error', 6000);
         } else {
@@ -1060,7 +1505,7 @@ async function confirmCheckin(id) {
                 resultDiv.innerHTML = `
                     <div class="alert-banner alert-success" style="margin-top: 1rem; border-left: 4px solid var(--secondary); background: #f0fdf4;">
                         <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 0.35rem; color: #166534;">
-                            ✓ Check-In Confirmed &bull; Queue Ticket #${data.queue_number}
+                            ✓ Check-In Confirmed &bull; Queue Ticket ${qLabel}
                         </div>
                         <p style="font-size: 0.85rem; margin: 0 0 0.6rem 0; color: #14532d;">
                             ${msg} Patient portal is updated in real time.
@@ -1088,6 +1533,15 @@ async function confirmCheckin(id) {
     }
 }
 
+function formatQueueTicketLabel(numOrStr) {
+    if (!numOrStr && numOrStr !== 0) return '--';
+    const raw = String(numOrStr).trim();
+    if (/^Number\s+\d{2,}$/i.test(raw)) return raw;
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return raw;
+    return `Number ${String(parseInt(digits, 10)).padStart(2, '0')}`;
+}
+
 async function loadQueue() {
     try {
         const res = await fetch(`/appointments/queue/today/`);
@@ -1097,22 +1551,25 @@ async function loadQueue() {
         if (data.status === 'ok') {
             let html = '';
             data.queue.forEach(a => {
+                const qLabel = formatQueueTicketLabel(a.queue_number_str || a.queue_number);
+                const statusLabel = a.status_display || a.status;
                 html += `<tr>
-                    <td><strong>#${a.queue_number}</strong></td>
+                    <td><strong>${qLabel}</strong></td>
                     <td><code>${a.ref}</code></td>
                     <td>${a.patient}</td>
-                    <td><span class="badge badge-${(a.status || '').toLowerCase()}">${a.status}</span></td>
+                    <td><span class="badge badge-${(a.status || '').toLowerCase()}">${statusLabel}</span></td>
                     <td>
                       <select onchange="updateQueueStatus(${a.id}, this.value)" class="form-control" style="font-size: 0.8rem; padding: 0.25rem 0.5rem; width: auto; display: inline-block;">
                         <option value="">Update Status</option>
-                        <option value="SERVING">Serving</option>
+                        <option value="CALLED">Call Patient</option>
+                        <option value="SERVING">Being Catered</option>
                         <option value="COMPLETED">Completed</option>
                         <option value="NO_SHOW">No Show</option>
                       </select>
                     </td>
                 </tr>`;
             });
-            if (!html) html = '<tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 1.5rem;">No queue today</td></tr>';
+            if (!html) html = '<tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 1.5rem;">No active patients in queue today</td></tr>';
             tbody.innerHTML = html;
         }
     } catch (e) {}
@@ -1128,7 +1585,11 @@ async function updateQueueStatus(id, status) {
         });
         const data = await res.json();
         if (window.showLiveToast) {
-            showLiveToast("Queue Updated", data.message, "info");
+            let msg = data.message || `Updated to ${status}`;
+            if (status === 'COMPLETED' && data.next_patient) {
+                msg += ` Next waiting: ${data.next_patient.queue_number_str}.`;
+            }
+            showLiveToast("Queue Updated", msg, res.ok ? "info" : "error");
         }
         loadQueue();
     } catch (e) {
@@ -1159,8 +1620,9 @@ function confirmAppointment(apptId) {
                 row.style.opacity = '0';
                 setTimeout(() => row.remove(), 300);
             }
+            const qLabel = data.queue_number_str || (data.queue_number ? `Number ${String(data.queue_number).padStart(2, '0')}` : '--');
             if (window.showLiveToast) {
-                showLiveToast("Appointment Confirmed", `Assigned to dentist. Queue Ticket: #${data.queue_number || '--'}`, "success");
+                showLiveToast("Appointment Confirmed", `Assigned to dentist. Queue Ticket: ${qLabel}`, "success");
             }
             const pendingNum = document.getElementById('stat-pending-num');
             if (pendingNum) {
@@ -2143,4 +2605,5 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(pollPendingAppointments, 3500);
 });
 </script>
+</div><!-- /#clinic-tab-frontdesk -->
 {% endblock %}

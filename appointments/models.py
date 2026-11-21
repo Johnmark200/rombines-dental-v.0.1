@@ -6,6 +6,7 @@ class Appointment(models.Model):
     STATUS_PENDING = 'PENDING'
     STATUS_VERIFIED = 'VERIFIED'
     STATUS_CONFIRMED = 'CONFIRMED'
+    STATUS_CALLED = 'CALLED'
     STATUS_SERVING = 'SERVING'
     STATUS_COMPLETED = 'COMPLETED'
     STATUS_CANCELLED = 'CANCELLED'
@@ -16,7 +17,8 @@ class Appointment(models.Model):
         (STATUS_PENDING, 'Pending'),
         (STATUS_VERIFIED, 'Verified'),
         (STATUS_CONFIRMED, 'Confirmed'),
-        (STATUS_SERVING, 'Serving'),
+        (STATUS_CALLED, 'Called'),
+        (STATUS_SERVING, 'Being Catered'),
         (STATUS_COMPLETED, 'Completed'),
         (STATUS_CANCELLED, 'Cancelled'),
         (STATUS_REJECTED, 'Rejected'),
@@ -54,7 +56,7 @@ class Appointment(models.Model):
     
     qr_token = models.CharField(max_length=100, unique=True, null=True, blank=True)
     queue_number = models.IntegerField(null=True, blank=True)
-    queue_date = models.DateField(null=True, blank=True)
+    queue_date = models.DateField(null=True, blank=True, db_index=True)
     
     verified_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -70,10 +72,33 @@ class Appointment(models.Model):
         blank=True,
         related_name='confirmed_appointments'
     )
+    called_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='called_appointments'
+    )
+    served_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='served_appointments'
+    )
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='completed_appointments'
+    )
     
     verification_timestamp = models.DateTimeField(null=True, blank=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     queue_assigned_at = models.DateTimeField(null=True, blank=True)
+    called_at = models.DateTimeField(null=True, blank=True)
+    served_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
 
@@ -86,6 +111,30 @@ class Appointment(models.Model):
 
     class Meta:
         ordering = ['-preferred_date', '-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['queue_date', 'queue_number'],
+                condition=models.Q(queue_number__isnull=False, queue_date__isnull=False),
+                name='unique_daily_queue_number',
+            )
+        ]
+
+    @staticmethod
+    def format_queue_number(num) -> str:
+        """
+        Standardize queue number formatting across the entire system:
+        Always uses 'Number XX' (two digits, no '#' symbol).
+        """
+        if not num:
+            return ''
+        try:
+            return f"Number {int(num):02d}"
+        except (ValueError, TypeError):
+            return f"Number {num}"
+
+    @property
+    def queue_display(self) -> str:
+        return self.format_queue_number(self.queue_number)
 
     def __str__(self):
         return f"{self.appointment_ref} - {self.patient.email} ({self.get_status_display()})"

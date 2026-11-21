@@ -56,6 +56,9 @@ export interface ClinicInfo {
   mobile: string
   email: string
   address: string
+  phone_is_open?: boolean
+  phone_status_message?: string
+  operating_hours?: string
 }
 
 export interface PatientFeed {

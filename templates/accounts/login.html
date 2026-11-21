@@ -17,44 +17,6 @@
   <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
-  <style>
-    .demo-roles-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 0.5rem;
-      margin-top: 0.65rem;
-    }
-    .btn-role-demo {
-      padding: 0.45rem 0.65rem;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: #fff;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--primary);
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.15rem;
-      transition: all 0.18s;
-      text-align: left;
-    }
-    .btn-role-demo:hover {
-      background: var(--secondary-soft);
-      border-color: var(--secondary);
-    }
-    .btn-role-demo span {
-      font-size: 0.68rem;
-      color: var(--muted);
-      font-weight: normal;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      width: 100%;
-    }
-  </style>
 </head>
 <body class="auth-page">
   <header class="site-header" role="banner">
@@ -78,34 +40,6 @@
           <p class="auth-subtitle">Sign in with your authorized credentials to access your specific portal.</p>
         </div>
 
-        {% if debug_mode %}
-        <!-- Role Demonstration Fast Selector (Developer/Debug Mode Only) -->
-        <div class="demo-banner">
-          <div class="demo-banner-content">
-            <strong>Quick Role Demonstration</strong>
-            <span style="font-size: 0.76rem; color: var(--muted);">Click any role below to prefill demo credentials:</span>
-          </div>
-          <div class="demo-roles-grid">
-            <button type="button" class="btn-role-demo" onclick="fillDemo('admin@rombines.dental', 'AdminPass!2026')">
-              🛡️ Admin
-              <span>admin@rombines.dental</span>
-            </button>
-            <button type="button" class="btn-role-demo" onclick="fillDemo('dentist@rombines.dental', 'DentistPass!2026')">
-              🩺 Dentist
-              <span>dentist@rombines.dental</span>
-            </button>
-            <button type="button" class="btn-role-demo" onclick="fillDemo('secretary@rombines.dental', 'StaffPass!2026')">
-              📋 Staff / Secretary
-              <span>secretary@rombines.dental</span>
-            </button>
-            <button type="button" class="btn-role-demo" onclick="fillDemo('patient@rombines.com', 'PatientPass!2026')">
-              👤 Patient
-              <span>patient@rombines.com</span>
-            </button>
-          </div>
-        </div>
-        {% endif %}
-
         <!-- Django Login Form -->
         <form method="POST" action="{% url 'login' %}" class="auth-form" id="signin-form">
           {% csrf_token %}
@@ -113,16 +47,27 @@
 
           {% if messages %}
             {% for message in messages %}
-              <div class="form-alert show error" style="margin-bottom: 1rem;">
+              <div class="form-alert show {% if 'error' in message.tags %}error{% else %}success{% endif %}" style="margin-bottom: 1rem;">
                 {{ message }}
               </div>
             {% endfor %}
           {% endif %}
 
+          {% if unverified_email %}
+            <div style="margin-bottom: 1rem; padding: 0.85rem 1rem; background: #fffbeb; border: 1px solid #fcd34d; border-radius: var(--radius-sm); font-size: 0.84rem; color: #92400e;">
+              <strong style="display: block; margin-bottom: 0.25rem;">Email Verification Required</strong>
+              <span>Haven't received your verification link for <strong>{{ unverified_email }}</strong>?</span>
+              <button type="button" id="btn-resend-verify" data-email="{{ unverified_email }}" style="margin-top: 0.45rem; background: #d97706; color: #fff; border: none; border-radius: 6px; padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-block;">
+                Resend Verification Email
+              </button>
+              <div id="resend-verify-status" style="margin-top: 0.35rem; font-size: 0.78rem; display: none;"></div>
+            </div>
+          {% endif %}
+
           <div class="form-group">
             <label for="signin-identifier">Email address or username</label>
             <div class="input-wrapper">
-              <input id="signin-identifier" name="identifier" type="text" autocomplete="username" required placeholder="e.g. admin@rombines.dental">
+              <input id="signin-identifier" name="identifier" type="text" autocomplete="username" required placeholder="e.g. name@rombines.dental">
             </div>
           </div>
 
@@ -188,13 +133,44 @@
           }
         });
       }
-    });
 
-    function fillDemo(email, pwd) {
-      document.getElementById("signin-identifier").value = email;
-      document.getElementById("signin-password").value = pwd;
-      document.getElementById("signin-identifier").focus();
-    }
+      const resendBtn = document.getElementById("btn-resend-verify");
+      const resendStatus = document.getElementById("resend-verify-status");
+      if (resendBtn) {
+        resendBtn.addEventListener("click", async () => {
+          const email = resendBtn.getAttribute("data-email") || (identifierInput ? identifierInput.value.trim() : "");
+          if (!email) return;
+          resendBtn.disabled = true;
+          resendBtn.textContent = "Sending...";
+          try {
+            const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
+            const res = await fetch("{% url 'resend_verification_email' %}", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfEl ? csrfEl.value : ""
+              },
+              body: JSON.stringify({ email })
+            });
+            const data = await res.json();
+            if (resendStatus) {
+              resendStatus.style.display = "block";
+              resendStatus.style.color = res.ok ? "#166534" : "#991b1b";
+              resendStatus.textContent = data.message || "Verification email processed.";
+            }
+          } catch (e) {
+            if (resendStatus) {
+              resendStatus.style.display = "block";
+              resendStatus.style.color = "#991b1b";
+              resendStatus.textContent = "Network error while resending verification email.";
+            }
+          } finally {
+            resendBtn.disabled = false;
+            resendBtn.textContent = "Resend Verification Email";
+          }
+        });
+      }
+    });
   </script>
 </body>
 </html>

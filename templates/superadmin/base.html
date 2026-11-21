@@ -1096,10 +1096,13 @@
               </a>
 
               <div class="dropdown-divider"></div>
-              <a href="{% url 'superadmin_logout' %}" class="dropdown-item dropdown-item-danger" role="menuitem">
-                <i data-lucide="log-out"></i>
-                <span>Sign Out</span>
-              </a>
+              <form method="POST" action="{% url 'superadmin_logout' %}" style="margin:0;width:100%;">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-item dropdown-item-danger" role="menuitem" style="width:100%;background:none;border:none;cursor:pointer;text-align:left;">
+                  <i data-lucide="log-out"></i>
+                  <span>Sign Out</span>
+                </button>
+              </form>
             </div>
           </div>
         </div>

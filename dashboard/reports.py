@@ -7,10 +7,12 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta
 
+from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.utils import timezone
 
 from accounts.decorators import staff_required
+from accounts.models import User
 from appointments.models import Appointment
 from audit.models import log_activity
 from dental_records.models import DentalRecord
@@ -351,7 +353,7 @@ def weekly_report_pdf(request):
         col_widths = [62, 90, 56, 75, 95, 55, 34, 48]
         rows = []
         for a in appts:
-            queue_str = f"#{a.queue_number:03d}" if a.queue_number else "-"
+            queue_str = Appointment.format_queue_number(a.queue_number) or "-"
             rows.append([
                 a.appointment_ref,
                 _user_name(a.patient),
@@ -382,31 +384,109 @@ def weekly_report_pdf(request):
     return resp
 
 
-@staff_required
+@login_required
 def patient_records_pdf(request):
     """
     Generates a compiled PDF dossier of patient records:
-    Profile, Demographics, Medical & Allergies history, Complete Appointments, and Dental Clinical records.
-    Can be run for ALL patients or filtered by ?patient_id=...
+    Enforces F-05, F-06, and F-12:
+    - Bulk registry exports (when `?patient_id=` is omitted) are strictly restricted to
+      Clinic Administrators and Superadmins, require an explicit `?purpose=...` or `?confirm_bulk=1`,
+      are rate-limited, and log an audit record for every exported patient profile.
+    - Front-desk staff (`role=staff`) can only export single-patient administrative summaries
+      (sensitive `allergies`, `medical_history`, and `clinical_notes` are redacted).
+    - Dentists (`role=dentist`) can export clinical dossiers for patients assigned to their care
+      (or via recorded break-glass reason).
+    - Patients (`role=patient`) can export their own personal dossier (RA 10173 data portability).
     """
-    patient_id_filter = request.GET.get("patient_id")
-    profiles = PatientProfile.objects.select_related("user").order_by("user__last_name", "user__first_name")
-    
-    if patient_id_filter:
-        profiles = profiles.filter(patient_id=patient_id_filter)
-
-    doc = PDFDocument(title="Compiled Patient Records")
-    scope_desc = f"Patient ID: {patient_id_filter}" if patient_id_filter else f"Full Clinic Registry ({profiles.count()} Patients Compiled)"
-    doc.add_header(
-        "COMPILED PATIENT RECORDS & CLINICAL DOSSIER",
-        f"Scope: {scope_desc} | Exported: {timezone.localtime().strftime('%b %d, %Y %I:%M %p')} by {_user_name(request.user)}"
+    from django.http import HttpResponseForbidden, JsonResponse
+    from config.security import (
+        check_and_increment_rate_limit,
+        check_clinical_access_or_break_glass,
     )
 
-    if not profiles.exists():
+    user = request.user
+    is_admin_level = bool(user.is_admin or user.is_superadmin)
+    is_dentist_user = bool(user.is_dentist)
+    is_staff_only = bool(getattr(user, "role", None) == User.ROLE_STAFF and not is_admin_level)
+    is_patient_user = bool(user.is_patient and not (is_admin_level or is_dentist_user or is_staff_only))
+
+    if not (is_admin_level or is_dentist_user or is_staff_only or is_patient_user):
+        return HttpResponseForbidden("Access Denied.")
+
+    # F-06: Rate-limit PDF dossier exports per user (max 10 exports per 15 minutes)
+    export_limited, _ = check_and_increment_rate_limit(
+        "pdf_dossier_export", f"user:{user.id}", limit=10, window_seconds=900
+    )
+    if export_limited:
+        return HttpResponse(
+            "Export rate limit exceeded. Please wait before generating additional patient exports.",
+            status=429,
+            content_type="text/plain",
+        )
+
+    patient_id_filter = (request.GET.get("patient_id") or "").strip()
+    if patient_id_filter.lower() in ("all", "all-patients", "*"):
+        patient_id_filter = ""
+    export_purpose = (request.GET.get("purpose") or request.GET.get("reason") or "Administrative/Clinical Review").strip()[:200]
+
+    # Patients may only export their own profile
+    if is_patient_user:
+        own_profile = getattr(user, "patient_profile", None)
+        if not own_profile:
+            return HttpResponseForbidden("Patient profile not found.")
+        patient_id_filter = own_profile.patient_id
+
+    # F-06: Block bulk ("all patients") registry export for ordinary staff and dentists!
+    if not patient_id_filter:
+        if not is_admin_level:
+            log_activity(
+                "UNAUTHORIZED_BULK_EXPORT_BLOCKED",
+                user=user,
+                entity_type="Report",
+                entity_id="ALL",
+                details=f"Blocked bulk patient registry PDF export attempt by role='{user.role}'. Single patient_id is required.",
+                request=request,
+            )
+            return HttpResponseForbidden(
+                "Bulk export of the entire patient registry is restricted to Clinic Administrators. "
+                "Please specify a single ?patient_id= parameter."
+            )
+
+    profiles = PatientProfile.objects.select_related("user").order_by("user__last_name", "user__first_name")
+    if patient_id_filter:
+        if patient_id_filter.isdigit():
+            profiles = profiles.filter(id=int(patient_id_filter))
+        else:
+            profiles = profiles.filter(patient_id=patient_id_filter)
+
+    profile_list = list(profiles)
+
+    # F-05: If caller is a dentist, verify care-relationship assignment (or break-glass override)
+    if is_dentist_user and not is_admin_level:
+        for prof in profile_list:
+            if not check_clinical_access_or_break_glass(request, user, prof.user, target_label=prof.patient_id):
+                return HttpResponseForbidden(
+                    "Access Denied: Dentists may only export dossiers for patients assigned to their care."
+                )
+
+    include_clinical_phi = bool(is_admin_level or is_dentist_user or is_patient_user)
+
+    doc = PDFDocument(title="Compiled Patient Records")
+    scope_desc = (
+        f"Patient ID: {patient_id_filter}"
+        if patient_id_filter
+        else f"Full Clinic Registry ({len(profile_list)} Patients Compiled)"
+    )
+    doc.add_header(
+        "COMPILED PATIENT RECORDS & CLINICAL DOSSIER",
+        f"Scope: {scope_desc} | Exported: {timezone.localtime().strftime('%b %d, %Y %I:%M %p')} by {_user_name(user)}"
+    )
+
+    if not profile_list:
         doc.draw_text("No patient records match the requested criteria.", doc.MARGIN_LEFT, doc.y - 15, font="F3", size=9)
         doc.y -= 25
 
-    for idx, profile in enumerate(profiles):
+    for idx, profile in enumerate(profile_list):
         u = profile.user
         if idx > 0:
             doc.new_page()
@@ -426,9 +506,17 @@ def patient_records_pdf(request):
             ("Registered Since", profile.created_at.strftime("%b %d, %Y")),
             ("Home Address", profile.address or "Not provided"),
             ("Emergency Contact", emergency_str),
-            ("Allergies", profile.allergies or "None reported"),
-            ("Medical History", profile.medical_history or "None reported"),
         ]
+        if include_clinical_phi:
+            profile_pairs.extend([
+                ("Allergies", profile.allergies or "None reported"),
+                ("Medical History", profile.medical_history or "None reported"),
+            ])
+        else:
+            profile_pairs.extend([
+                ("Allergies", "[Restricted to Clinical Personnel]"),
+                ("Medical History", "[Restricted to Clinical Personnel]"),
+            ])
         doc.add_key_values(profile_pairs)
 
         # Appointments History
@@ -441,7 +529,7 @@ def patient_records_pdf(request):
             col_widths = [75, 75, 140, 75, 50, 100]
             rows = []
             for a in appts:
-                q_num = f"#{a.queue_number:03d}" if a.queue_number else "-"
+                q_num = Appointment.format_queue_number(a.queue_number) or "-"
                 rows.append([
                     a.appointment_ref,
                     a.preferred_date.strftime("%b %d, %Y"),
@@ -455,31 +543,54 @@ def patient_records_pdf(request):
             doc.draw_text("No appointment history on file for this patient.", doc.MARGIN_LEFT, doc.y - 6, font="F3", size=8, rgb=(0.5, 0.5, 0.5))
             doc.y -= 16
 
-        # Dental / Clinical Records
-        records = DentalRecord.objects.filter(patient=u).select_related("dentist").order_by("-created_at")
+        # Dental / Clinical Records (F-05/F-06: Redacted for administrative front-desk staff)
         doc.draw_text("Dental & Treatment Records", doc.MARGIN_LEFT, doc.y - 8, font="F2", size=9, rgb=(0.243, 0.467, 0.455))
         doc.y -= 16
 
-        if records.exists():
-            for rec in records:
-                tooth_str = f"Tooth #{rec.tooth_number}" if rec.tooth_number else "General"
-                card_title = f"{rec.title} ({rec.get_record_type_display()})"
-                card_sub = f"{rec.created_at.strftime('%b %d, %Y')} • Dr. {_user_name(rec.dentist)} • {tooth_str}"
-                blocks = [
-                    ("Clinical Notes", rec.clinical_notes),
-                    ("Treatment Plan", rec.treatment_plan or "None outlined"),
-                ]
-                doc.add_card(card_title, card_sub, blocks)
+        if include_clinical_phi:
+            records = DentalRecord.objects.filter(patient=u).select_related("dentist").order_by("-created_at")
+            if is_patient_user:
+                records = records.filter(patient_viewable=True)
+            if records.exists():
+                for rec in records:
+                    tooth_str = f"Tooth #{rec.tooth_number}" if rec.tooth_number else "General"
+                    card_title = f"{rec.title} ({rec.get_record_type_display()})"
+                    card_sub = f"{rec.created_at.strftime('%b %d, %Y')} • Dr. {_user_name(rec.dentist)} • {tooth_str}"
+                    blocks = [
+                        ("Clinical Notes", rec.clinical_notes),
+                        ("Treatment Plan", rec.treatment_plan or "None outlined"),
+                    ]
+                    doc.add_card(card_title, card_sub, blocks)
+            else:
+                doc.draw_text("No clinical treatment records on file for this patient.", doc.MARGIN_LEFT, doc.y - 6, font="F3", size=8, rgb=(0.5, 0.5, 0.5))
+                doc.y -= 16
         else:
-            doc.draw_text("No clinical treatment records on file for this patient.", doc.MARGIN_LEFT, doc.y - 6, font="F3", size=8, rgb=(0.5, 0.5, 0.5))
+            doc.draw_text(
+                "Clinical treatment notes and dental records are restricted to licensed clinical providers.",
+                doc.MARGIN_LEFT,
+                doc.y - 6,
+                font="F3",
+                size=8,
+                rgb=(0.5, 0.5, 0.5),
+            )
             doc.y -= 16
+
+        # F-06 & F-12: Record an individual audit trail entry for each exported patient dossier
+        log_activity(
+            "EXPORT_PATIENT_DOSSIER",
+            user=user,
+            entity_type="PatientProfile",
+            entity_id=profile.patient_id,
+            details=f"Exported PDF dossier for {profile.patient_id} (clinical_phi={include_clinical_phi}, purpose='{export_purpose}')",
+            request=request,
+        )
 
     log_activity(
         "GENERATE_PATIENT_RECORDS_PDF",
-        user=request.user,
+        user=user,
         entity_type="Report",
         entity_id=patient_id_filter or "ALL",
-        details=f"Exported compilation of patient records ({profiles.count()} records)",
+        details=f"Exported compilation of patient records ({len(profile_list)} records, purpose='{export_purpose}')",
         request=request
     )
 

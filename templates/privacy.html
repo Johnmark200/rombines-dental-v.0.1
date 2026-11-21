@@ -42,27 +42,45 @@
 
     <main class="section">
       <div class="page-width" style="max-width: 820px;">
-        <p class="section-kicker">Patient Privacy</p>
-        <h1 class="section-title">Privacy Policy & Health Data Protection</h1>
-        <p class="section-intro" style="margin-bottom: 2.5rem;">Effective Date: January 1, 2026</p>
+        <p class="section-kicker">Patient Privacy &bull; RA 10173 Compliance</p>
+        <h1 class="section-title">Privacy Policy &amp; Health Data Protection</h1>
+        <p class="section-intro" style="margin-bottom: 2.5rem;">Policy Version: 2026.11 &bull; Effective Date: November 16, 2026</p>
 
         <article style="line-height: 1.8; color: var(--text);">
-          <h2 style="font-size: 1.5rem; margin-top: 2rem;">1. Confidentiality Commitment</h2>
-          <p style="color: var(--muted);">At Rombines Dental Clinic, we are deeply committed to protecting the privacy, confidentiality, and security of our patients' personal and medical records. All personal health information collected through our website, appointment forms, and patient portal is handled strictly in accordance with applicable healthcare privacy standards and regulations.</p>
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">1. Statutory Framework &amp; Confidentiality Commitment</h2>
+          <p style="color: var(--muted);">Rombines Dental Clinic operates as a Personal Information Controller (PIC) in strict compliance with <strong>Republic Act No. 10173 ( the Philippine Data Privacy Act of 2012)</strong>, its Implementing Rules and Regulations (IRR), and issuances of the National Privacy Commission (NPC). All personal information and sensitive personal health information (PHI) collected through our clinic, website, mobile application, and patient portal are processed lawfully, fairly, and with strict role-based confidentiality controls.</p>
 
-          <h2 style="font-size: 1.5rem; margin-top: 2rem;">2. Information We Collect</h2>
-          <p style="color: var(--muted);">We collect information necessary to schedule appointments, coordinate oral health care, and maintain accurate clinical histories. This includes:</p>
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">2. Categories of Personal &amp; Sensitive Health Information Collected</h2>
+          <p style="color: var(--muted);">We collect only the minimum data necessary for clinical care, scheduling, and statutory healthcare documentation:</p>
           <ul style="color: var(--muted); padding-left: 1.5rem;">
-            <li>Contact details: Name, email address, phone number, and mailing address.</li>
-            <li>Appointment preferences: Requested treatment categories and notes regarding dental concerns.</li>
-            <li>Account credentials: Secure username and encrypted authentication credentials for portal access.</li>
+            <li><strong>Personal Information:</strong> Full name, email address, phone number, residential address, date of birth, and emergency contact details.</li>
+            <li><strong>Sensitive Personal Information (Health Data):</strong> Self-reported allergies, medical history, tooth charting, clinical notes, treatment plans, and appointment history.</li>
+            <li><strong>Security &amp; Audit Metadata:</strong> Encrypted authentication credentials, consent timestamps, and immutable security audit logs.</li>
           </ul>
 
-          <h2 style="font-size: 1.5rem; margin-top: 2rem;">3. Use of Information</h2>
-          <p style="color: var(--muted);">Your data is used solely for clinical scheduling, treatment communication, reminders, and providing healthcare services. We never sell, rent, or disclose your personal information to third-party commercial marketing entities.</p>
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">3. Purpose of Processing &amp; Authorized Sub-Processors</h2>
+          <p style="color: var(--muted);">Your data is processed exclusively for oral healthcare delivery, appointment triage, queue coordination, and clinical record-keeping. We never sell or rent patient data. Transactional notifications are dispatched using minimal-PHI templates through authorized processors:</p>
+          <ul style="color: var(--muted); padding-left: 1.5rem;">
+            <li><strong>Google Workspace / Gmail SMTP (TLS Encrypted):</strong> Transactional appointment confirmations and account security alerts.</li>
+            <li><strong>Semaphore SMS Gateway (Philippines):</strong> Appointment status and check-in alerts (clinical notes are never transmitted via SMS).</li>
+          </ul>
 
-          <h2 style="font-size: 1.5rem; margin-top: 2rem;">4. Contacting Our Privacy Officer</h2>
-          <p style="color: var(--muted);">If you have any questions regarding your health information, please reach out to our privacy officer at <a href="mailto:{{ clinic_email|default:'rombines.dental.clinic.bayawan@gmail.com' }}" style="color: var(--secondary); font-weight: 700;">{{ clinic_email|default:"rombines.dental.clinic.bayawan@gmail.com" }}</a> or call {{ clinic_phone|default:"09654851397" }}.</p>
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">4. Your Rights as a Data Subject under RA 10173</h2>
+          <p style="color: var(--muted);">Under Section 16 of the Data Privacy Act of 2012, you are entitled to exercise the following rights at any time through your authenticated Patient Portal or by contacting our Data Protection Officer:</p>
+          <ul style="color: var(--muted); padding-left: 1.5rem;">
+            <li><strong>Right to Be Informed &amp; Object:</strong> To know how your health data is processed and to withhold or withdraw consent for non-essential processing.</li>
+            <li><strong>Right to Access &amp; Data Portability:</strong> To download a machine-readable JSON copy of your complete patient dossier (<code>/patients/privacy/export/</code>) or official PDF record.</li>
+            <li><strong>Right to Rectification:</strong> To request correction of inaccurate demographic or clinical information (<code>/patients/privacy/request/</code>).</li>
+            <li><strong>Right to Erasure or Blocking:</strong> To request blocking or anonymization of personal data that is no longer required for statutory medical retention.</li>
+            <li><strong>Right to Damages &amp; NPC Complaint:</strong> To lodge a complaint with the National Privacy Commission (NPC) in the event of a privacy violation.</li>
+          </ul>
+
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">5. Data Retention, Archival &amp; Secure Disposal</h2>
+          <p style="color: var(--muted);">In accordance with Philippine healthcare record-keeping standards and RA 10173, active dental and medical records are retained for <strong>ten (10) years</strong> from the date of the last clinical encounter. Upon expiration of the retention period, or upon an approved erasure request where no legal hold applies, records are permanently anonymized and cryptographic backups are rotated out using authenticated encryption.</p>
+
+          <h2 style="font-size: 1.5rem; margin-top: 2rem;">6. Breach Notification &amp; Data Protection Officer (DPO)</h2>
+          <p style="color: var(--muted);">In the event of a personal data breach requiring mandatory notification under NPC Circular No. 16-03, Rombines Dental Clinic will notify the National Privacy Commission and affected data subjects within <strong>seventy-two (72) hours</strong> of discovery.</p>
+          <p style="color: var(--muted);">For data privacy inquiries, access requests, or DPO assistance, contact our designated Data Protection Officer at <a href="mailto:{{ clinic_email|default:'rombines.dental.clinic.bayawan@gmail.com' }}" style="color: var(--secondary); font-weight: 700;">{{ clinic_email|default:"rombines.dental.clinic.bayawan@gmail.com" }}</a>, call {{ clinic_phone|default:"09654851397" }}, or visit {{ clinic_address|default:"National Highway Tinago, Bayawan City" }}.</p>
         </article>
       </div>
     </main>

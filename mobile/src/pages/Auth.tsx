@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, getApiBase, setApiBase } from '../api/client'
+import BrandLogo from '../components/BrandLogo'
+import { EyeIcon, EyeOffIcon } from '../components/Icons'
+import LoginSuccessOverlay from '../components/LoginSuccessOverlay'
+import type { User } from '../api/types'
 
 export function Login() {
   const { user, login } = useAuth()
@@ -12,11 +16,12 @@ export function Login() {
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [successUser, setSuccessUser] = useState<User | null>(null)
   const [showServerConfig, setShowServerConfig] = useState(false)
   const [serverUrl, setServerUrl] = useState(getApiBase())
   const [savedServerMsg, setSavedServerMsg] = useState('')
 
-  if (user) return <Navigate to="/" replace />
+  if (user && !successUser) return <Navigate to="/" replace />
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -24,8 +29,8 @@ export function Login() {
     if (!identifier.trim() || !password) return setError('Please enter your email/username and password.')
     setBusy(true)
     try {
-      await login(identifier.trim(), password)
-      nav(loc.state?.from ?? '/', { replace: true })
+      const verifiedUser = await login(identifier.trim(), password)
+      setSuccessUser(verifiedUser)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Sign in failed.')
     } finally {
@@ -35,8 +40,20 @@ export function Login() {
 
   return (
     <div className="auth-wrap">
+      {successUser && (
+        <LoginSuccessOverlay
+          userName={successUser.name}
+          roleLabel={successUser.role}
+          onComplete={() => {
+            setSuccessUser(null)
+            nav(loc.state?.from ?? '/', { replace: true })
+          }}
+        />
+      )}
       <form className="card auth-card" onSubmit={submit} noValidate>
-        <img className="logo" src="/logo.svg" alt="Rombines Dental Clinic" />
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
+          <BrandLogo variant="full" size={52} />
+        </div>
         <h1 style={{ textAlign: 'center' }}>Welcome back</h1>
         <p className="muted" style={{ textAlign: 'center' }}>Sign in to your Rombines account</p>
         {error && <div className="alert error" role="alert">{error}</div>}
@@ -46,11 +63,36 @@ export function Login() {
         </div>
         <div className="field">
           <label htmlFor="pw">Password</label>
-          <input id="pw" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <label style={{ fontWeight: 400, marginTop: '0.4rem' }}>
-            <input type="checkbox" style={{ width: 'auto', minHeight: 0, marginRight: 6 }} checked={show} onChange={(e) => setShow(e.target.checked)} />
-            Show password
-          </label>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              id="pw"
+              type={show ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              style={{ paddingRight: '2.75rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => setShow((s) => !s)}
+              aria-label={show ? 'Hide password' : 'Show password'}
+              aria-pressed={show}
+              title={show ? 'Hide password' : 'Show password'}
+              style={{
+                position: 'absolute',
+                right: '0.65rem',
+                background: 'none',
+                border: 'none',
+                padding: '0.25rem',
+                display: 'grid',
+                placeItems: 'center',
+                color: 'var(--muted, #64747a)',
+                cursor: 'pointer',
+              }}
+            >
+              {show ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+            </button>
+          </div>
         </div>
         <button className="btn block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="muted" style={{ textAlign: 'center', marginTop: '1rem' }}>
@@ -94,10 +136,10 @@ export function Login() {
                   className="btn secondary"
                   style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
                   onClick={() => {
-                    const fallback = 'http://10.0.0.64:8000'
+                    const fallback = 'http://192.168.1.11:8000'
                     setServerUrl(fallback)
                     setApiBase(fallback)
-                    setSavedServerMsg('Reset to Wi-Fi IP (10.0.0.64)!')
+                    setSavedServerMsg('Reset to Wi-Fi IP (192.168.1.11)!')
                     setTimeout(() => setSavedServerMsg(''), 3000)
                   }}
                 >
@@ -131,6 +173,8 @@ export function Register() {
   const { user, register } = useAuth()
   const nav = useNavigate()
   const [f, setF] = useState({ name: '', email: '', username: '', phone: '', password: '', confirmPassword: '', termsAccepted: false })
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -164,6 +208,18 @@ export function Register() {
     </div>
   )
 
+  const eyeBtnStyle: CSSProperties = {
+    position: 'absolute',
+    right: '0.65rem',
+    background: 'none',
+    border: 'none',
+    padding: '0.25rem',
+    display: 'grid',
+    placeItems: 'center',
+    color: 'var(--muted, #64747a)',
+    cursor: 'pointer',
+  }
+
   return (
     <div className="auth-wrap">
       <form className="card auth-card" onSubmit={submit} noValidate>
@@ -175,13 +231,51 @@ export function Register() {
         {text('username', 'Username', 'text', 'username')}
         {text('phone', 'Mobile number (optional)', 'tel', 'tel')}
         <div className="field">
-          <label htmlFor="password">Password (min. 8 characters)</label>
-          <input id="password" type="password" autoComplete="new-password" value={f.password} onChange={(e) => set('password', e.target.value)} />
+          <label htmlFor="password">Password (min. 12 chars, upper, lower, digit &amp; symbol)</label>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={f.password}
+              onChange={(e) => set('password', e.target.value)}
+              style={{ paddingRight: '2.75rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              title={showPassword ? 'Hide password' : 'Show password'}
+              style={eyeBtnStyle}
+            >
+              {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+            </button>
+          </div>
           {errors.password && <div className="field-error">{errors.password}</div>}
         </div>
         <div className="field">
           <label htmlFor="cpw">Confirm password</label>
-          <input id="cpw" type="password" autoComplete="new-password" value={f.confirmPassword} onChange={(e) => set('confirmPassword', e.target.value)} />
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              id="cpw"
+              type={showConfirmPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={f.confirmPassword}
+              onChange={(e) => set('confirmPassword', e.target.value)}
+              style={{ paddingRight: '2.75rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((s) => !s)}
+              aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+              aria-pressed={showConfirmPassword}
+              title={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+              style={eyeBtnStyle}
+            >
+              {showConfirmPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+            </button>
+          </div>
           {errors.confirmPassword && <div className="field-error">{errors.confirmPassword}</div>}
         </div>
         <div className="field">

@@ -24,7 +24,7 @@ export default function QrModal({ appt, onClose }: { appt: Appointment; onClose:
         <h2>Check-in QR</h2>
         <p className="muted">Show this at the clinic front desk. Ref {appt.ref}</p>
         {err ? <div className="alert error">Could not draw the QR code.</div> : <div className="qr-box"><canvas ref={canvas} /></div>}
-        {appt.queue_number != null && <p style={{ marginTop: '0.75rem' }}>Queue number <strong>#{appt.queue_number}</strong></p>}
+        {appt.queue_number != null && <p style={{ marginTop: '0.75rem' }}>Queue <strong>Number {String(appt.queue_number).padStart(2, '0')}</strong></p>}
         {appt.is_checked_in && <div className="alert success">{appt.checkin_message || 'Checked in.'}</div>}
         <button className="btn block" onClick={onClose} autoFocus>Close</button>
       </div>

@@ -136,25 +136,34 @@ def api_restock_adjust(request):
         data = request.POST
 
     item_id = data.get('item_id')
-    quantity = int(data.get('quantity', 0))
+    try:
+        quantity = int(data.get('quantity', 0))
+    except (ValueError, TypeError):
+        return JsonResponse({'status': 'error', 'message': 'Quantity must be a valid whole number.'}, status=400)
+
     action_type = data.get('action_type', StockTransaction.TYPE_RESTOCK)
-    notes = data.get('notes', '').strip()
+    notes = str(data.get('notes', '')).strip()[:500]
 
-    if not item_id:
-        return JsonResponse({'status': 'error', 'message': 'Supply item ID is required.'}, status=400)
+    if not item_id or not str(item_id).isdigit():
+        return JsonResponse({'status': 'error', 'message': 'A valid supply item ID is required.'}, status=400)
 
-    if quantity == 0:
-        return JsonResponse({'status': 'error', 'message': 'Quantity must be non-zero.'}, status=400)
+    if quantity == 0 or abs(quantity) > 10000:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Quantity must be a non-zero integer between -10,000 and 10,000.'
+        }, status=400)
 
     if action_type not in [StockTransaction.TYPE_RESTOCK, StockTransaction.TYPE_ADJUSTMENT]:
         action_type = StockTransaction.TYPE_RESTOCK
 
-    # If adjustment decreases stock, pass negative quantity
-    delta = quantity if action_type == StockTransaction.TYPE_RESTOCK else quantity
+    if action_type == StockTransaction.TYPE_RESTOCK and quantity < 0:
+        return JsonResponse({'status': 'error', 'message': 'Restock quantity must be positive.'}, status=400)
+
+    delta = quantity
 
     try:
         updated_item = restock_or_adjust_inventory(
-            item_id=item_id,
+            item_id=int(item_id),
             quantity_change=delta,
             transaction_type=action_type,
             user=request.user,
@@ -171,5 +180,10 @@ def api_restock_adjust(request):
                 'stock_status': updated_item.stock_status
             }
         })
-    except Exception as e:
+    except ValueError as e:
         return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+    except Exception:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Unable to process stock adjustment. Please verify item availability and quantity.'
+        }, status=400)

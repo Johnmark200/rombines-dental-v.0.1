@@ -314,7 +314,7 @@ class RealtimeQRAndPatientLiveUpdateTests(TestCase):
         self.assertEqual(qdata['status'], 'ok')
         self.assertEqual(qdata['waiting_count'], 1)
         self.assertEqual(qdata['queue'][0]['queue_number'], 5)
-        self.assertEqual(qdata['queue'][0]['queue_number_str'], '#005')
+        self.assertEqual(qdata['queue'][0]['queue_number_str'], 'Number 05')
         self.assertEqual(qdata['queue'][0]['service'], 'Oral Prophylaxis / Cleaning')
 
         # 3. Update status to SERVING and verify it forwards to 'serving' KPI in portal
@@ -685,6 +685,257 @@ class PatientPortalVisitCalendarAndQRNotificationTests(TestCase):
         self.assertEqual(scan_resp.status_code, 200)
         scan_data = scan_resp.json()
         self.assertTrue(scan_data['is_new_checkin'])
+
+
+class QueueSynchronizationAndAutoServingTests(TestCase):
+    """
+    Tests all 10 scenarios for Queueing Portal Synchronization, Automatic Patient Serving,
+    Number XX formatting (no '#'), and status transition integrity.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.staff = User.objects.create_user(
+            username='q_staff', email='q_staff@clinic.com', password='Password123!',
+            role=User.ROLE_STAFF, first_name='Front', last_name='Desk'
+        )
+        self.dentist1 = User.objects.create_user(
+            username='q_dentist1', email='q_dentist1@clinic.com', password='Password123!',
+            role=User.ROLE_DENTIST, is_on_duty=True, first_name='Alice', last_name='Reyes'
+        )
+        self.dentist2 = User.objects.create_user(
+            username='q_dentist2', email='q_dentist2@clinic.com', password='Password123!',
+            role=User.ROLE_DENTIST, is_on_duty=True, first_name='Marco', last_name='Santos'
+        )
+        self.p1 = User.objects.create_user(
+            username='q_p1', email='q_p1@example.com', password='Password123!',
+            role=User.ROLE_PATIENT, first_name='Patient', last_name='One'
+        )
+        self.p2 = User.objects.create_user(
+            username='q_p2', email='q_p2@example.com', password='Password123!',
+            role=User.ROLE_PATIENT, first_name='Patient', last_name='Two'
+        )
+        self.p3 = User.objects.create_user(
+            username='q_p3', email='q_p3@example.com', password='Password123!',
+            role=User.ROLE_PATIENT, first_name='Patient', last_name='Three'
+        )
+        today = timezone.localdate()
+        self.appt1 = Appointment.objects.create(
+            appointment_ref='APT-SYNC-01', patient=self.p1,
+            service='Dental Cleaning', preferred_date=today, status=Appointment.STATUS_PENDING
+        )
+        self.appt2 = Appointment.objects.create(
+            appointment_ref='APT-SYNC-02', patient=self.p2,
+            service='Tooth Extraction', preferred_date=today, status=Appointment.STATUS_PENDING
+        )
+        self.appt3 = Appointment.objects.create(
+            appointment_ref='APT-SYNC-03', patient=self.p3,
+            service='Dental Filling', preferred_date=today, status=Appointment.STATUS_PENDING
+        )
+
+    def test_full_queue_synchronization_auto_serving_and_formatting(self):
+        # 1. Staff confirms p1 and p2 -> Number 01 and Number 02
+        self.client.force_login(self.staff)
+        c1 = self.client.post(
+            reverse('confirm_appointment', args=[self.appt1.id]),
+            data=json.dumps({'dentist_id': self.dentist1.id}),
+            content_type='application/json'
+        )
+        self.assertEqual(c1.status_code, 200)
+        self.assertEqual(c1.json()['queue_number'], 1)
+        self.assertEqual(c1.json()['queue_number_str'], 'Number 01')
+
+        c2 = self.client.post(
+            reverse('confirm_appointment', args=[self.appt2.id]),
+            data=json.dumps({'dentist_id': self.dentist1.id}),
+            content_type='application/json'
+        )
+        self.assertEqual(c2.status_code, 200)
+        self.assertEqual(c2.json()['queue_number'], 2)
+        self.assertEqual(c2.json()['queue_number_str'], 'Number 02')
+
+        # 2. Staff calls Number 01 (CALLED) -> remains in active Queueing Portal
+        call_res = self.client.post(
+            reverse('update_appointment_status', args=[self.appt1.id]),
+            data=json.dumps({'status': 'CALLED'}),
+            content_type='application/json'
+        )
+        self.assertEqual(call_res.status_code, 200)
+        q_res = self.client.get(reverse('queue_today')).json()
+        self.assertEqual(len(q_res['queue']), 2)
+        self.assertEqual(q_res['serving']['queue_number_str'], 'Number 01')
+        self.assertEqual(q_res['serving']['status'], 'CALLED')
+        self.assertNotIn('#', q_res['serving']['queue_number_str'])
+
+        # 3. Dentist Portal receives the same queue update
+        self.client.force_login(self.dentist1)
+        d_live = self.client.get(reverse('dentist_live_updates')).json()
+        assigned_ids = {a['id']: a for a in d_live['assigned_appointments']}
+        self.assertIn(self.appt1.id, assigned_ids)
+        self.assertEqual(assigned_ids[self.appt1.id]['queue_number_str'], 'Number 01')
+        self.assertEqual(assigned_ids[self.appt1.id]['status'], 'CALLED')
+
+        # 4. Dentist confirms patient is Being Catered (SERVING) & cannot be accidentally re-called
+        serve_res = self.client.post(
+            reverse('update_appointment_status', args=[self.appt1.id]),
+            data=json.dumps({'status': 'SERVING'}),
+            content_type='application/json'
+        )
+        self.assertEqual(serve_res.status_code, 200)
+        recall_attempt = self.client.post(
+            reverse('update_appointment_status', args=[self.appt1.id]),
+            data=json.dumps({'status': 'CALLED'}),
+            content_type='application/json'
+        )
+        self.assertEqual(recall_attempt.status_code, 400)
+
+        # 5 & 6 & 7. Dentist completes Number 01 -> disappears from active Queueing Portal, preserved in DB, Number 02 becomes next_waiting
+        comp_res = self.client.post(
+            reverse('update_appointment_status', args=[self.appt1.id]),
+            data=json.dumps({'status': 'COMPLETED'}),
+            content_type='application/json'
+        )
+        self.assertEqual(comp_res.status_code, 200)
+        comp_json = comp_res.json()
+        self.assertIsNotNone(comp_json['next_patient'])
+        self.assertEqual(comp_json['next_patient']['queue_number_str'], 'Number 02')
+
+        # Preserved in DB with completed_by
+        self.appt1.refresh_from_db()
+        self.assertEqual(self.appt1.status, Appointment.STATUS_COMPLETED)
+        self.assertEqual(self.appt1.completed_by_id, self.dentist1.id)
+        self.assertEqual(self.appt1.served_by_id, self.dentist1.id)
+
+        # Disappeared from active Queueing Portal, completed_count == 1, next_waiting == Number 02
+        q_after = self.client.get(reverse('queue_today')).json()
+        self.assertEqual(q_after['completed_count'], 1)
+        self.assertEqual([item['queue_number_str'] for item in q_after['queue']], ['Number 02'])
+        self.assertEqual(q_after['next_waiting']['queue_number_str'], 'Number 02')
+
+        # Completed appointment cannot return to active waiting queue
+        self.client.force_login(self.staff)
+        reopen_res = self.client.post(
+            reverse('update_appointment_status', args=[self.appt1.id]),
+            data=json.dumps({'status': 'CONFIRMED'}),
+            content_type='application/json'
+        )
+        self.assertEqual(reopen_res.status_code, 400)
+
+        # 8 & 9. Next patient (Number 02) and third patient (Number 03) processed by multiple dentists without conflict
+        c3 = self.client.post(
+            reverse('confirm_appointment', args=[self.appt3.id]),
+            data=json.dumps({'dentist_id': self.dentist2.id}),
+            content_type='application/json'
+        )
+        self.assertEqual(c3.json()['queue_number_str'], 'Number 03')
+
+        self.client.force_login(self.dentist1)
+        self.assertEqual(self.client.post(
+            reverse('update_appointment_status', args=[self.appt2.id]),
+            data=json.dumps({'status': 'SERVING'}),
+            content_type='application/json'
+        ).status_code, 200)
+
+        self.client.force_login(self.dentist2)
+        self.assertEqual(self.client.post(
+            reverse('update_appointment_status', args=[self.appt3.id]),
+            data=json.dumps({'status': 'SERVING'}),
+            content_type='application/json'
+        ).status_code, 200)
+
+        # Idempotency on network retry (calling SERVING again on same dentist returns 200 without duplicate queue entry)
+        retry_res = self.client.post(
+            reverse('update_appointment_status', args=[self.appt3.id]),
+            data=json.dumps({'status': 'SERVING'}),
+            content_type='application/json'
+        )
+        self.assertEqual(retry_res.status_code, 200)
+        self.assertEqual(Appointment.objects.filter(queue_date=timezone.localdate()).count(), 3)
+
+
+class AutomaticDailyQueueResetTests(TestCase):
+    """
+    Tests all 9 scenarios for Automatic Daily Queue Reset & Number Restart.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.staff = User.objects.create_user(
+            username='dr_staff', email='dr_staff@clinic.com', password='Password123!',
+            role=User.ROLE_STAFF
+        )
+        self.patient = User.objects.create_user(
+            username='dr_patient', email='dr_patient@example.com', password='Password123!',
+            role=User.ROLE_PATIENT
+        )
+
+    def test_daily_queue_reset_across_calendar_days(self):
+        from datetime import date, timedelta
+        from unittest.mock import patch
+        from django.db import IntegrityError
+
+        day1 = date(2026, 11, 16)
+        day2 = day1 + timedelta(days=1)
+
+        self.client.force_login(self.staff)
+
+        # DAY 1: First and second patients get Number 01 and Number 02
+        d1_a1 = Appointment.objects.create(
+            appointment_ref='APT-DAY1-01', patient=self.patient,
+            service='Cleaning', preferred_date=day1, status=Appointment.STATUS_PENDING
+        )
+        d1_a2 = Appointment.objects.create(
+            appointment_ref='APT-DAY1-02', patient=self.patient,
+            service='Checkup', preferred_date=day1, status=Appointment.STATUS_PENDING
+        )
+
+        r1 = self.client.post(reverse('confirm_appointment', args=[d1_a1.id]), data=json.dumps({}), content_type='application/json')
+        r2 = self.client.post(reverse('confirm_appointment', args=[d1_a2.id]), data=json.dumps({}), content_type='application/json')
+        self.assertEqual(r1.json()['queue_number_str'], 'Number 01')
+        self.assertEqual(r2.json()['queue_number_str'], 'Number 02')
+
+        # Complete Day 1 appointments
+        self.client.post(reverse('update_appointment_status', args=[d1_a1.id]), data=json.dumps({'status': 'COMPLETED'}), content_type='application/json')
+        self.client.post(reverse('update_appointment_status', args=[d1_a2.id]), data=json.dumps({'status': 'COMPLETED'}), content_type='application/json')
+
+        # DAY 2 (overnight transition / server restart): New patient restarts at Number 01
+        d2_a1 = Appointment.objects.create(
+            appointment_ref='APT-DAY2-01', patient=self.patient,
+            service='Consultation', preferred_date=day2, status=Appointment.STATUS_PENDING
+        )
+        d2_a2 = Appointment.objects.create(
+            appointment_ref='APT-DAY2-02', patient=self.patient,
+            service='Filling', preferred_date=day2, status=Appointment.STATUS_PENDING
+        )
+
+        with patch('django.utils.timezone.localdate', return_value=day2):
+            r_day2_1 = self.client.post(reverse('confirm_appointment', args=[d2_a1.id]), data=json.dumps({}), content_type='application/json')
+            r_day2_2 = self.client.post(reverse('confirm_appointment', args=[d2_a2.id]), data=json.dumps({}), content_type='application/json')
+            self.assertEqual(r_day2_1.json()['queue_number'], 1)
+            self.assertEqual(r_day2_1.json()['queue_number_str'], 'Number 01')
+            self.assertEqual(r_day2_2.json()['queue_number'], 2)
+            self.assertEqual(r_day2_2.json()['queue_number_str'], 'Number 02')
+
+            # Previous-day completed records do NOT appear in Day 2 active queue_today
+            q_day2 = self.client.get(reverse('queue_today')).json()
+            self.assertEqual(q_day2['queue_date'], day2.isoformat())
+            self.assertEqual(q_day2['completed_count'], 0)
+            self.assertEqual([item['ref'] for item in q_day2['queue']], ['APT-DAY2-01', 'APT-DAY2-02'])
+
+        # Historical Day 1 records are still preserved in PostgreSQL as Completed
+        d1_a1.refresh_from_db()
+        d1_a2.refresh_from_db()
+        self.assertEqual(d1_a1.status, Appointment.STATUS_COMPLETED)
+        self.assertEqual(d1_a2.status, Appointment.STATUS_COMPLETED)
+
+        # DB uniqueness constraint prevents duplicate (queue_date, queue_number)
+        with self.assertRaises(IntegrityError):
+            Appointment.objects.create(
+                appointment_ref='APT-DUP-TEST', patient=self.patient,
+                service='Dup', preferred_date=day2, queue_date=day2, queue_number=1,
+                status=Appointment.STATUS_CONFIRMED
+            )
+
 
 
 

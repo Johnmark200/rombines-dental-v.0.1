@@ -638,3 +638,896 @@
   box-shadow: 0 1px 3px rgba(62, 119, 116, 0.35);
 }
 
+/* ==========================================================================
+   Unified Rombines Portal Redesign (Patient Portal + Dentist Operations Hub)
+   ========================================================================== */
+:root {
+  --bg-canvas: #f7f2e9;
+  --surface-card: #fffdf8;
+  --color-navy: #102c3e;
+  --color-teal: #3e7774;
+  --color-coral: #c96d62;
+  --border-subtle: rgba(16, 44, 62, 0.08);
+  --shadow-card: 0 8px 24px rgba(16, 44, 62, 0.06);
+}
+
+/* Deep Navy Sidebar Shell */
+body:not(.theme-dark) .portal-sidebar {
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  background: var(--color-navy);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 253, 248, 0.9);
+  box-shadow: 4px 0 24px rgba(16, 44, 62, 0.12);
+}
+
+body:not(.theme-dark) .portal-content-wrapper {
+  margin-left: 240px;
+  width: calc(100% - 240px);
+}
+
+body:not(.theme-dark) .sidebar-brand-wrapper {
+  background: rgba(10, 30, 44, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body:not(.theme-dark) .portal-sidebar .brand,
+body:not(.theme-dark) .portal-sidebar .brand-name {
+  color: #fffdf8;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+body:not(.theme-dark) .portal-sidebar .brand-mark {
+  background: rgba(255, 253, 248, 0.12);
+  color: #fffdf8;
+}
+
+body:not(.theme-dark) .portal-sidebar .brand-badge {
+  color: #8cc4bf;
+}
+
+body:not(.theme-dark) .sidebar-user-summary {
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body:not(.theme-dark) .sidebar-user-summary .user-name {
+  color: #fffdf8;
+}
+
+body:not(.theme-dark) .portal-sidebar .nav-section-title {
+  color: rgba(255, 253, 248, 0.48);
+}
+
+body:not(.theme-dark) .portal-nav a {
+  color: rgba(255, 253, 248, 0.78);
+  border-radius: 10px;
+  margin: 0.15rem 0.65rem;
+  padding: 0.68rem 0.85rem;
+  font-weight: 500;
+}
+
+body:not(.theme-dark) .portal-nav a:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+body:not(.theme-dark) .portal-nav a.active {
+  background: var(--color-teal);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(62, 119, 116, 0.35);
+}
+
+body:not(.theme-dark) .sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(10, 30, 44, 0.35);
+}
+
+body:not(.theme-dark) .sidebar-footer-btn,
+body:not(.theme-dark) .sidebar-footer-link,
+body:not(.theme-dark) .sidebar-logout-btn {
+  color: rgba(255, 253, 248, 0.82);
+}
+
+body:not(.theme-dark) .sidebar-footer-btn:hover,
+body:not(.theme-dark) .sidebar-footer-link:hover,
+body:not(.theme-dark) .sidebar-logout-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+/* Unified Surface Cards */
+.card,
+.stat-card {
+  border-radius: 16px;
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+/* ==========================================================================
+   Screen B: Patient Portal Dashboard Components
+   ========================================================================== */
+.patient-greeting-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.patient-greeting-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.patient-greeting-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.65rem, 2.8vw, 2.2rem);
+  font-weight: 700;
+  color: var(--color-navy);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.patient-id-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(16, 44, 62, 0.08);
+  color: var(--color-navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: monospace;
+}
+
+.patient-greeting-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.patient-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.patient-kpi-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 1.35rem 1.5rem;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.patient-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.patient-kpi-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.patient-kpi-value {
+  font-family: var(--font-sans);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--color-navy);
+  line-height: 1.2;
+}
+
+.patient-kpi-sub {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.patient-overview-split {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  align-items: start;
+}
+
+.appt-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.appt-stack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.appt-stack-row.is-next {
+  background: #f8f4ec;
+  border-color: rgba(62, 119, 116, 0.25);
+}
+
+.appt-stack-row:hover {
+  border-color: var(--color-teal);
+  box-shadow: 0 4px 12px rgba(16, 44, 62, 0.05);
+}
+
+.appt-stack-info h4 {
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-navy);
+  margin: 0 0 0.2rem;
+}
+
+.appt-stack-info p {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.appt-stack-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Care Plan Progress & Record Downloads */
+.care-progress-wrap {
+  margin-bottom: 1.25rem;
+}
+
+.care-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-navy);
+  margin-bottom: 0.45rem;
+}
+
+.care-progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(16, 44, 62, 0.1);
+  overflow: hidden;
+}
+
+.care-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-teal);
+  transition: width 0.35s ease;
+}
+
+.care-progress-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.35rem;
+}
+
+.care-recent-visit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 1rem;
+  color: inherit;
+}
+
+.care-recent-visit strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--color-navy);
+}
+
+.care-recent-visit span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.care-download-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.care-download-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--color-navy);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.care-download-card:hover {
+  border-color: var(--color-teal);
+  background: #f5faf8;
+  color: var(--color-navy);
+}
+
+.care-download-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.care-download-left strong {
+  display: block;
+  font-size: 0.88rem;
+}
+
+.care-download-left small {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Screen C: Dentist & Clinic Operations Hub (Slim Rail + 3-Column Workspace)
+   ========================================================================== */
+@media (min-width: 992px) {
+  body.ops-rail-layout:not(.theme-dark) .portal-sidebar {
+    width: 92px;
+    min-width: 92px;
+    max-width: 92px;
+  }
+
+  body.ops-rail-layout:not(.theme-dark) .portal-content-wrapper {
+    margin-left: 92px;
+    width: calc(100% - 92px);
+  }
+
+  body.ops-rail-layout .sidebar-brand-wrapper {
+    justify-content: center;
+    padding: 1rem 0.5rem;
+  }
+
+  body.ops-rail-layout .brand-text,
+  body.ops-rail-layout .sidebar-user-summary,
+  body.ops-rail-layout .nav-section-title {
+    display: none;
+  }
+
+  body.ops-rail-layout .portal-nav a {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 0.3rem;
+    padding: 0.65rem 0.35rem;
+    margin: 0.2rem 0.45rem;
+    font-size: 0.66rem;
+    line-height: 1.15;
+  }
+
+  body.ops-rail-layout .sidebar-footer {
+    padding: 0.65rem 0.35rem;
+  }
+
+  body.ops-rail-layout .sidebar-footer-btn,
+  body.ops-rail-layout .sidebar-footer-link,
+  body.ops-rail-layout .sidebar-logout-btn {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.64rem;
+    gap: 0.25rem;
+    padding: 0.45rem 0.2rem;
+  }
+
+  body.ops-rail-layout:not(.theme-dark) .portal-desktop-header {
+    background: var(--color-navy);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: #fffdf8;
+  }
+
+  body.ops-rail-layout:not(.theme-dark) .portal-breadcrumb-tag {
+    color: #fffdf8;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  body.ops-rail-layout:not(.theme-dark) .header-profile-btn {
+    color: #fffdf8;
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  body.ops-rail-layout:not(.theme-dark) .header-user-name,
+  body.ops-rail-layout:not(.theme-dark) .header-chevron {
+    color: #fffdf8;
+  }
+}
+
+.ops-utility-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--color-navy);
+  color: #fffdf8;
+  padding: 0.9rem 1.25rem;
+  border-radius: 16px;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 10px 26px rgba(16, 44, 62, 0.14);
+}
+
+.ops-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+}
+
+.ops-search-wrap i,
+.ops-search-wrap svg {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: rgba(255, 253, 248, 0.6);
+}
+
+.ops-search-input {
+  width: 100%;
+  padding: 0.55rem 0.9rem 0.55rem 2.35rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fffdf8;
+  font-size: 0.86rem;
+}
+
+.ops-search-input::placeholder {
+  color: rgba(255, 253, 248, 0.6);
+}
+
+.ops-utility-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.duty-pill-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fffdf8;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.duty-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: none;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.15s ease;
+}
+
+.duty-toggle-btn.is-on {
+  background: var(--color-teal);
+  color: #ffffff;
+}
+
+.duty-toggle-btn.is-off {
+  background: var(--color-coral);
+  color: #ffffff;
+}
+
+.duty-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* 3-Column Clinical Workspace */
+.ops-workspace-grid {
+  display: grid;
+  grid-template-columns: 270px 1fr 290px;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+  align-items: start;
+}
+
+.ops-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+}
+
+.ops-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ops-panel-title {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--color-navy);
+  margin: 0;
+}
+
+/* Queue Cards */
+.ops-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.ops-queue-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.85rem;
+  background: #ffffff;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ops-queue-card.is-active {
+  border: 1.5px solid var(--color-teal);
+  background: #f4faf8;
+  box-shadow: 0 6px 16px rgba(62, 119, 116, 0.12);
+}
+
+.ops-queue-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.ops-queue-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(16, 44, 62, 0.07);
+  color: var(--color-navy);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ops-queue-card.is-active .ops-queue-num {
+  background: var(--color-teal);
+  color: #ffffff;
+}
+
+.ops-queue-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.ops-queue-meta strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--color-navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ops-queue-meta span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.ops-call-next-btn {
+  width: 100%;
+  margin-top: 0.75rem;
+  justify-content: center;
+  background: var(--color-teal);
+  color: #ffffff;
+  border-radius: 10px;
+}
+
+.ops-call-next-btn:hover {
+  background: var(--secondary-hover);
+  color: #ffffff;
+}
+
+/* Active Patient Chart + SVG Odontogram */
+.ops-chart-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.odontogram-canvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 1rem 0.75rem;
+}
+
+.odontogram-svg {
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+}
+
+.odontogram-tooth {
+  fill: #fffdf8;
+  stroke: var(--color-navy);
+  stroke-width: 1.4;
+  cursor: pointer;
+  transition: fill 0.15s ease, transform 0.15s ease;
+}
+
+.odontogram-tooth:hover {
+  fill: #e7f0ec;
+}
+
+.odontogram-tooth.state-treated {
+  fill: #84b4b0;
+}
+
+.odontogram-tooth.state-attention {
+  fill: #d88b81;
+}
+
+.odontogram-tooth.is-selected {
+  stroke: var(--color-coral);
+  stroke-width: 2.5;
+}
+
+.odontogram-legend {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 0.75rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.odontogram-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.odontogram-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.ops-notes-box {
+  background: #f8f4ec;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.ops-notes-box textarea {
+  width: 100%;
+  border: none;
+  background: transparent;
+  resize: vertical;
+  min-height: 76px;
+  font-size: 0.84rem;
+  color: var(--color-navy);
+  outline: none;
+}
+
+.procedure-tags-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.procedure-tag-pill {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--color-navy);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.procedure-tag-pill:hover,
+.procedure-tag-pill.active {
+  background: var(--color-teal);
+  color: #ffffff;
+  border-color: var(--color-teal);
+}
+
+/* Right Column: Schedule Timeline + Inventory Alerts */
+.ops-right-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.schedule-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  position: relative;
+}
+
+.schedule-block {
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  border-left: 3.5px solid var(--color-teal);
+  background: #edf5f3;
+}
+
+.schedule-block.is-now {
+  border-left-color: var(--color-coral);
+  background: #fdf1ee;
+}
+
+.schedule-block-time {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.schedule-block strong {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-navy);
+  margin-top: 0.1rem;
+}
+
+.schedule-block span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.inventory-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.inventory-alert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+}
+
+.inventory-alert-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inventory-low-pill {
+  flex-shrink: 0;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-coral);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+/* Responsive Collapses for Portal Screens */
+@media (max-width: 1200px) {
+  .ops-workspace-grid {
+    grid-template-columns: 260px 1fr;
+  }
+
+  .ops-right-stack {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 920px) {
+  body:not(.theme-dark) .portal-content-wrapper {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .patient-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-overview-split,
+  .ops-workspace-grid,
+  .ops-chart-split,
+  .ops-right-stack {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .appt-stack-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ops-utility-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ops-search-wrap {
+    max-width: 100%;
+  }
+}
+
+
