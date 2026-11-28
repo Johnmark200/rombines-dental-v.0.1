@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Rombines Dental Clinic - Website & Patient Portal
 
 A modern, accessible, and responsive multi-page web application and patient portal for **Rombines Dental Clinic** ("Confident care for every smile").
@@ -136,3 +137,6 @@ The website can be hosted on any web server (e.g. Laragon, Apache, Nginx, or Liv
    - **Production SMTP**: Set `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, along with `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` in `.env`.
    - **Semaphore SMS**: Set `SEMAPHORE_API_KEY` and `SEMAPHORE_SENDER_NAME` in `.env` for live Philippine SMS delivery (leave `SEMAPHORE_API_KEY` empty for safe log simulation).
 
+=======
+# rombines-dental-v.0.1
+>>>>>>> origin/main
