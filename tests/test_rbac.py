@@ -321,11 +321,11 @@ class ComprehensiveSecurityAuditVerificationTests(TestCase):
     def test_f07_f21_authenticated_encryption_and_tamper_detection(self):
         plaintext = b"CONFIDENTIAL_PATIENT_BACKUP_PAYLOAD_2026"
         blob = encrypt_bytes(plaintext)
-        self.assertTrue(blob.startswith(b"RDCENC01"))
+        self.assertTrue(blob.startswith(b"RDCENC02"))
         self.assertNotIn(b"CONFIDENTIAL", blob)
         self.assertEqual(decrypt_bytes(blob), plaintext)
 
-        # Tampering with 1 byte of ciphertext must raise ValueError (HMAC verification failure)
+        # Tampering with 1 byte of ciphertext must raise ValueError (GCM tag verification failure)
         tampered = bytearray(blob)
         tampered[-1] ^= 0xFF
         with self.assertRaises(ValueError):
@@ -333,7 +333,7 @@ class ComprehensiveSecurityAuditVerificationTests(TestCase):
 
         # Field-level encryption round-trip
         enc_text = encrypt_text_field("Severe anaphylaxis to local amide anesthetics")
-        self.assertTrue(enc_text.startswith("enc$v1$"))
+        self.assertTrue(enc_text.startswith("enc$v2$"))
         self.assertEqual(decrypt_text_field(enc_text), "Severe anaphylaxis to local amide anesthetics")
 
     # ------------------------------------------------------------------

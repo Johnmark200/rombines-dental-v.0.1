@@ -2,7 +2,10 @@
 
 {% block title %}Dentist Operations Hub{% endblock %}
 
-{% block body_class %}ops-rail-layout{% endblock %}
+{% block extra_head %}
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="/static/js/odontogram-3d.js?v=20261128"></script>
+{% endblock %}
 
 {% block content %}
 <!-- Top Operations Utility Bar -->
@@ -94,53 +97,7 @@
       <span id="odontogram-selected-label" class="badge badge-confirmed">Tooth: General</span>
     </div>
     <div class="ops-chart-split">
-      <div class="odontogram-canvas">
-        <svg class="odontogram-svg" viewBox="0 0 220 290" role="img" aria-label="Interactive adult dental odontogram">
-          <!-- Upper Arch (Teeth 1-16) -->
-          <g id="odontogram-upper">
-            <ellipse class="odontogram-tooth state-treated" data-tooth="1" cx="44" cy="128" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-treated" data-tooth="2" cx="46" cy="108" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-treated" data-tooth="3" cx="50" cy="88" rx="10" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="4" cx="57" cy="70" rx="9" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="5" cx="66" cy="54" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="6" cx="78" cy="40" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="7" cx="92" cy="31" rx="8" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="8" cx="104" cy="27" rx="8" ry="9" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-treated" data-tooth="9" cx="118" cy="27" rx="8" ry="9" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="10" cx="131" cy="31" rx="8" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="11" cx="144" cy="40" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="12" cx="155" cy="54" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="13" cx="164" cy="70" rx="9" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="14" cx="171" cy="88" rx="10" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="15" cx="175" cy="108" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="16" cx="177" cy="128" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-          </g>
-          <!-- Lower Arch (Teeth 17-32) -->
-          <g id="odontogram-lower">
-            <ellipse class="odontogram-tooth" data-tooth="32" cx="44" cy="162" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="31" cx="46" cy="182" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="30" cx="50" cy="202" rx="10" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-treated" data-tooth="29" cx="57" cy="220" rx="9" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="28" cx="66" cy="236" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="27" cx="78" cy="250" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="26" cx="92" cy="259" rx="8" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="25" cx="104" cy="263" rx="8" ry="9" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-treated" data-tooth="24" cx="118" cy="263" rx="8" ry="9" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="23" cx="131" cy="259" rx="8" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="22" cx="144" cy="250" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="21" cx="155" cy="236" rx="8" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="20" cx="164" cy="220" rx="9" ry="7" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="19" cx="171" cy="202" rx="10" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth state-attention" data-tooth="18" cx="175" cy="182" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-            <ellipse class="odontogram-tooth" data-tooth="17" cx="177" cy="162" rx="11" ry="8" onclick="selectOpsTooth(this)"/>
-          </g>
-        </svg>
-        <div class="odontogram-legend">
-          <span><i class="odontogram-dot" style="background: #84b4b0;"></i> Treated</span>
-          <span><i class="odontogram-dot" style="background: #d88b81;"></i> Attention</span>
-          <span><i class="odontogram-dot" style="background: #fffdf8; border: 1px solid var(--color-navy);"></i> Healthy</span>
-        </div>
-      </div>
+      <div id="workspace-odontogram-3d"></div>
 
       <div>
         <label for="ops-quick-notes" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--color-navy); margin-bottom: 0.45rem;">Treatment Notes</label>
@@ -217,14 +174,21 @@
 
 <script>
   let opsSelectedTooth = '';
+  let workspaceOdontogram3D = null;
 
-  function selectOpsTooth(el) {
-    document.querySelectorAll('.odontogram-tooth.is-selected').forEach(t => t.classList.remove('is-selected'));
-    el.classList.add('is-selected');
-    opsSelectedTooth = el.getAttribute('data-tooth') || '';
-    const label = document.getElementById('odontogram-selected-label');
-    if (label) label.textContent = opsSelectedTooth ? ('Tooth #' + opsSelectedTooth) : 'Tooth: General';
-  }
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.Odontogram3DViewer && document.getElementById('workspace-odontogram-3d')) {
+      workspaceOdontogram3D = new window.Odontogram3DViewer('#workspace-odontogram-3d', {
+        multiSelect: false,
+        height: 270,
+        onChange: function(selected) {
+          opsSelectedTooth = selected.length ? selected[0] : '';
+          const label = document.getElementById('odontogram-selected-label');
+          if (label) label.textContent = opsSelectedTooth ? ('Tooth #' + opsSelectedTooth) : 'Tooth: General';
+        }
+      });
+    }
+  });
 
   function toggleProcedureTag(btn, tagName) {
     btn.classList.toggle('active');
@@ -241,7 +205,10 @@
     const toothInput = modal.querySelector('input[name="tooth_number"]');
     const notesInput = modal.querySelector('textarea[name="clinical_notes"]');
     const quickNotes = document.getElementById('ops-quick-notes');
-    if (toothInput && opsSelectedTooth) toothInput.value = '#' + opsSelectedTooth;
+    if (toothInput && opsSelectedTooth) {
+      clearOdontogram();
+      toggleTooth(String(opsSelectedTooth));
+    }
     if (notesInput && quickNotes && quickNotes.value.trim()) notesInput.value = quickNotes.value.trim();
     modal.classList.add('open');
   }
@@ -534,51 +501,10 @@
 
       <div class="form-group">
         <label style="display: flex; justify-content: space-between; align-items: center;">
-          <span>Interactive Adult Odontogram (Click teeth to select)</span>
+          <span>3D Interactive Adult Odontogram (Drag 360° &bull; Click teeth to select)</span>
           <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.72rem; padding: 0.15rem 0.4rem;" onclick="clearOdontogram()">Clear</button>
         </label>
-        <div id="odontogram-container" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem; text-align: center;">
-          <div style="font-size: 0.7rem; color: var(--muted); margin-bottom: 0.25rem;">MAXILLARY (UPPER ARCH) - RIGHT TO LEFT</div>
-          <div style="display: flex; justify-content: center; gap: 3px; flex-wrap: wrap; margin-bottom: 0.45rem;">
-            <button type="button" class="tooth-btn" data-tooth="18" onclick="toggleTooth('18')">18</button>
-            <button type="button" class="tooth-btn" data-tooth="17" onclick="toggleTooth('17')">17</button>
-            <button type="button" class="tooth-btn" data-tooth="16" onclick="toggleTooth('16')">16</button>
-            <button type="button" class="tooth-btn" data-tooth="15" onclick="toggleTooth('15')">15</button>
-            <button type="button" class="tooth-btn" data-tooth="14" onclick="toggleTooth('14')">14</button>
-            <button type="button" class="tooth-btn" data-tooth="13" onclick="toggleTooth('13')">13</button>
-            <button type="button" class="tooth-btn" data-tooth="12" onclick="toggleTooth('12')">12</button>
-            <button type="button" class="tooth-btn" data-tooth="11" onclick="toggleTooth('11')">11</button>
-            <span style="border-right: 1.5px dashed #cbd5e1; margin: 0 4px;"></span>
-            <button type="button" class="tooth-btn" data-tooth="21" onclick="toggleTooth('21')">21</button>
-            <button type="button" class="tooth-btn" data-tooth="22" onclick="toggleTooth('22')">22</button>
-            <button type="button" class="tooth-btn" data-tooth="23" onclick="toggleTooth('23')">23</button>
-            <button type="button" class="tooth-btn" data-tooth="24" onclick="toggleTooth('24')">24</button>
-            <button type="button" class="tooth-btn" data-tooth="25" onclick="toggleTooth('25')">25</button>
-            <button type="button" class="tooth-btn" data-tooth="26" onclick="toggleTooth('26')">26</button>
-            <button type="button" class="tooth-btn" data-tooth="27" onclick="toggleTooth('27')">27</button>
-            <button type="button" class="tooth-btn" data-tooth="28" onclick="toggleTooth('28')">28</button>
-          </div>
-          <div style="font-size: 0.7rem; color: var(--muted); margin-bottom: 0.25rem;">MANDIBULAR (LOWER ARCH) - RIGHT TO LEFT</div>
-          <div style="display: flex; justify-content: center; gap: 3px; flex-wrap: wrap;">
-            <button type="button" class="tooth-btn" data-tooth="48" onclick="toggleTooth('48')">48</button>
-            <button type="button" class="tooth-btn" data-tooth="47" onclick="toggleTooth('47')">47</button>
-            <button type="button" class="tooth-btn" data-tooth="46" onclick="toggleTooth('46')">46</button>
-            <button type="button" class="tooth-btn" data-tooth="45" onclick="toggleTooth('45')">45</button>
-            <button type="button" class="tooth-btn" data-tooth="44" onclick="toggleTooth('44')">44</button>
-            <button type="button" class="tooth-btn" data-tooth="43" onclick="toggleTooth('43')">43</button>
-            <button type="button" class="tooth-btn" data-tooth="42" onclick="toggleTooth('42')">42</button>
-            <button type="button" class="tooth-btn" data-tooth="41" onclick="toggleTooth('41')">41</button>
-            <span style="border-right: 1.5px dashed #cbd5e1; margin: 0 4px;"></span>
-            <button type="button" class="tooth-btn" data-tooth="31" onclick="toggleTooth('31')">31</button>
-            <button type="button" class="tooth-btn" data-tooth="32" onclick="toggleTooth('32')">32</button>
-            <button type="button" class="tooth-btn" data-tooth="33" onclick="toggleTooth('33')">33</button>
-            <button type="button" class="tooth-btn" data-tooth="34" onclick="toggleTooth('34')">34</button>
-            <button type="button" class="tooth-btn" data-tooth="35" onclick="toggleTooth('35')">35</button>
-            <button type="button" class="tooth-btn" data-tooth="36" onclick="toggleTooth('36')">36</button>
-            <button type="button" class="tooth-btn" data-tooth="37" onclick="toggleTooth('37')">37</button>
-            <button type="button" class="tooth-btn" data-tooth="38" onclick="toggleTooth('38')">38</button>
-          </div>
-        </div>
+        <div id="odontogram-container" style="margin-bottom: 0.65rem;"></div>
         <label>Tooth Notation / Selected Teeth</label>
         <input type="text" name="tooth_number" id="input-tooth-number" class="form-control" placeholder="e.g. Tooth #16, #21 or General">
       </div>
@@ -712,32 +638,49 @@
   }
 
   const selectedTeeth = new Set();
+  let modalOdontogram3D = null;
 
-  function toggleTooth(toothNum) {
+  function syncDentistToothInput(list) {
+    selectedTeeth.clear();
+    (list || []).forEach(t => selectedTeeth.add(String(t)));
     const input = document.getElementById('input-tooth-number');
-    const btn = document.querySelector(`.tooth-btn[data-tooth="${toothNum}"]`);
-    if (selectedTeeth.has(toothNum)) {
-      selectedTeeth.delete(toothNum);
-      if (btn) btn.classList.remove('active');
-    } else {
-      selectedTeeth.add(toothNum);
-      if (btn) btn.classList.add('active');
-    }
     if (input) {
       if (selectedTeeth.size === 0) {
         input.value = '';
       } else {
-        const sorted = Array.from(selectedTeeth).sort((a,b) => parseInt(a) - parseInt(b));
+        const sorted = Array.from(selectedTeeth).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
         input.value = sorted.map(t => '#' + t).join(', ');
       }
     }
   }
 
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.Odontogram3DViewer && document.getElementById('odontogram-container')) {
+      modalOdontogram3D = new window.Odontogram3DViewer('#odontogram-container', {
+        multiSelect: true,
+        height: 280,
+        onChange: syncDentistToothInput
+      });
+    }
+  });
+
+  function toggleTooth(toothNum) {
+    if (modalOdontogram3D) {
+      modalOdontogram3D.toggleTooth(String(toothNum));
+      return;
+    }
+    const key = String(toothNum);
+    if (selectedTeeth.has(key)) selectedTeeth.delete(key);
+    else selectedTeeth.add(key);
+    syncDentistToothInput(Array.from(selectedTeeth));
+  }
+
   function clearOdontogram() {
-    selectedTeeth.clear();
-    document.querySelectorAll('.tooth-btn').forEach(b => b.classList.remove('active'));
-    const input = document.getElementById('input-tooth-number');
-    if (input) input.value = '';
+    if (modalOdontogram3D) {
+      modalOdontogram3D.clear();
+      return;
+    }
+    syncDentistToothInput([]);
   }
 
   let availableSuppliesCatalog = [];

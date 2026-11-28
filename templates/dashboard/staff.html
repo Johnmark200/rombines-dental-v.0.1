@@ -2,6 +2,11 @@
 
 {% block title %}Clinic Operations &amp; Clinical Assist Hub{% endblock %}
 
+{% block extra_head %}
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="/static/js/odontogram-3d.js?v=20261128"></script>
+{% endblock %}
+
 {% block content %}
 <div class="portal-banner">
   <div>
@@ -96,51 +101,7 @@
         <span id="staff-odontogram-label" class="badge badge-confirmed">Tooth: General</span>
       </div>
       <div class="ops-chart-split">
-        <div class="odontogram-canvas">
-          <svg class="odontogram-svg" viewBox="0 0 220 290" role="img" aria-label="Interactive adult dental odontogram">
-            <g>
-              <ellipse class="odontogram-tooth state-treated" data-tooth="1" cx="44" cy="128" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-treated" data-tooth="2" cx="46" cy="108" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-treated" data-tooth="3" cx="50" cy="88" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="4" cx="57" cy="70" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="5" cx="66" cy="54" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="6" cx="78" cy="40" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="7" cx="92" cy="31" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="8" cx="104" cy="27" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-treated" data-tooth="9" cx="118" cy="27" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="10" cx="131" cy="31" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="11" cx="144" cy="40" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="12" cx="155" cy="54" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="13" cx="164" cy="70" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="14" cx="171" cy="88" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="15" cx="175" cy="108" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="16" cx="177" cy="128" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-            </g>
-            <g>
-              <ellipse class="odontogram-tooth" data-tooth="32" cx="44" cy="162" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="31" cx="46" cy="182" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="30" cx="50" cy="202" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-treated" data-tooth="29" cx="57" cy="220" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="28" cx="66" cy="236" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="27" cx="78" cy="250" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="26" cx="92" cy="259" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="25" cx="104" cy="263" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-treated" data-tooth="24" cx="118" cy="263" rx="8" ry="9" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="23" cx="131" cy="259" rx="8" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="22" cx="144" cy="250" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="21" cx="155" cy="236" rx="8" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="20" cx="164" cy="220" rx="9" ry="7" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="19" cx="171" cy="202" rx="10" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth state-attention" data-tooth="18" cx="175" cy="182" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-              <ellipse class="odontogram-tooth" data-tooth="17" cx="177" cy="162" rx="11" ry="8" onclick="selectStaffTooth(this)"/>
-            </g>
-          </svg>
-          <div class="odontogram-legend">
-            <span><i class="odontogram-dot" style="background: #84b4b0;"></i> Treated</span>
-            <span><i class="odontogram-dot" style="background: #d88b81;"></i> Attention</span>
-            <span><i class="odontogram-dot" style="background: #fffdf8; border: 1px solid var(--color-navy);"></i> Healthy</span>
-          </div>
-        </div>
+        <div id="staff-odontogram-3d"></div>
 
         <div>
           <label for="staff-quick-notes" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--color-navy); margin-bottom: 0.45rem;">Clinical Notes Draft</label>
@@ -280,6 +241,13 @@
           </select>
         </div>
       </div>
+      <div class="form-group">
+        <label style="display: flex; justify-content: space-between; align-items: center;">
+          <span>3D Interactive Adult Odontogram (Drag 360° &bull; Click teeth to select)</span>
+          <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.72rem; padding: 0.15rem 0.4rem;" onclick="clearUnifiedOdontogram()">Clear</button>
+        </label>
+        <div id="unified-odontogram-container" style="margin-bottom: 0.65rem;"></div>
+      </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
         <div class="form-group">
           <label for="unified-rec-type">Record Type</label>
@@ -323,6 +291,44 @@
 
 <script>
   let staffSelectedTooth = '';
+  let staffOdontogram3D = null;
+  let unifiedOdontogram3D = null;
+  const unifiedSelectedTeeth = new Set();
+
+  function syncUnifiedToothInput(list) {
+    unifiedSelectedTeeth.clear();
+    (list || []).forEach(t => unifiedSelectedTeeth.add(String(t)));
+    const input = document.getElementById('unified-rec-tooth');
+    if (input) {
+      if (unifiedSelectedTeeth.size === 0) {
+        input.value = '';
+      } else {
+        const sorted = Array.from(unifiedSelectedTeeth).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+        input.value = sorted.map(t => '#' + t).join(', ');
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.Odontogram3DViewer && document.getElementById('staff-odontogram-3d')) {
+      staffOdontogram3D = new window.Odontogram3DViewer('#staff-odontogram-3d', {
+        multiSelect: false,
+        height: 270,
+        onChange: function(selected) {
+          staffSelectedTooth = selected.length ? selected[0] : '';
+          const lbl = document.getElementById('staff-odontogram-label');
+          if (lbl) lbl.textContent = staffSelectedTooth ? ('Tooth #' + staffSelectedTooth) : 'Tooth: General';
+        }
+      });
+    }
+    if (window.Odontogram3DViewer && document.getElementById('unified-odontogram-container')) {
+      unifiedOdontogram3D = new window.Odontogram3DViewer('#unified-odontogram-container', {
+        multiSelect: true,
+        height: 280,
+        onChange: syncUnifiedToothInput
+      });
+    }
+  });
 
   function switchClinicTab(tab) {
     const fdPanel = document.getElementById('clinic-tab-frontdesk');
@@ -343,14 +349,6 @@
     if (window.lucide) window.lucide.createIcons();
   }
 
-  function selectStaffTooth(el) {
-    document.querySelectorAll('#clinic-tab-clinical .odontogram-tooth.is-selected').forEach(t => t.classList.remove('is-selected'));
-    el.classList.add('is-selected');
-    staffSelectedTooth = el.getAttribute('data-tooth') || '';
-    const lbl = document.getElementById('staff-odontogram-label');
-    if (lbl) lbl.textContent = staffSelectedTooth ? ('Tooth #' + staffSelectedTooth) : 'Tooth: General';
-  }
-
   function toggleStaffProcedureTag(btn, tag) {
     btn.classList.toggle('active');
     const box = document.getElementById('staff-quick-notes');
@@ -360,6 +358,25 @@
     }
   }
 
+  function toggleUnifiedTooth(toothNum) {
+    if (unifiedOdontogram3D) {
+      unifiedOdontogram3D.toggleTooth(String(toothNum));
+      return;
+    }
+    const key = String(toothNum);
+    if (unifiedSelectedTeeth.has(key)) unifiedSelectedTeeth.delete(key);
+    else unifiedSelectedTeeth.add(key);
+    syncUnifiedToothInput(Array.from(unifiedSelectedTeeth));
+  }
+
+  function clearUnifiedOdontogram() {
+    if (unifiedOdontogram3D) {
+      unifiedOdontogram3D.clear();
+      return;
+    }
+    syncUnifiedToothInput([]);
+  }
+
   function openUnifiedClinicalModal(patientId, apptId, dentistId, serviceTitle) {
     const modal = document.getElementById('modal-unified-clinical-record');
     if (!modal) return;
@@ -367,7 +384,8 @@
     document.getElementById('unified-rec-appt-id').value = apptId || '';
     if (dentistId) document.getElementById('unified-rec-dentist').value = dentistId;
     if (serviceTitle) document.getElementById('unified-rec-title-input').value = serviceTitle;
-    if (staffSelectedTooth) document.getElementById('unified-rec-tooth').value = '#' + staffSelectedTooth;
+    clearUnifiedOdontogram();
+    if (staffSelectedTooth) toggleUnifiedTooth(staffSelectedTooth);
     const draft = document.getElementById('staff-quick-notes');
     if (draft && draft.value.trim() && !document.getElementById('unified-rec-notes').value.trim()) {
       document.getElementById('unified-rec-notes').value = draft.value.trim();

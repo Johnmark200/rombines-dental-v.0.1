@@ -84,6 +84,8 @@ staticfiles/
 media/avatars/
 *.log
 logs/
+security_audit_reports/
+*Security_Vulnerability_Audit_Report*.pdf
 error_page.html
 grok_logs.csv
 

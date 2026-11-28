@@ -34,10 +34,17 @@ env = environ.Env(
     DEFAULT_FROM_EMAIL=(str, 'rombines.dental.clinic.bayawan@gmail.com'),
     SERVER_EMAIL=(str, 'rombines.dental.clinic.bayawan@gmail.com'),
     EMAIL_TIMEOUT=(int, 10),
+    SMS_DELIVERY_PROVIDER=(str, 'semaphore'),
+    SMS_API_PH_ENDPOINT=(str, 'https://dashboard.philsms.com/api/v3/'),
+    SMS_API_PH_API_KEY=(str, ''),
+    SMS_API_PH_RECIPIENT_FIELD=(str, 'recipient'),
+    SMS_API_PH_MESSAGE_FIELD=(str, 'message'),
+    SMS_API_PH_SENDER_ID=(str, 'PhilSMS'),
+    SMS_API_PH_MESSAGE_TYPE=(str, 'plain'),
     SEMAPHORE_API_KEY=(str, ''),
     SEMAPHORE_SENDER_NAME=(str, 'ROMBINES'),
     SEMAPHORE_API_URL=(str, 'https://semaphore.co/api/v4/messages'),
-    SMS_TIMEOUT=(int, 5),
+    SMS_TIMEOUT=(int, 10),
     CSRF_TRUSTED_ORIGINS=(list, ['http://localhost:8000', 'http://127.0.0.1:8000', 'http://rombines.test']),
     CORS_ALLOWED_ORIGINS=(list, ['http://localhost:8000', 'http://127.0.0.1:8000', 'http://rombines.test']),
     SESSION_COOKIE_AGE=(int, 1209600),
@@ -254,30 +261,57 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.getenv('dental_clinic_db', os.getenv('POSTGRES_DB', 'dental_clinic_db')),
-            'USER': os.getenv('dental_app', os.getenv('POSTGRES_USER', 'dental_app')),
-            'PASSWORD': os.getenv('john', os.getenv('POSTGRES_PASSWORD', 'john')),
-            'HOST': os.getenv('DB_HOST', os.getenv('POSTGRES_HOST', '127.0.0.1')),
-            'PORT': os.getenv('DB_PORT', os.getenv('POSTGRES_PORT', '5433')),
+            'NAME': os.getenv('POSTGRES_DB', os.getenv('DB_NAME', 'dental_clinic_db')),
+            'USER': os.getenv('POSTGRES_USER', os.getenv('DB_USER', 'dental_app')),
+            'PASSWORD': os.getenv('POSTGRES_PASSWORD', os.getenv('DB_PASSWORD', '')),
+            'HOST': os.getenv('POSTGRES_HOST', os.getenv('DB_HOST', '127.0.0.1')),
+            'PORT': os.getenv('POSTGRES_PORT', os.getenv('DB_PORT', '5433')),
             'CONN_MAX_AGE': env.int('DB_CONN_MAX_AGE', default=60 if IS_PRODUCTION else 0),
             'OPTIONS': _db_options,
         }
     }
 
-# Shared cache configuration for brute-force & rate-limiting state across Gunicorn workers (F-04)
-_CACHE_BACKEND = env.str('DJANGO_CACHE_BACKEND', default='django.core.cache.backends.db.DatabaseCache')
-CACHES = {
-    'default': {
-        'BACKEND': _CACHE_BACKEND,
-        'LOCATION': env.str('DJANGO_CACHE_LOCATION', default='django_rate_limit_cache'),
-        'TIMEOUT': 900,
+# Shared cache configuration: prefers authenticated Redis when REDIS_URL is configured;
+# falls back to DatabaseCache for local/dev environments without Redis (F-04)
+_REDIS_URL = env.str('REDIS_URL', default='').strip()
+if _REDIS_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': _REDIS_URL,
+            'KEY_PREFIX': 'rombines',
+            'TIMEOUT': 900,
+            'OPTIONS': {
+                'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+                'SOCKET_CONNECT_TIMEOUT': 3,
+                'SOCKET_TIMEOUT': 3,
+                'IGNORE_EXCEPTIONS': True,
+            },
+        }
     }
-}
+else:
+    _CACHE_BACKEND = env.str('DJANGO_CACHE_BACKEND', default='django.core.cache.backends.db.DatabaseCache')
+    CACHES = {
+        'default': {
+            'BACKEND': _CACHE_BACKEND,
+            'LOCATION': env.str('DJANGO_CACHE_LOCATION', default='django_rate_limit_cache'),
+            'TIMEOUT': 900,
+        }
+    }
 
 # ==============================================================================
-# 5. AUTHENTICATION, PASSWORD VALIDATION & MFA SETTINGS (F-04, F-08, F-10, F-28)
+# 5. AUTHENTICATION, PASSWORD HASHING (ARGON2ID) & MFA SETTINGS (F-04, F-08, F-10)
 # ==============================================================================
 AUTH_USER_MODEL = 'accounts.User'
+
+# Argon2id preferred; PBKDF2 retained second for transparent login-time rehashing
+# of existing PBKDF2-SHA256 user accounts without requiring password resets.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -388,10 +422,18 @@ EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=20)
 # ==============================================================================
 # 9. EXTERNAL API INTEGRATIONS (SMS GATEWAY & CLINIC METADATA)
 # ==============================================================================
+SMS_DELIVERY_PROVIDER = env.str('SMS_DELIVERY_PROVIDER', default='semaphore')
+SMS_API_PH_ENDPOINT = env.str('SMS_API_PH_ENDPOINT', default='https://dashboard.philsms.com/api/v3/')
+SMS_API_PH_API_KEY = env.str('SMS_API_PH_API_KEY', default='')
+SMS_API_PH_RECIPIENT_FIELD = env.str('SMS_API_PH_RECIPIENT_FIELD', default='recipient')
+SMS_API_PH_MESSAGE_FIELD = env.str('SMS_API_PH_MESSAGE_FIELD', default='message')
+SMS_API_PH_SENDER_ID = env.str('SMS_API_PH_SENDER_ID', default='PhilSMS')
+SMS_API_PH_MESSAGE_TYPE = env.str('SMS_API_PH_MESSAGE_TYPE', default='plain')
+
 SEMAPHORE_API_KEY = env.str('SEMAPHORE_API_KEY', default='')
 SEMAPHORE_SENDER_NAME = env.str('SEMAPHORE_SENDER_NAME', default='ROMBINES')
 SEMAPHORE_API_URL = env.str('SEMAPHORE_API_URL', default='https://semaphore.co/api/v4/messages')
-SMS_TIMEOUT = env.int('SMS_TIMEOUT', default=5)
+SMS_TIMEOUT = env.int('SMS_TIMEOUT', default=10)
 
 CLINIC_NAME = env.str('CLINIC_NAME', default='Rombines Dental Clinic')
 CLINIC_PHONE = env.str('CLINIC_PHONE', default='09654851397')
@@ -469,6 +511,7 @@ class SecretRedactionFilter(logging.Filter):
             _RAW_EMAIL_HOST_PASSWORD,
             EMAIL_HOST_PASSWORD,
             SEMAPHORE_API_KEY,
+            SMS_API_PH_API_KEY,
             env.str('POSTGRES_PASSWORD', default=''),
             SUPERADMIN_INITIAL_PASSWORD,
             DEFAULT_NEW_USER_PASSWORD,

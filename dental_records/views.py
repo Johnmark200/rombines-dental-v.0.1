@@ -38,6 +38,15 @@ def list_records(request):
 
     if user.is_patient:
         records = DentalRecord.objects.filter(patient=user, patient_viewable=True)
+    elif user.is_staff_member and not (user.is_admin or user.is_superadmin or user.is_dentist):
+        log_activity(
+            'UNAUTHORIZED_CLINICAL_ACCESS_BLOCKED',
+            user=user,
+            entity_type='DentalRecord',
+            details="Blocked front-desk staff access to clinical dental records list (F-05).",
+            request=request,
+        )
+        return HttpResponseForbidden("Access denied: Clinical dental records are restricted to authorized clinicians and administrators.")
     elif user.is_dentist and not (user.is_admin or user.is_superadmin):
         if filter_mode == 'my':
             records = DentalRecord.objects.filter(dentist=user)
@@ -46,7 +55,7 @@ def list_records(request):
             records = DentalRecord.objects.filter(
                 Q(dentist=user) | Q(patient_id__in=assigned_patient_ids)
             ).distinct()
-    else:  # Staff (Clinical Assist), Admin, or Superadmin
+    else:  # Admin or Superadmin
         records = DentalRecord.objects.all()
 
     records = records.select_related('patient', 'dentist')
@@ -90,6 +99,18 @@ def view_record_detail(request, record_id):
     # Object-level authorization check: IDOR protection for patients
     if user.is_patient and (record.patient != user or not record.patient_viewable):
         return HttpResponseForbidden("Access Denied: You cannot view another patient's medical records.")
+
+    # Front-desk staff cannot view clinical dental records (F-05)
+    if user.is_staff_member and not (user.is_admin or user.is_superadmin or user.is_dentist):
+        log_activity(
+            'UNAUTHORIZED_CLINICAL_ACCESS_BLOCKED',
+            user=user,
+            entity_type='DentalRecord',
+            entity_id=str(record.id),
+            details=f"Blocked front-desk staff access to clinical record #{record.id} (F-05).",
+            request=request,
+        )
+        return HttpResponseForbidden("Access Denied: Clinical dental records are restricted to authorized clinicians and administrators.")
 
     # Dentists must have a care relationship with the patient or provide break-glass reason (F-05)
     if user.is_dentist and not (user.is_admin or user.is_superadmin) and record.dentist != user:

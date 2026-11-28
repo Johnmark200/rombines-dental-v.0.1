@@ -4,8 +4,10 @@ Routes all outbound email notifications through the centralized email service
 (config.email_service.send_system_email) and dispatches SMS alerts via Semaphore
 or simulation fallback.
 """
+import json
 import logging
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from email.utils import parseaddr
@@ -211,7 +213,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
                 "Your digital QR check-in code is ready in your Patient Portal."
             ),
         )
-        sms_text = f"Rombines Clinic: Your appointment {ref} for {date_str} is CONFIRMED. {queue_str} Check your Patient Portal for details.".strip()
+        sms_text = f"Rombines Dental Clinic: Your appointment {ref} for {date_str} is CONFIRMED. {queue_str} Check your Patient Portal for details.".strip()
 
     elif new_status == "VERIFIED":
         notif_type = "APPOINTMENT_CHECKIN"
@@ -239,7 +241,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
             callout_title="Waiting Lounge",
             callout_body="Please make yourself comfortable in the waiting area while our clinical team prepares for your consultation.",
         )
-        sms_text = f"Rombines Clinic: Your visit ({ref}) has been checked in for {date_str} at {time_str}."
+        sms_text = f"Rombines Dental Clinic: Your visit ({ref}) has been checked in for {date_str} at {time_str}."
 
     elif new_status in ("CANCELLED", "REJECTED"):
         is_rejected = (new_status == "REJECTED")
@@ -278,7 +280,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
         )
         # Do not include raw free-text clinical/cancellation notes in cleartext SMS (F-27)
         sms_text = (
-            f"Rombines Clinic: Your appointment {ref} for {date_str} has been {new_status.lower()}. "
+            f"Rombines Dental Clinic: Your appointment {ref} for {date_str} has been {new_status.lower()}. "
             f"Please sign in to your Patient Portal or call {clinic_phone} for details."
         )
 
@@ -307,7 +309,7 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
             callout_title="Post-Visit Clinical Records",
             callout_body="Your updated dental chart and clinical notes are now accessible anytime in your Patient Portal.",
         )
-        sms_text = "Rombines Clinic: Thank you for your visit today! Your clinical records have been updated in your portal."
+        sms_text = "Rombines Dental Clinic: Thank you for your visit today! Your clinical records have been updated in your portal."
     else:
         return
 
@@ -341,18 +343,132 @@ def notify_appointment_status_change(appointment, old_status, new_status, actor=
     )
 
 
+def _normalize_ph_phone(phone_number):
+    """
+    Normalize Philippine mobile numbers to international format (639XXXXXXXXX).
+    """
+    digits = "".join(filter(str.isdigit, str(phone_number or "")))
+    if len(digits) == 11 and digits.startswith("09"):
+        return "63" + digits[1:]
+    if len(digits) == 10 and digits.startswith("9"):
+        return "63" + digits
+    return digits
+
+
+def _resolve_philsms_send_url(endpoint):
+    """
+    Resolve PhilSMS send endpoint from base URL (e.g. https://dashboard.philsms.com/api/v3/ -> .../sms/send).
+    """
+    base = (endpoint or "https://dashboard.philsms.com/api/v3/").strip().rstrip("/")
+    if base.endswith("/sms/send"):
+        return base
+    return f"{base}/sms/send"
+
+
 def send_sms_alert(phone_number, message_text):
     """
-    Sends SMS via Semaphore (Philippine gateway) or logs simulation.
+    Sends SMS via configured provider (PhilSMS / sms_api_ph or Semaphore) or logs simulation.
+    Returns a dict describing the delivery result.
     """
     if not phone_number:
-        return
+        return {"ok": False, "provider": "none", "error": "Missing phone number"}
 
     cleaned_phone = "".join(filter(str.isdigit, str(phone_number)))
+    provider = (
+        getattr(settings, "SMS_DELIVERY_PROVIDER", "")
+        or os.environ.get("SMS_DELIVERY_PROVIDER", "semaphore")
+    ).strip().lower()
+    sms_timeout = int(getattr(settings, "SMS_TIMEOUT", 10) or 10)
+
+    if provider == "sms_api_ph":
+        api_key = getattr(settings, "SMS_API_PH_API_KEY", "") or os.environ.get("SMS_API_PH_API_KEY", "")
+        endpoint = getattr(settings, "SMS_API_PH_ENDPOINT", "") or os.environ.get(
+            "SMS_API_PH_ENDPOINT", "https://dashboard.philsms.com/api/v3/"
+        )
+        recipient_field = getattr(settings, "SMS_API_PH_RECIPIENT_FIELD", "") or os.environ.get(
+            "SMS_API_PH_RECIPIENT_FIELD", "recipient"
+        )
+        message_field = getattr(settings, "SMS_API_PH_MESSAGE_FIELD", "") or os.environ.get(
+            "SMS_API_PH_MESSAGE_FIELD", "message"
+        )
+        sender_id = getattr(settings, "SMS_API_PH_SENDER_ID", "") or os.environ.get(
+            "SMS_API_PH_SENDER_ID", "PhilSMS"
+        )
+        message_type = getattr(settings, "SMS_API_PH_MESSAGE_TYPE", "") or os.environ.get(
+            "SMS_API_PH_MESSAGE_TYPE", "plain"
+        )
+
+        normalized_phone = _normalize_ph_phone(cleaned_phone)
+        if api_key and len(normalized_phone) >= 10:
+            send_url = _resolve_philsms_send_url(endpoint)
+            payload = {
+                recipient_field: normalized_phone,
+                message_field: message_text,
+                "sender_id": sender_id,
+                "type": message_type,
+            }
+            data = json.dumps(payload).encode("utf-8")
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "RombinesDentalClinic/1.0",
+            }
+            req = urllib.request.Request(send_url, data=data, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=sms_timeout) as res:
+                    raw_body = res.read().decode("utf-8", errors="replace")
+                    try:
+                        parsed = json.loads(raw_body) if raw_body else {}
+                    except ValueError:
+                        parsed = {"raw": raw_body}
+                    api_status = str(parsed.get("status", "")).lower() if isinstance(parsed, dict) else ""
+                    is_ok = 200 <= res.status < 300 and api_status != "error"
+                    if is_ok:
+                        logger.info("PhilSMS delivered to %s: HTTP %s", normalized_phone, res.status)
+                    else:
+                        logger.error("PhilSMS returned error for %s: HTTP %s | %s", normalized_phone, res.status, parsed)
+                    return {
+                        "ok": is_ok,
+                        "provider": "sms_api_ph",
+                        "status_code": res.status,
+                        "recipient": normalized_phone,
+                        "response": parsed,
+                    }
+            except urllib.error.HTTPError as e:
+                err_body = e.read().decode("utf-8", errors="replace")
+                try:
+                    parsed_err = json.loads(err_body) if err_body else {}
+                except ValueError:
+                    parsed_err = {"raw": err_body}
+                logger.error("Failed to send PhilSMS: HTTP %s | %s", e.code, parsed_err)
+                return {
+                    "ok": False,
+                    "provider": "sms_api_ph",
+                    "status_code": e.code,
+                    "recipient": normalized_phone,
+                    "error": parsed_err,
+                }
+            except Exception as e:
+                logger.error("Failed to send PhilSMS (%s): %s", type(e).__name__, str(e))
+                return {
+                    "ok": False,
+                    "provider": "sms_api_ph",
+                    "recipient": normalized_phone,
+                    "error": f"{type(e).__name__}: {e}",
+                }
+
+        logger.info("[SMS SIMULATION] To: %s | Message: %s", normalized_phone or phone_number, message_text)
+        return {
+            "ok": False,
+            "provider": "simulation",
+            "recipient": normalized_phone or phone_number,
+            "error": "Missing PhilSMS API key or invalid phone number",
+        }
+
     semaphore_key = getattr(settings, "SEMAPHORE_API_KEY", "") or os.environ.get("SEMAPHORE_API_KEY", "")
     sender_name = getattr(settings, "SEMAPHORE_SENDER_NAME", "ROMBINES") or os.environ.get("SEMAPHORE_SENDER_NAME", "ROMBINES")
     api_url = getattr(settings, "SEMAPHORE_API_URL", "https://semaphore.co/api/v4/messages")
-    sms_timeout = getattr(settings, "SMS_TIMEOUT", 5)
 
     if semaphore_key and len(cleaned_phone) >= 10:
         try:
@@ -366,8 +482,26 @@ def send_sms_alert(phone_number, message_text):
             req = urllib.request.Request(api_url, data=data, method="POST")
             with urllib.request.urlopen(req, timeout=sms_timeout) as res:
                 logger.info("Semaphore SMS delivered to %s: HTTP %s", cleaned_phone, res.status)
+                return {
+                    "ok": 200 <= res.status < 300,
+                    "provider": "semaphore",
+                    "status_code": res.status,
+                    "recipient": cleaned_phone,
+                }
         except Exception as e:
             logger.error("Failed to send Semaphore SMS (%s)", type(e).__name__)
+            return {
+                "ok": False,
+                "provider": "semaphore",
+                "recipient": cleaned_phone,
+                "error": f"{type(e).__name__}: {e}",
+            }
     else:
         # Development / Simulation log
         logger.info("[SMS SIMULATION] To: %s | Message: %s", cleaned_phone or phone_number, message_text)
+        return {
+            "ok": False,
+            "provider": "simulation",
+            "recipient": cleaned_phone or phone_number,
+            "error": "Missing Semaphore API key or invalid phone number",
+        }

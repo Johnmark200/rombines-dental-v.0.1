@@ -58,6 +58,7 @@ def sanitize_error_message(error_text: str) -> str:
         raw_env_pw,
         getattr(settings, 'SECRET_KEY', ''),
         getattr(settings, 'SEMAPHORE_API_KEY', ''),
+        getattr(settings, 'SMS_API_PH_API_KEY', ''),
     ]
     for secret in secrets_to_scrub:
         if secret and len(secret) >= 4 and secret in sanitized:

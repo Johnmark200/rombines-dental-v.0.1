@@ -22,3 +22,9 @@ bleach==6.3.0
 webencodings==0.5.1
 packaging==26.2
 typing_extensions==4.15.0
+
+# Security, Password Hashing (Argon2id), AES-256-GCM Encryption & Redis Cache
+argon2-cffi==25.1.0
+cryptography==50.0.2
+django-redis==5.4.0
+redis==8.2.0
