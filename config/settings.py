@@ -179,6 +179,12 @@ else:
 
 ALLOWED_HOSTS = [h.strip() for h in env.list('DJANGO_ALLOWED_HOSTS') if h.strip()]
 
+# Automatically trust Render's assigned hostname in addition to DJANGO_ALLOWED_HOSTS
+_RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+for _render_host in (_RENDER_EXTERNAL_HOSTNAME, 'rombines-dental-v-0-1.onrender.com'):
+    if _render_host and _render_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_render_host)
+
 # ==============================================================================
 # 3. APPLICATION DEFINITION & MIDDLEWARE
 # ==============================================================================
@@ -446,6 +452,14 @@ CLINIC_ADDRESS = env.str('CLINIC_ADDRESS', default='National Highway Tinago, Bay
 # ==============================================================================
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in env.list('CSRF_TRUSTED_ORIGINS') if o.strip()]
 CORS_ALLOWED_ORIGINS = [o.strip() for o in env.list('CORS_ALLOWED_ORIGINS') if o.strip()]
+
+for _render_host in (_RENDER_EXTERNAL_HOSTNAME, 'rombines-dental-v-0-1.onrender.com'):
+    if _render_host:
+        _render_origin = f'https://{_render_host}'
+        if _render_origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_render_origin)
+        if _render_origin not in CORS_ALLOWED_ORIGINS:
+            CORS_ALLOWED_ORIGINS.append(_render_origin)
 
 SESSION_COOKIE_AGE = env.int('SESSION_COOKIE_AGE', default=1209600)
 SESSION_COOKIE_HTTPONLY = env.bool('SESSION_COOKIE_HTTPONLY', default=True)
