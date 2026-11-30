@@ -12,17 +12,47 @@ const CANCELLABLE = ['PENDING', 'VERIFIED', 'CONFIRMED']
 
 function Spinner() { return <div className="spinner" role="status" aria-label="Loading" /> }
 
+function QuickCallClinicTile({ clinic }: { clinic?: ClinicInfo }) {
+  const { isOpen, loading, clinicPhone, message } = useClinicPhoneStatus(clinic)
+  const phone = clinic?.phone || clinicPhone || '09654851397'
+  const handleCall = async () => {
+    if (!isOpen || loading) return
+    await verifyAndInitiateClinicCall(phone)
+  }
+  return (
+    <button
+      type="button"
+      onClick={handleCall}
+      disabled={!isOpen || loading}
+      aria-disabled={!isOpen || loading}
+      className="quick-tile-modern"
+      style={{
+        textAlign: 'left',
+        border: 'none',
+        ...(!isOpen || loading ? { opacity: 0.52, cursor: 'not-allowed', filter: 'grayscale(0.35)' } : { cursor: 'pointer' }),
+      }}
+      title={isOpen ? `Call Front Desk: ${phone}` : message}
+    >
+      <span className="tile-icon-badge tone-coral">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </span>
+      <span className="tile-title">{isOpen ? 'Call Clinic' : 'Calls Closed'}</span>
+      <span className="tile-sub">{isOpen ? phone : 'Outside hours'}</span>
+    </button>
+  )
+}
+
 export function ClinicContactCard({ clinic }: { clinic?: ClinicInfo }) {
   const phone = clinic?.phone || '09654851397'
   const email = clinic?.email || 'rombines.dental.clinic.bayawan@gmail.com'
   const address = clinic?.address || 'National Highway Tinago, Bayawan City'
-  const { isOpen, message, operatingHours } = useClinicPhoneStatus(clinic)
+  const { isOpen, message, operatingHours, nextOpeningDisplay, loading, networkError, refresh } = useClinicPhoneStatus(clinic)
   const [calling, setCalling] = useState(false)
-  const [callNotice, setCallNotice] = useState('')
+  const [callNotice, setCallNotice] = useState<string | null>(null)
 
   const handleCall = async () => {
-    if (!isOpen || calling) return
-    setCallNotice('')
+    if (!isOpen || calling || loading) return
+    setCallNotice(null)
     setCalling(true)
     try {
       const res = await verifyAndInitiateClinicCall(phone)
@@ -64,21 +94,23 @@ export function ClinicContactCard({ clinic }: { clinic?: ClinicInfo }) {
         <button
           type="button"
           className="btn-contact phone"
-          disabled={!isOpen || calling}
-          aria-disabled={!isOpen || calling}
+          disabled={!isOpen || calling || loading}
+          aria-disabled={!isOpen || calling || loading}
           onClick={handleCall}
           style={
             !isOpen
-              ? { opacity: 0.55, cursor: 'not-allowed', filter: 'grayscale(0.35)' }
+              ? { opacity: 0.55, cursor: 'not-allowed', filter: 'grayscale(0.35)', border: 'none' }
               : { cursor: 'pointer', border: 'none' }
           }
         >
           <span>📞</span>{' '}
-          {calling
+          {loading
             ? 'Checking hours…'
-            : isOpen
-              ? `Call Front Desk: ${phone}`
-              : 'Call Unavailable (Closed)'}
+            : calling
+              ? 'Connecting…'
+              : isOpen
+                ? `Call Front Desk: ${phone}`
+                : `Call Unavailable (${phone})`}
         </button>
         <a href={`mailto:${email}?subject=Patient%20Inquiry%20-%20Rombines%20Dental`} className="btn-contact email">
           <span>✉️</span> Email Clinic
@@ -90,7 +122,7 @@ export function ClinicContactCard({ clinic }: { clinic?: ClinicInfo }) {
           role="status"
           style={{
             marginTop: '0.65rem',
-            padding: '0.6rem 0.8rem',
+            padding: '0.65rem 0.85rem',
             borderRadius: 10,
             background: '#fdf5ea',
             border: '1px solid #f0d7b5',
@@ -100,7 +132,21 @@ export function ClinicContactCard({ clinic }: { clinic?: ClinicInfo }) {
           }}
         >
           <div>{callNotice || message}</div>
-          <div style={{ marginTop: '0.35rem' }}>
+          {nextOpeningDisplay && !networkError && (
+            <div style={{ marginTop: '0.25rem', fontWeight: 600 }}>
+              Next scheduled opening: {nextOpeningDisplay}
+            </div>
+          )}
+          <div style={{ marginTop: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            {networkError && (
+              <button
+                type="button"
+                className="btn sm secondary"
+                onClick={() => { setCallNotice(null); void refresh() }}
+              >
+                Retry
+              </button>
+            )}
             <Link to="/book" style={{ fontWeight: 700, color: 'var(--secondary)', textDecoration: 'underline' }}>
               Book an appointment online anytime →
             </Link>
@@ -392,13 +438,7 @@ export function Home() {
           <span className="tile-title">Records</span>
           <span className="tile-sub">Treatment notes</span>
         </Link>
-        <a href={`tel:${feed?.clinic?.phone || '09654851397'}`} className="quick-tile-modern">
-          <span className="tile-icon-badge tone-coral">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-          </span>
-          <span className="tile-title">Call Clinic</span>
-          <span className="tile-sub">Front desk</span>
-        </a>
+        <QuickCallClinicTile clinic={feed?.clinic} />
       </div>
 
       {loading && !feed ? (

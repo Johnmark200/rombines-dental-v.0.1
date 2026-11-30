@@ -13,22 +13,23 @@ logger = logging.getLogger("rombines.contact")
 
 def is_phone_service_available():
     """
-    Checks if current Philippine Local Time (Asia/Manila) is within clinic operating hours:
-    Monday to Friday, 8:00 AM to 5:00 PM (08:00 - 17:00).
-    Saturdays and Sundays closed.
+    Delegates to the centralized Clinic Operating Schedule service (Asia/Manila).
+    Returns (is_open, now_manila, message).
     """
-    now = timezone.localtime()  # Timezone aware Asia/Manila
-    if now.weekday() >= 5:  # Saturday (5) or Sunday (6)
-        return False, now, "Clinic phone lines are closed on weekends (Saturday & Sunday). Operating hours: Monday–Friday, 8:00 AM – 5:00 PM PHT."
-    if 8 <= now.hour < 17:
-        return True, now, "Clinic phone lines are open."
-    return False, now, "Phone reservations are available Monday to Friday, 8:00 AM – 5:00 PM PHT."
+    from dashboard.clinic_schedule import MANILA_TZ, evaluate_clinic_availability
+    avail = evaluate_clinic_availability()
+    now_manila = timezone.now().astimezone(MANILA_TZ)
+    return avail['is_open'], now_manila, avail['message']
 
 
 @ensure_csrf_cookie
 def home_view(request):
     from dashboard.public_images import get_public_site_images_context
-    return render(request, 'index.html', {'site_images': get_public_site_images_context()})
+    from dashboard.public_videos import get_active_homepage_video_payload
+    return render(request, 'index.html', {
+        'site_images': get_public_site_images_context(),
+        'homepage_video': get_active_homepage_video_payload(),
+    })
 
 
 @ensure_csrf_cookie
@@ -52,7 +53,8 @@ def terms_view(request):
 
 def settings_context(request):
     from email.utils import parseaddr
-    is_open, now, _ = is_phone_service_available()
+    from dashboard.clinic_schedule import evaluate_clinic_availability
+    avail = evaluate_clinic_availability()
     raw_email = (
         getattr(settings, 'EMAIL_HOST_USER', '')
         or getattr(settings, 'SERVER_EMAIL', '')
@@ -63,39 +65,53 @@ def settings_context(request):
         'debug_mode': getattr(settings, 'DEBUG', False),
         'clinic_name': getattr(settings, 'CLINIC_NAME', 'Rombines Dental Clinic'),
         'clinic_email': parsed_email or raw_email or 'rombines.dental.clinic.bayawan@gmail.com',
-        'clinic_phone': getattr(settings, 'CLINIC_PHONE', '09654851397'),
-        'clinic_mobile': getattr(settings, 'CLINIC_MOBILE', '09654851397'),
+        'clinic_phone': avail['clinic_phone'],
+        'clinic_mobile': avail['clinic_mobile'],
         'clinic_address': getattr(settings, 'CLINIC_ADDRESS', 'National Highway Tinago, Bayawan City'),
-        'phone_is_open': is_open,
-        'pht_now_str': now.strftime('%I:%M %p PHT')
+        'phone_is_open': avail['is_open'],
+        'clinic_availability': avail,
+        'pht_now_str': avail['current_time_str'],
     }
+
+
+def api_clinic_availability(request):
+    """
+    Centralized real-time clinic availability API (Asia/Manila).
+    Consumed identically by Public Website and Mobile Application.
+    """
+    from dashboard.clinic_schedule import evaluate_clinic_availability
+    avail = evaluate_clinic_availability()
+    resp = JsonResponse(avail)
+    resp['Cache-Control'] = 'no-store, max-age=0'
+    return resp
 
 
 def api_check_phone_availability(request):
     """
-    Returns current Philippine Local Time availability for phone contact.
-    Available 8:00 AM - 5:00 PM PHT, Monday to Saturday.
+    Legacy alias for /api/clinic/availability/ returning the same synchronized schedule state.
     """
-    is_open, now, reason = is_phone_service_available()
-    return JsonResponse({
-        'status': 'ok',
-        'is_open': is_open,
-        'current_time_str': now.strftime('%I:%M %p PHT'),
-        'current_day_str': now.strftime('%A'),
-        'operating_hours': '8:00 AM – 5:00 PM PHT (Monday to Saturday)',
-        'message': 'Clinic phone lines are currently open.' if is_open else reason
-    })
+    from dashboard.clinic_schedule import evaluate_clinic_availability
+    avail = evaluate_clinic_availability()
+    resp = JsonResponse({'available': avail['is_open'], **avail})
+    resp['Cache-Control'] = 'no-store, max-age=0'
+    return resp
 
 
-@login_required
 @require_POST
 def api_initiate_phone_contact(request):
     """
     Phone contact requires:
     1. Authenticated user
-    2. Within duty hours (8:00 AM - 5:00 PM PHT, Mon-Sat)
+    2. Within duty hours (8:00 AM - 5:00 PM PHT, Mon-Fri)
     3. Validated inquiry purpose
     """
+    if not request.user.is_authenticated:
+        return JsonResponse({
+            'status': 'error',
+            'error_code': 'AUTH_REQUIRED',
+            'message': 'Please sign in to your account to verify and connect to clinic phone lines.'
+        }, status=401)
+
     is_open, now, reason = is_phone_service_available()
     if not is_open:
         return JsonResponse({
@@ -449,5 +465,34 @@ def serve_public_site_image(request, slot_key):
     response['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'"
     response['Cache-Control'] = 'public, max-age=300'
     return response
+
+
+def api_public_homepage_video(request):
+    """
+    Public read-only API returning the currently published & enabled homepage video metadata.
+    Never exposes internal filesystem paths, .env settings, or admin user details.
+    """
+    from dashboard.public_videos import get_active_homepage_video_payload
+
+    payload = get_active_homepage_video_payload()
+    resp = JsonResponse({'status': 'ok', **payload})
+    resp['Cache-Control'] = 'public, max-age=60'
+    return resp
+
+
+def serve_public_homepage_video(request):
+    """
+    Streams ONLY the active & enabled public homepage video with HTTP Range (206) support.
+    Draft/inactive/disabled videos are never served here.
+    """
+    from django.http import Http404
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import build_video_stream_response
+
+    active = HomepageVideo.objects.filter(is_active=True, is_enabled=True).first()
+    if not active:
+        raise Http404("No active homepage video.")
+    return build_video_stream_response(request, active, cache_control='public, max-age=3600')
+
 
 

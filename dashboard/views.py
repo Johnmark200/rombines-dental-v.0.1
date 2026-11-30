@@ -1,6 +1,6 @@
 import json
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.http import HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
@@ -71,6 +71,14 @@ def admin_dashboard(request):
     from feedback.views import compute_feedback_stats
     feedback_stats = compute_feedback_stats()
 
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import get_max_video_size_mb, serialize_homepage_video
+    from dashboard.clinic_schedule import serialize_admin_schedule_state
+    all_videos = list(HomepageVideo.objects.select_related('uploaded_by', 'published_by').all()[:20])
+    homepage_videos_history = [serialize_homepage_video(v, include_admin_fields=True) for v in all_videos]
+    homepage_video_active = next((v for v in homepage_videos_history if v['is_active']), None)
+    clinic_schedule_state = serialize_admin_schedule_state()
+
     return render(request, 'dashboard/admin.html', {
         'stats': stats,
         'feedback_stats': feedback_stats,
@@ -82,6 +90,10 @@ def admin_dashboard(request):
         'notification_logs': notification_logs,
         'public_images': public_images,
         'public_card_images': public_card_images,
+        'homepage_video_active': homepage_video_active,
+        'homepage_videos_history': homepage_videos_history,
+        'max_homepage_video_mb': get_max_video_size_mb(),
+        'clinic_schedule': clinic_schedule_state,
     })
 
 
@@ -645,4 +657,298 @@ def admin_public_image_restore(request, slot_key):
             'is_custom': ctx['is_custom'],
         },
     })
+
+
+# ==============================================================================
+# ADMIN PORTAL: HOMEPAGE VIDEO MANAGEMENT ENDPOINTS (Admin / Superadmin Only)
+# ==============================================================================
+
+def _homepage_videos_state_payload():
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import get_max_video_size_mb, serialize_homepage_video
+
+    videos = list(HomepageVideo.objects.select_related('uploaded_by', 'published_by').all()[:30])
+    history = [serialize_homepage_video(v, include_admin_fields=True) for v in videos]
+    active = next((v for v in history if v['is_active']), None)
+    return {
+        'active_video': active,
+        'enabled': bool(active['is_enabled']) if active else False,
+        'max_size_mb': get_max_video_size_mb(),
+        'history': history,
+    }
+
+
+@admin_required
+def admin_homepage_videos_list(request):
+    """Returns active homepage video, enabled status, and upload/publishing history."""
+    return JsonResponse({'status': 'ok', **_homepage_videos_state_payload()})
+
+
+@admin_required
+@require_POST
+def admin_homepage_video_upload(request):
+    """
+    Validates (extension, size, binary magic bytes) and stores a new homepage video
+    as an unpublished preview ready for admin review before publishing.
+    """
+    from dashboard.public_videos import VideoValidationError, serialize_homepage_video, validate_and_store_video
+
+    uploaded = request.FILES.get('video') or request.FILES.get('file')
+    title = (request.POST.get('title') or '').strip()
+
+    try:
+        video = validate_and_store_video(uploaded, title=title, uploaded_by=request.user)
+    except VideoValidationError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({'status': 'error', 'message': 'Failed to process uploaded video file.'}, status=500)
+
+    log_activity(
+        'HOMEPAGE_VIDEO_UPLOADED',
+        user=request.user,
+        entity_type='HomepageVideo',
+        entity_id=str(video.id),
+        details=f"Admin uploaded homepage video '{video.title}' ({video.original_filename}, {video.video_format}, {video.file_size} bytes).",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Video '{video.title}' uploaded. Preview it below before publishing to the homepage.",
+        'video': serialize_homepage_video(video, include_admin_fields=True),
+        **_homepage_videos_state_payload(),
+    }, status=201)
+
+
+@admin_required
+def admin_homepage_video_preview(request, video_id):
+    """Streams an uploaded video (published or unpublished) for Admin preview with Range support."""
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import build_video_stream_response
+
+    video = get_object_or_404(HomepageVideo, pk=video_id)
+    return build_video_stream_response(request, video, cache_control='private, max-age=60')
+
+
+@admin_required
+@require_POST
+def admin_homepage_video_publish(request, video_id):
+    """Atomically publishes/applies an uploaded video to the public homepage."""
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import VideoValidationError, publish_homepage_video, serialize_homepage_video
+
+    video = get_object_or_404(HomepageVideo, pk=video_id)
+    try:
+        publish_homepage_video(video, actor=request.user)
+    except VideoValidationError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+
+    log_activity(
+        'HOMEPAGE_VIDEO_PUBLISHED',
+        user=request.user,
+        entity_type='HomepageVideo',
+        entity_id=str(video.id),
+        details=f"Admin published homepage video '{video.title}' ({video.original_filename}) to the public website.",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"'{video.title}' is now live on the public homepage.",
+        'video': serialize_homepage_video(video, include_admin_fields=True),
+        **_homepage_videos_state_payload(),
+    })
+
+
+@admin_required
+@require_POST
+def admin_homepage_video_toggle(request):
+    """Enables or disables public homepage video display without deleting the active video."""
+    from dashboard.public_videos import set_homepage_video_enabled
+
+    try:
+        body = json.loads(request.body) if request.body else {}
+    except Exception:
+        body = {}
+
+    if 'enabled' not in body:
+        raw_val = request.POST.get('enabled', '')
+        enabled = raw_val.lower() in ('1', 'true', 'yes', 'on')
+    else:
+        enabled = bool(body.get('enabled'))
+
+    active = set_homepage_video_enabled(enabled)
+    if not active:
+        return JsonResponse({'status': 'error', 'message': 'No active homepage video to toggle.'}, status=404)
+
+    log_activity(
+        'HOMEPAGE_VIDEO_TOGGLED',
+        user=request.user,
+        entity_type='HomepageVideo',
+        entity_id=str(active.id),
+        details=f"Admin {'enabled' if enabled else 'disabled'} public homepage video display.",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Homepage video display {'enabled' if enabled else 'disabled (static banner fallback active)'}.",
+        **_homepage_videos_state_payload(),
+    })
+
+
+@admin_required
+@require_POST
+def admin_homepage_video_restore(request, video_id):
+    """Restores a previously uploaded video as the active public homepage video."""
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import VideoValidationError, publish_homepage_video, serialize_homepage_video
+
+    video = get_object_or_404(HomepageVideo, pk=video_id)
+    try:
+        publish_homepage_video(video, actor=request.user)
+    except VideoValidationError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+
+    log_activity(
+        'HOMEPAGE_VIDEO_RESTORED',
+        user=request.user,
+        entity_type='HomepageVideo',
+        entity_id=str(video.id),
+        details=f"Admin restored homepage video '{video.title}' ({video.original_filename}) as active.",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Restored '{video.title}' as the live homepage video.",
+        'video': serialize_homepage_video(video, include_admin_fields=True),
+        **_homepage_videos_state_payload(),
+    })
+
+
+@admin_required
+@require_POST
+def admin_homepage_video_delete(request, video_id):
+    """Safely deletes an inactive video record and removes its file from media storage."""
+    from dashboard.models import HomepageVideo
+    from dashboard.public_videos import VideoValidationError, delete_homepage_video
+
+    video = get_object_or_404(HomepageVideo, pk=video_id)
+    title = video.title
+    orig_name = video.original_filename
+    try:
+        delete_homepage_video(video)
+    except VideoValidationError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+
+    log_activity(
+        'HOMEPAGE_VIDEO_DELETED',
+        user=request.user,
+        entity_type='HomepageVideo',
+        entity_id=str(video_id),
+        details=f"Admin deleted inactive homepage video '{title}' ({orig_name}).",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Deleted video '{title}'.",
+        **_homepage_videos_state_payload(),
+    })
+
+
+# ==============================================================================
+# ADMIN PORTAL: CLINIC OPERATING SCHEDULE MANAGEMENT (Admin / Superadmin Only)
+# ==============================================================================
+
+@admin_required
+def admin_clinic_schedule_get(request):
+    """Returns centralized weekly schedule, holidays/closures, and live availability preview."""
+    from dashboard.clinic_schedule import serialize_admin_schedule_state
+    return JsonResponse({'status': 'ok', **serialize_admin_schedule_state()})
+
+
+@admin_required
+@require_POST
+def admin_clinic_schedule_weekly_save(request):
+    """Validates and publishes weekly duty days, open/close times, and optional break periods."""
+    from dashboard.clinic_schedule import save_weekly_schedule
+
+    try:
+        body = json.loads(request.body) if request.body else {}
+        days = body.get('weekly') or body.get('days') or []
+        state = save_weekly_schedule(days, actor=request.user)
+    except ValueError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({'status': 'error', 'message': 'Invalid schedule payload.'}, status=400)
+
+    log_activity(
+        'CLINIC_SCHEDULE_UPDATED',
+        user=request.user,
+        entity_type='ClinicWeeklySchedule',
+        entity_id='weekly',
+        details=f"Admin updated clinic weekly operating schedule ({state['availability']['operating_hours']}).",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': 'Clinic weekly operating schedule saved and published to Website and Mobile App.',
+        **state,
+    })
+
+
+@admin_required
+@require_POST
+def admin_clinic_schedule_exception_save(request):
+    """Adds or updates a holiday, temporary closure, or special operating hours date."""
+    from dashboard.clinic_schedule import save_schedule_exception, serialize_admin_schedule_state
+
+    try:
+        body = json.loads(request.body) if request.body else request.POST.dict()
+        exc_obj = save_schedule_exception(body, actor=request.user)
+    except ValueError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({'status': 'error', 'message': 'Failed to save schedule exception.'}, status=400)
+
+    log_activity(
+        'CLINIC_SCHEDULE_EXCEPTION_SAVED',
+        user=request.user,
+        entity_type='ClinicScheduleException',
+        entity_id=str(exc_obj.id),
+        details=f"Admin saved {exc_obj.get_exception_type_display()} on {exc_obj.date} ('{exc_obj.label}').",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Saved {exc_obj.get_exception_type_display()} for {exc_obj.date.strftime('%b %d, %Y')}.",
+        **serialize_admin_schedule_state(),
+    }, status=201)
+
+
+@admin_required
+@require_POST
+def admin_clinic_schedule_exception_delete(request, exc_id):
+    """Deletes a holiday, temporary closure, or special hours entry and refreshes availability."""
+    from dashboard.models import ClinicScheduleException
+    from dashboard.clinic_schedule import invalidate_schedule_cache, serialize_admin_schedule_state
+
+    exc_obj = get_object_or_404(ClinicScheduleException, pk=exc_id)
+    label = exc_obj.label
+    exc_date = exc_obj.date
+    exc_obj.delete()
+    invalidate_schedule_cache()
+
+    log_activity(
+        'CLINIC_SCHEDULE_EXCEPTION_DELETED',
+        user=request.user,
+        entity_type='ClinicScheduleException',
+        entity_id=str(exc_id),
+        details=f"Admin removed schedule exception '{label}' on {exc_date}.",
+        request=request,
+    )
+    return JsonResponse({
+        'status': 'ok',
+        'message': f"Removed schedule exception '{label}' ({exc_date}).",
+        **serialize_admin_schedule_state(),
+    })
+
+
 

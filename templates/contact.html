@@ -89,7 +89,21 @@
                 <i data-lucide="phone"></i>
                 <div>
                   <strong>Phone</strong>
-                  <a href="tel:{{ clinic_phone|default:'09654851397' }}">{{ clinic_phone|default:"09654851397" }}</a>
+                  <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.2rem;">
+                    <span id="contact-phone-number" style="font-weight: 600; color: var(--primary);">{{ clinic_phone|default:"09654851397" }}</span>
+                    <button
+                      type="button"
+                      id="contact-page-call-btn"
+                      class="btn btn-sm btn-primary"
+                      {% if not phone_is_open %}disabled aria-disabled="true" style="opacity: 0.55; cursor: not-allowed;"{% endif %}
+                      onclick="initiateContactPageCall()"
+                    >
+                      {% if phone_is_open %}Call Clinic{% else %}Call Unavailable (Closed){% endif %}
+                    </button>
+                  </div>
+                  <div id="contact-phone-status-msg" style="font-size: 0.82rem; color: #9a3412; margin-top: 0.35rem; {% if phone_is_open %}display: none;{% endif %}">
+                    {{ clinic_availability.message }}{% if clinic_availability.next_opening_display %} Next opening: {{ clinic_availability.next_opening_display }}.{% endif %}
+                  </div>
                 </div>
               </div>
 
@@ -105,10 +119,77 @@
                 <i data-lucide="clock-3"></i>
                 <div>
                   <strong>Operating Hours</strong>
-                  <span>Monday – Saturday: 8:00 AM – 5:00 PM (Asia/Manila)<br>Sunday: Closed</span>
+                  <span id="contact-operating-hours">{{ clinic_availability.operating_hours|default:"Mon–Fri, 8:00 AM – 5:00 PM PHT" }}</span>
                 </div>
               </div>
             </div>
+            <script>
+              (function() {
+                let contactPhoneAllowed = {% if phone_is_open %}true{% else %}false{% endif %};
+                let contactPhoneNum = "{{ clinic_phone|default:'09654851397'|escapejs }}";
+
+                function applyContactAvail(data) {
+                  const btn = document.getElementById('contact-page-call-btn');
+                  const msg = document.getElementById('contact-phone-status-msg');
+                  const hrs = document.getElementById('contact-operating-hours');
+                  if (!data) {
+                    contactPhoneAllowed = false;
+                    if (btn) {
+                      btn.disabled = true;
+                      btn.setAttribute('aria-disabled', 'true');
+                      btn.style.opacity = '0.55';
+                      btn.style.cursor = 'not-allowed';
+                      btn.textContent = 'Call Unavailable';
+                    }
+                    if (msg) {
+                      msg.textContent = 'Unable to verify clinic operating hours right now. Please retry shortly.';
+                      msg.style.display = 'block';
+                    }
+                    return;
+                  }
+                  contactPhoneAllowed = Boolean(data.phone_call_enabled ?? data.is_open);
+                  if (data.clinic_phone) contactPhoneNum = data.clinic_phone;
+                  if (hrs && data.operating_hours) hrs.textContent = data.operating_hours;
+                  if (btn) {
+                    btn.disabled = !contactPhoneAllowed;
+                    btn.setAttribute('aria-disabled', String(!contactPhoneAllowed));
+                    btn.style.opacity = contactPhoneAllowed ? '1' : '0.55';
+                    btn.style.cursor = contactPhoneAllowed ? 'pointer' : 'not-allowed';
+                    btn.textContent = contactPhoneAllowed ? 'Call Clinic' : 'Call Unavailable (Closed)';
+                  }
+                  if (msg) {
+                    if (contactPhoneAllowed) {
+                      msg.style.display = 'none';
+                    } else {
+                      let text = data.message || 'Clinic calls are currently unavailable. Please contact us during our official operating hours.';
+                      if (data.next_opening_display) text += ' Next opening: ' + data.next_opening_display + '.';
+                      msg.textContent = text;
+                      msg.style.display = 'block';
+                    }
+                  }
+                }
+
+                window.initiateContactPageCall = function() {
+                  if (!contactPhoneAllowed) return;
+                  fetch('/api/clinic/availability/', { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(data => {
+                      applyContactAvail(data);
+                      if (data && (data.phone_call_enabled ?? data.is_open)) {
+                        window.location.href = 'tel:' + contactPhoneNum;
+                      }
+                    })
+                    .catch(() => applyContactAvail(null));
+                };
+
+                document.addEventListener('DOMContentLoaded', function() {
+                  fetch('/api/clinic/availability/', { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(applyContactAvail)
+                    .catch(() => applyContactAvail(null));
+                });
+              })();
+            </script>
 
             <!-- Inquiry Hours Note Card -->
             <div style="margin-top: 2.5rem; padding: 1.5rem; background: #f0f7f5; border-radius: var(--radius-md); border: 1px solid #c9e4db;">

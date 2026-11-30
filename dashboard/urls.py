@@ -19,5 +19,16 @@ urlpatterns = [
     path('admin/public-images/<str:slot_key>/publish/', views.admin_public_image_publish, name='admin_public_image_publish'),
     path('admin/public-images/<str:slot_key>/cancel/', views.admin_public_image_cancel, name='admin_public_image_cancel'),
     path('admin/public-images/<str:slot_key>/restore/', views.admin_public_image_restore, name='admin_public_image_restore'),
+    path('admin/homepage-videos/', views.admin_homepage_videos_list, name='admin_homepage_videos_list'),
+    path('admin/homepage-videos/upload/', views.admin_homepage_video_upload, name='admin_homepage_video_upload'),
+    path('admin/homepage-videos/toggle/', views.admin_homepage_video_toggle, name='admin_homepage_video_toggle'),
+    path('admin/homepage-videos/<int:video_id>/preview/', views.admin_homepage_video_preview, name='admin_homepage_video_preview'),
+    path('admin/homepage-videos/<int:video_id>/publish/', views.admin_homepage_video_publish, name='admin_homepage_video_publish'),
+    path('admin/homepage-videos/<int:video_id>/restore/', views.admin_homepage_video_restore, name='admin_homepage_video_restore'),
+    path('admin/homepage-videos/<int:video_id>/delete/', views.admin_homepage_video_delete, name='admin_homepage_video_delete'),
+    path('admin/clinic-schedule/', views.admin_clinic_schedule_get, name='admin_clinic_schedule_get'),
+    path('admin/clinic-schedule/weekly/', views.admin_clinic_schedule_weekly_save, name='admin_clinic_schedule_weekly_save'),
+    path('admin/clinic-schedule/exceptions/', views.admin_clinic_schedule_exception_save, name='admin_clinic_schedule_exception_save'),
+    path('admin/clinic-schedule/exceptions/<int:exc_id>/delete/', views.admin_clinic_schedule_exception_delete, name='admin_clinic_schedule_exception_delete'),
 ]
 

@@ -20,7 +20,8 @@ urlpatterns = [
     path('privacy/', views.privacy_view, name='privacy'),
     path('terms/', views.terms_view, name='terms'),
 
-    # Public Contact APIs
+    # Public Clinic Availability & Contact APIs
+    path('api/clinic/availability/', views.api_clinic_availability, name='api_clinic_availability'),
     path('api/contact/phone-check/', views.api_check_phone_availability, name='api_contact_phone_check'),
     path('api/contact/phone-initiate/', views.api_initiate_phone_contact, name='api_contact_phone_initiate'),
     path('api/contact/send-email/', views.api_send_contact_email, name='api_contact_send_email'),
@@ -52,7 +53,9 @@ urlpatterns = [
     path('feedback/', include('feedback.urls')),
     path('api/v1/', include('mobile_api.urls')),
 
-    # Public Landing Page Published Images (read-only, published-only)
+    # Public Landing Page Published Images & Active Homepage Video (read-only, published-only)
+    path('api/public/homepage-video/', views.api_public_homepage_video, name='api_public_homepage_video'),
+    path('public-site/video/active/', views.serve_public_homepage_video, name='serve_public_homepage_video'),
     path('public-site/images/<str:slot_key>/', views.serve_public_site_image, name='serve_public_site_image'),
 
     # Protected media serving (requires authentication + nosniff + restrictive CSP — F-15, F-30)

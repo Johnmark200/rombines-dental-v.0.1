@@ -16,9 +16,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Great+Vibes&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261129b">
   <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
-  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261129b">
   <link rel="stylesheet" href="{% static 'css/walkthrough.css' %}">
   <link rel="stylesheet" href="{% static 'css/faq.css' %}">
   <link rel="stylesheet" href="{% static 'css/feedback.css' %}">
@@ -90,8 +90,19 @@
     </header>
 
     <main>
-      <!-- Warm Editorial Split Hero Section -->
+      <!-- Full-Bleed Blended Video Hero Section -->
       <section id="home" class="hero hero-editorial" aria-label="Rombines Dental Clinic introduction">
+        <!-- Layer 1: Full-Section Video Background & Fallback Image -->
+        <div id="hero-media" class="hero-media" aria-hidden="true">
+          <video id="background-video" class="hero-video-background" autoplay muted playsinline loop preload="metadata" poster="{{ site_images.hero_banner.url }}"></video>
+          <img class="canva-image" loading="eager" src="{{ site_images.hero_banner.url }}" alt="{{ site_images.hero_banner.alt }}" onerror="this.onerror=null;this.src='{{ site_images.hero_banner.fallback_url|escapejs }}';">
+        </div>
+        <script>window.videoConfig = { apiUrl: "{% url 'api_public_homepage_video' %}", videoSrc: "{% if homepage_video.has_video %}{{ homepage_video.video.url|escapejs }}{% endif %}", poster: "{{ site_images.hero_banner.url|escapejs }}", mobileFallback: "{{ site_images.hero_banner.url|escapejs }}" };</script>
+
+        <!-- Layer 2: Seamless Cream Blending Overlay -->
+        <div class="hero-video-overlay" aria-hidden="true"></div>
+
+        <!-- Layer 3: Homepage Content Above Video -->
         <div class="page-width hero-split-grid">
           <div class="hero-editorial-copy">
             <p class="hero-eyebrow reveal">Rombines Dental Clinic</p>
@@ -129,30 +140,21 @@
             </div>
           </div>
 
-          <div class="hero-visual-wrap reveal">
-            <div class="hero-visual-frame">
-              <div id="hero-media" class="hero-media">
-                <video id="background-video" autoplay muted playsinline loop preload="auto" poster="{{ site_images.hero_banner.url }}"></video>
-                <script>window.videoConfig = { videoSrc: "{% if not site_images.hero_banner.is_custom %}{% static 'assets/videos/hero.mp4' %}{% endif %}", poster: "{{ site_images.hero_banner.url|escapejs }}", mobileFallback: "{{ site_images.hero_banner.url|escapejs }}" };</script>
-                <img class="canva-image" loading="eager" src="{{ site_images.hero_banner.url }}" alt="{{ site_images.hero_banner.alt }}" onerror="this.onerror=null;this.src='{{ site_images.hero_banner.fallback_url|escapejs }}';">
-              </div>
-              <div class="hero-rating-badge" aria-label="Patient rating 4.9 out of 5 from over 1,200 happy patients">
-                <span class="hero-rating-score">4.9 <span class="hero-rating-star" aria-hidden="true">&#9733;</span></span>
-                <span class="hero-rating-caption">1,200+ Happy Patients</span>
-              </div>
-              <div class="hero-clinic-pill">
-                <i data-lucide="sparkles"></i>
-                <span>Gentle, Modern Dental Care</span>
-              </div>
-            </div>
-          </div>
+          <div class="hero-visual-stage" aria-hidden="true"></div>
         </div>
       </section>
 
-      <!-- About Section -->
-      <section id="about" class="section" aria-labelledby="about-heading">
-        <div class="page-width about-grid">
-          <div>
+      <!-- About Section (Full-Section Blended Background) -->
+      <section id="about" class="section about-section-blended" aria-labelledby="about-heading">
+        <!-- Layer 1: Full-Section Dental Photograph (Connected to Admin Portal 'about_main' Slot) -->
+        <img class="about-background-image" loading="lazy" src="{{ site_images.about_main.url }}" alt="{{ site_images.about_main.alt }}" onerror="this.onerror=null;this.src='{{ site_images.about_main.fallback_url|escapejs }}';">
+
+        <!-- Layer 2: Seamless Cream Blending Overlay -->
+        <div class="about-image-overlay" aria-hidden="true"></div>
+
+        <!-- Layer 3: About Content Above Image -->
+        <div class="page-width about-blended-grid">
+          <div class="about-content">
             <p class="section-kicker">About the clinic</p>
             <h2 id="about-heading" class="section-title">A considered approach to your dental care</h2>
             <p class="section-intro">At Rombines Dental Clinic, we believe dentistry should feel calm, transparent, and respectful. Our team is dedicated to listening first, thoroughly explaining diagnostic findings, and tailoring treatment plans that honor your comfort, time, and budget.</p>
@@ -162,7 +164,7 @@
               </a>
             </div>
           </div>
-          <img class="about-image" loading="lazy" src="{{ site_images.about_main.url }}" alt="{{ site_images.about_main.alt }}" onerror="this.onerror=null;this.src='{{ site_images.about_main.fallback_url|escapejs }}';">
+          <div aria-hidden="true"></div>
         </div>
       </section>
 
@@ -1191,35 +1193,92 @@
       const badge = document.getElementById('phone-live-hours-badge');
       const hoursBanner = document.getElementById('phone-hours-banner');
       const submitBtn = document.getElementById('btn-phone-submit');
+      const detailsBox = document.getElementById('phone-details-box');
       if (!badge) return;
 
-      fetch('/api/contact/phone-check/')
-        .then(r => r.json())
+      fetch('/api/clinic/availability/', { cache: 'no-store' })
+        .then(r => {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
         .then(data => {
-          phoneIsOpen = data.is_open;
-          if (data.is_open) {
-            badge.textContent = `🟢 Open (${data.current_time_str})`;
+          const isOpen = Boolean(data.phone_call_enabled ?? data.is_open);
+          phoneIsOpen = isOpen;
+          if (isOpen) {
+            badge.textContent = `🟢 Open (${data.current_time_str || ''})`;
             badge.style.background = '#c6f6d5';
             badge.style.color = '#22543d';
             if (hoursBanner) hoursBanner.style.display = 'none';
             if (submitBtn) {
               submitBtn.disabled = false;
               submitBtn.style.opacity = '1';
+              submitBtn.style.cursor = 'pointer';
             }
           } else {
-            badge.textContent = `🔴 Closed (${data.current_time_str})`;
+            badge.textContent = `🔴 Closed (${data.current_time_str || ''})`;
             badge.style.background = '#fed7d7';
             badge.style.color = '#742a2a';
-            if (hoursBanner) hoursBanner.style.display = 'block';
+            if (hoursBanner) {
+              let msg = data.message || 'Clinic calls are currently unavailable. Please contact us during our official operating hours.';
+              if (data.next_opening_display) {
+                msg += ` Next scheduled opening: ${data.next_opening_display}.`;
+              }
+              hoursBanner.textContent = msg;
+              hoursBanner.style.display = 'block';
+            }
+            if (detailsBox) detailsBox.style.display = 'none';
             if (submitBtn) {
               submitBtn.disabled = true;
               submitBtn.style.opacity = '0.55';
+              submitBtn.style.cursor = 'not-allowed';
             }
           }
         })
         .catch(() => {
-          badge.textContent = phoneIsOpen ? '🟢 Open (8am-5pm)' : '🔴 Closed';
+          // Fail closed on network error: never assume phone calls are available
+          phoneIsOpen = false;
+          badge.textContent = '🔴 Unavailable';
+          badge.style.background = '#fed7d7';
+          badge.style.color = '#742a2a';
+          if (hoursBanner) {
+            hoursBanner.textContent = 'Unable to verify clinic operating hours right now. Phone calls are temporarily unavailable—please try again or send an email inquiry.';
+            hoursBanner.style.display = 'block';
+          }
+          if (detailsBox) detailsBox.style.display = 'none';
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.style.opacity = '0.55';
+            submitBtn.style.cursor = 'not-allowed';
+          }
         });
+    }
+
+    function getCookie(name) {
+      let cookieValue = '';
+      if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+          const cookie = cookies[i].trim();
+          if (cookie.substring(0, name.length + 1) === (name + '=')) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+            break;
+          }
+        }
+      }
+      if (!cookieValue && name === 'csrftoken') {
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (input) cookieValue = input.value || '';
+      }
+      return cookieValue;
+    }
+
+    async function parseJsonSafe(response) {
+      const text = await response.text();
+      try {
+        return text ? JSON.parse(text) : {};
+      } catch (_) {
+        return { status: 'error', message: response.ok ? 'Unexpected server response.' : `Request failed (HTTP ${response.status}).` };
+      }
     }
 
     function handlePhoneInitiateSubmit(e) {
@@ -1239,6 +1298,7 @@
         return;
       }
 
+      if (feedback) feedback.style.display = 'none';
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Verifying clinic lines...';
@@ -1247,13 +1307,14 @@
 
       fetch('/api/contact/phone-initiate/', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           'X-CSRFToken': getCookie('csrftoken')
         },
         body: JSON.stringify({ category: category, purpose: purpose })
       })
-      .then(r => r.json().then(data => ({ status: r.status, data: data })))
+      .then(async (r) => ({ status: r.status, data: await parseJsonSafe(r) }))
       .then(({ status, data }) => {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -1264,7 +1325,7 @@
         if (status === 200 && data.status === 'ok') {
           if (feedback) {
             feedback.className = 'alert-banner alert-success';
-            feedback.textContent = 'Verification complete. You may now call our front desk directly:';
+            feedback.textContent = data.message || 'Verification complete. You may now call our front desk directly:';
             feedback.style.display = 'block';
           }
           if (detailsBox) {
@@ -1345,6 +1406,7 @@
         return;
       }
 
+      if (statusAlert) statusAlert.style.display = 'none';
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Sending inquiry...';
@@ -1353,13 +1415,14 @@
 
       fetch('/api/contact/send-email/', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           'X-CSRFToken': getCookie('csrftoken')
         },
         body: JSON.stringify(payload)
       })
-      .then(r => r.json().then(data => ({ status: r.status, data: data })))
+      .then(async (r) => ({ status: r.status, data: await parseJsonSafe(r) }))
       .then(({ status, data }) => {
         if (submitBtn) {
           submitBtn.disabled = false;

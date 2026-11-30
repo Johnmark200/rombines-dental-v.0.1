@@ -642,6 +642,7 @@ class SecurityDefenseMiddleware:
                     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
                     "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; "
                     "img-src 'self' data: blob: https://api.qrserver.com https://images.unsplash.com https://ui-avatars.com; "
+                    "media-src 'self' blob:; "
                     "connect-src 'self'; "
                     "frame-ancestors 'none'; "
                     "base-uri 'self'; "

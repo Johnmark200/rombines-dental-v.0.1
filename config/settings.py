@@ -58,6 +58,7 @@ env = environ.Env(
     MEDIA_URL=(str, '/media/'),
     MEDIA_ROOT=(str, 'media'),
     MAX_AVATAR_UPLOAD_SIZE_MB=(int, 2),
+    MAX_HOMEPAGE_VIDEO_SIZE_MB=(int, 100),
     DATA_UPLOAD_MAX_MEMORY_SIZE=(int, 5242880),
     FILE_UPLOAD_MAX_MEMORY_SIZE=(int, 5242880),
     SUPERADMIN_USERNAME=(str, 'superadmin'),

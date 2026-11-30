@@ -1,109 +1,160 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getApiBase } from '../api/client'
 import type { ClinicInfo } from '../api/types'
 
 export const CLINIC_OPERATING_HOURS_LABEL = 'Mon–Fri, 8:00 AM – 5:00 PM PHT'
 export const CLOSED_HOURS_MESSAGE =
-  'Phone reservations are available Monday–Friday, 8:00 AM – 5:00 PM PHT. You can still book online or email us anytime.'
-
-/**
- * Evaluates whether the clinic phone lines are currently open
- * based on Philippine Standard Time (Asia/Manila, UTC+8):
- * Monday–Friday, 08:00–16:59 (8:00 AM to 5:00 PM).
- */
-export function isClinicPhoneOpenPHT(date: Date = new Date()): boolean {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Manila',
-      weekday: 'short',
-      hour: 'numeric',
-      hour12: false,
-    }).formatToParts(date)
-
-    const weekday = parts.find((p) => p.type === 'weekday')?.value ?? ''
-    const hourStr = parts.find((p) => p.type === 'hour')?.value ?? '0'
-    const hour = Number(hourStr) % 24
-    const isWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(weekday)
-    return isWeekday && hour >= 8 && hour < 17
-  } catch {
-    const utcMs = date.getTime() + date.getTimezoneOffset() * 60000
-    const pht = new Date(utcMs + 8 * 3600000)
-    const day = pht.getDay() // 0 = Sun, 6 = Sat
-    const hour = pht.getHours()
-    return day >= 1 && day <= 5 && hour >= 8 && hour < 17
-  }
-}
+  'Clinic calls are currently unavailable. Please contact us during our official operating hours.'
+export const NETWORK_UNAVAILABLE_MESSAGE =
+  'Unable to verify clinic operating hours right now. Phone calls are temporarily unavailable—please retry.'
 
 export interface ClinicPhoneStatus {
   isOpen: boolean
+  phoneCallEnabled: boolean
+  status: string
   message: string
   operatingHours: string
+  nextOpening: string | null
+  nextOpeningDisplay: string | null
+  clinicPhone: string
+  loading: boolean
+  networkError: boolean
+  refresh: () => Promise<void>
 }
 
-/**
- * Combines server-reported availability (source of truth against clock tampering)
- * with live Asia/Manila time evaluation.
- */
-export function getClinicPhoneStatus(clinic?: ClinicInfo): ClinicPhoneStatus {
-  const localOpen = isClinicPhoneOpenPHT()
-  const serverOpen = typeof clinic?.phone_is_open === 'boolean' ? clinic.phone_is_open : undefined
-  // Both server (if known) and PHT clock must agree it is open
-  const isOpen = serverOpen !== undefined ? serverOpen && localOpen : localOpen
-  const message = isOpen
-    ? 'Clinic phone lines are open.'
-    : clinic?.phone_status_message || CLOSED_HOURS_MESSAGE
-
-  return {
-    isOpen,
-    message,
-    operatingHours: clinic?.operating_hours || CLINIC_OPERATING_HOURS_LABEL,
-  }
+interface AvailabilityApiResponse {
+  is_open?: boolean
+  phone_call_enabled?: boolean
+  status?: string
+  message?: string
+  operating_hours?: string
+  next_opening?: string | null
+  next_opening_display?: string | null
+  clinic_phone?: string
 }
 
-/**
- * React hook that keeps clinic phone availability synchronized every 60 seconds
- * so the Call button automatically locks at 5:00 PM and unlocks at 8:00 AM PHT.
- */
-export function useClinicPhoneStatus(clinic?: ClinicInfo): ClinicPhoneStatus {
-  const [status, setStatus] = useState<ClinicPhoneStatus>(() => getClinicPhoneStatus(clinic))
-
-  useEffect(() => {
-    setStatus(getClinicPhoneStatus(clinic))
-    const timer = window.setInterval(() => {
-      setStatus(getClinicPhoneStatus(clinic))
-    }, 60_000)
-    return () => window.clearInterval(timer)
-  }, [clinic?.phone_is_open, clinic?.phone_status_message, clinic?.operating_hours])
-
-  return status
-}
-
-/**
- * Verifies against /api/contact/phone-check/ before launching the native dialer.
- * Returns { allowed, message }.
- */
-export async function verifyAndInitiateClinicCall(phone: string): Promise<{ allowed: boolean; message?: string }> {
+async function fetchServerAvailability(): Promise<AvailabilityApiResponse | null> {
   try {
     const base = getApiBase().replace(/\/+$/, '')
-    const resp = await fetch(`${base}/api/contact/phone-check/`, {
+    const resp = await fetch(`${base}/api/clinic/availability/`, {
       method: 'GET',
-      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
     })
-    if (resp.ok) {
-      const data = await resp.json()
-      if (!data.available) {
-        return { allowed: false, message: data.message || CLOSED_HOURS_MESSAGE }
-      }
-      window.location.href = `tel:${phone}`
-      return { allowed: true }
-    }
+    if (!resp.ok) return null
+    return (await resp.json()) as AvailabilityApiResponse
   } catch {
-    // Graceful fallback to PHT helper when offline
+    return null
   }
+}
 
-  if (!isClinicPhoneOpenPHT()) {
-    return { allowed: false, message: CLOSED_HOURS_MESSAGE }
+/**
+ * React hook synchronized with the centralized backend GET /api/clinic/availability/ endpoint.
+ * - Never relies on client-side hardcoded business hours.
+ * - Fail-closed on network error (disables calls until availability is verified).
+ * - Refreshes on mount, app resume/focus/visibilitychange, and every 60 seconds.
+ */
+export function useClinicPhoneStatus(clinic?: ClinicInfo): ClinicPhoneStatus {
+  const defaultPhone = clinic?.phone || '09654851397'
+  const defaultHours = clinic?.operating_hours || CLINIC_OPERATING_HOURS_LABEL
+
+  const [state, setState] = useState<Omit<ClinicPhoneStatus, 'refresh'>>({
+    isOpen: false,
+    phoneCallEnabled: false,
+    status: 'loading',
+    message: CLOSED_HOURS_MESSAGE,
+    operatingHours: defaultHours,
+    nextOpening: null,
+    nextOpeningDisplay: null,
+    clinicPhone: defaultPhone,
+    loading: true,
+    networkError: false,
+  })
+
+  const refresh = useCallback(async () => {
+    const data = await fetchServerAvailability()
+    if (!data) {
+      setState((prev) => ({
+        ...prev,
+        isOpen: false,
+        phoneCallEnabled: false,
+        status: 'unavailable',
+        message: NETWORK_UNAVAILABLE_MESSAGE,
+        loading: false,
+        networkError: true,
+      }))
+      return
+    }
+    const enabled = Boolean(data.phone_call_enabled ?? data.is_open)
+    setState({
+      isOpen: enabled,
+      phoneCallEnabled: enabled,
+      status: data.status || (enabled ? 'open' : 'closed'),
+      message: data.message || (enabled ? 'Clinic phone lines are currently open.' : CLOSED_HOURS_MESSAGE),
+      operatingHours: data.operating_hours || defaultHours,
+      nextOpening: data.next_opening ?? null,
+      nextOpeningDisplay: data.next_opening_display ?? null,
+      clinicPhone: data.clinic_phone || defaultPhone,
+      loading: false,
+      networkError: false,
+    })
+  }, [defaultHours, defaultPhone])
+
+  useEffect(() => {
+    void refresh()
+    const timer = window.setInterval(() => {
+      void refresh()
+    }, 60_000)
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    const onFocus = () => {
+      void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
+
+    // Refresh when Capacitor native app resumes from background
+    let capHandle: { remove: () => void } | null = null
+    import('@capacitor/app')
+      .then(({ App }) => App.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) void refresh()
+      }))
+      .then((h) => { capHandle = h })
+      .catch(() => {})
+
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
+      if (capHandle) capHandle.remove()
+    }
+  }, [refresh])
+
+  return { ...state, refresh }
+}
+
+/**
+ * Verifies live availability against GET /api/clinic/availability/ right before launching the dialer.
+ * Fails closed on network error—never assumes calls are available when offline.
+ */
+export async function verifyAndInitiateClinicCall(
+  phone?: string,
+): Promise<{ allowed: boolean; message?: string; nextOpeningDisplay?: string | null }> {
+  const data = await fetchServerAvailability()
+  if (!data) {
+    return { allowed: false, message: NETWORK_UNAVAILABLE_MESSAGE }
   }
-  window.location.href = `tel:${phone}`
+  const enabled = Boolean(data.phone_call_enabled ?? data.is_open)
+  if (!enabled) {
+    return {
+      allowed: false,
+      message: data.message || CLOSED_HOURS_MESSAGE,
+      nextOpeningDisplay: data.next_opening_display ?? null,
+    }
+  }
+  const dialNumber = phone || data.clinic_phone || '09654851397'
+  window.location.href = `tel:${dialNumber}`
   return { allowed: true }
 }

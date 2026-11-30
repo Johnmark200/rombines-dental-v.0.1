@@ -387,11 +387,240 @@
   </div>
 
   <div style="padding: 1.25rem;">
-    <!-- 1. Dentist Animation Banner Management -->
+    <!-- -1. Clinic Operating Schedule & Phone Call Availability Management -->
+    <div id="clinic-schedule-manager" style="border: 1.5px solid var(--primary, #102c3e); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.5rem; background: #ffffff;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--primary); display: flex; align-items: center; gap: 0.45rem;">
+            <i data-lucide="clock-3" style="width: 18px; height: 18px; color: var(--secondary);"></i>
+            Clinic Operating Schedule &amp; Call Availability (Asia/Manila)
+          </h3>
+          <span style="font-size: 0.8rem; color: var(--muted);">
+            Single source of truth for both the Public Website and Mobile Application phone-call buttons.
+          </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span class="badge {% if clinic_schedule.availability.phone_call_enabled %}badge-confirmed{% else %}badge-pending{% endif %}" id="cs-live-badge">
+            {% if clinic_schedule.availability.phone_call_enabled %}Calls ENABLED ({{ clinic_schedule.availability.current_time_str }}){% else %}Calls DISABLED — {{ clinic_schedule.availability.status|upper }} ({{ clinic_schedule.availability.current_time_str }}){% endif %}
+          </span>
+        </div>
+      </div>
+
+      <div id="cs-preview-bar" style="font-size: 0.82rem; padding: 0.65rem 0.9rem; border-radius: 10px; background: #f8fafc; border: 1px solid var(--border); margin-bottom: 1rem; color: var(--primary);">
+        <strong>Live Status:</strong> <span id="cs-preview-msg">{{ clinic_schedule.availability.message }}</span>
+        <span id="cs-preview-next" style="color: var(--muted);">{% if clinic_schedule.availability.next_opening_display %} &bull; Next opening: {{ clinic_schedule.availability.next_opening_display }}{% endif %}</span>
+      </div>
+
+      <div class="table-responsive" style="margin-bottom: 0.85rem;">
+        <table class="portal-table" style="font-size: 0.8rem; margin: 0;">
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Duty Day</th>
+              <th>Opening</th>
+              <th>Closing</th>
+              <th>Break Start (Opt)</th>
+              <th>Break End (Opt)</th>
+            </tr>
+          </thead>
+          <tbody id="cs-weekly-tbody">
+            {% for d in clinic_schedule.weekly %}
+              <tr data-dow="{{ d.day_of_week }}">
+                <td><strong>{{ d.day_name }}</strong></td>
+                <td><input type="checkbox" class="cs-is-open" {% if d.is_open %}checked{% endif %}></td>
+                <td><input type="time" class="form-control cs-open-time" value="{{ d.open_time }}" style="font-size: 0.78rem; padding: 0.25rem 0.4rem;"></td>
+                <td><input type="time" class="form-control cs-close-time" value="{{ d.close_time }}" style="font-size: 0.78rem; padding: 0.25rem 0.4rem;"></td>
+                <td><input type="time" class="form-control cs-break-start" value="{{ d.break_start }}" style="font-size: 0.78rem; padding: 0.25rem 0.4rem;"></td>
+                <td><input type="time" class="form-control cs-break-end" value="{{ d.break_end }}" style="font-size: 0.78rem; padding: 0.25rem 0.4rem;"></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+        <button type="button" class="btn btn-sm btn-primary" id="cs-save-weekly-btn" onclick="saveClinicWeeklySchedule()">Save &amp; Publish Weekly Schedule</button>
+      </div>
+
+      <!-- Holidays, Temporary Closures & Special Hours -->
+      <div style="border-top: 1px solid var(--border); padding-top: 1rem;">
+        <div style="font-size: 0.86rem; font-weight: 700; color: var(--primary); margin-bottom: 0.6rem;">Holidays, Temporary Closures &amp; Special Operating Hours</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.5rem; margin-bottom: 0.65rem;">
+          <input type="date" id="cs-exc-date" class="form-control" style="font-size: 0.8rem;">
+          <select id="cs-exc-type" class="form-control" style="font-size: 0.8rem;" onchange="toggleSpecialHoursInputs()">
+            <option value="holiday">Official Holiday (Closed)</option>
+            <option value="closure">Temporary Closure (Closed)</option>
+            <option value="special_hours">Special Operating Hours</option>
+          </select>
+          <input type="text" id="cs-exc-label" class="form-control" placeholder="Label (e.g. Rizal Day)" style="font-size: 0.8rem;">
+          <input type="time" id="cs-exc-open" class="form-control" style="font-size: 0.8rem; display: none;" title="Special Opening Time">
+          <input type="time" id="cs-exc-close" class="form-control" style="font-size: 0.8rem; display: none;" title="Special Closing Time">
+          <button type="button" class="btn btn-sm btn-outline" onclick="saveClinicScheduleException()">+ Add / Update Date</button>
+        </div>
+
+        <div id="cs-alert" class="alert-banner" style="display: none; margin-bottom: 0.75rem; font-size: 0.8rem;"></div>
+
+        <div class="table-responsive">
+          <table class="portal-table" style="font-size: 0.78rem; margin: 0;">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Label</th>
+                <th>Hours</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="cs-exceptions-tbody">
+              {% for ex in clinic_schedule.exceptions %}
+                <tr>
+                  <td><strong>{{ ex.date_display }}</strong></td>
+                  <td><span class="badge {% if ex.is_closed %}badge-pending{% else %}badge-confirmed{% endif %}">{{ ex.exception_type_display }}</span></td>
+                  <td>{{ ex.label }}</td>
+                  <td>{% if ex.is_closed %}Closed all day{% else %}{{ ex.open_time }} – {{ ex.close_time }}{% endif %}</td>
+                  <td><button type="button" class="btn btn-sm btn-outline" style="color: #b91c1c;" onclick="deleteClinicScheduleException({{ ex.id }}, '{{ ex.label|escapejs }}')">Remove</button></td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" style="text-align: center; color: var(--muted);">No holidays, closures, or special hours configured.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 0. Homepage Video Management -->
+    <div id="homepage-video-manager" style="border: 1.5px solid var(--secondary, #3e7774); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.5rem; background: #f4faf8;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--primary); display: flex; align-items: center; gap: 0.45rem;">
+            <i data-lucide="video" style="width: 18px; height: 18px; color: var(--secondary);"></i>
+            Homepage Video Management
+          </h3>
+          <span style="font-size: 0.8rem; color: var(--muted);">
+            Upload, preview, publish, replace, enable/disable, or restore the public homepage hero video (MP4 / WebM, max {{ max_homepage_video_mb }} MB).
+          </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span class="badge {% if homepage_video_active and homepage_video_active.is_enabled %}badge-confirmed{% else %}badge-pending{% endif %}" id="hv-status-badge">
+            {% if homepage_video_active and homepage_video_active.is_enabled %}Published &amp; Live{% elif homepage_video_active %}Disabled (Fallback Active){% else %}No Active Video{% endif %}
+          </span>
+          <button type="button" class="btn btn-sm btn-outline" id="hv-toggle-btn" onclick="toggleHomepageVideoDisplay()" {% if not homepage_video_active %}disabled{% endif %}>
+            {% if homepage_video_active and homepage_video_active.is_enabled %}Disable Video{% else %}Enable Video{% endif %}
+          </button>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.15rem; margin-bottom: 1.15rem;">
+        <!-- Active Published Video -->
+        <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 0.9rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <span style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--muted);">Currently Active Homepage Video</span>
+            <button type="button" class="btn btn-sm btn-outline" style="padding: 0.15rem 0.45rem; font-size: 0.72rem;" onclick="replayVideoEl('hv-active-player')">Replay</button>
+          </div>
+          <div style="aspect-ratio: 16 / 9; background: #0f172a; border-radius: 9px; overflow: hidden; margin-bottom: 0.65rem;">
+            <video id="hv-active-player" controls playsinline muted style="width: 100%; height: 100%; object-fit: cover;" {% if homepage_video_active %}src="{{ homepage_video_active.preview_url }}"{% endif %}></video>
+          </div>
+          <div id="hv-active-meta" style="font-size: 0.78rem; color: var(--muted); line-height: 1.5;">
+            {% if homepage_video_active %}
+              <div><strong style="color: var(--primary);">{{ homepage_video_active.title }}</strong> ({{ homepage_video_active.format }} &bull; {{ homepage_video_active.file_size_display }})</div>
+              <div>File: <code>{{ homepage_video_active.original_filename }}</code></div>
+              <div>Uploaded by: {{ homepage_video_active.uploaded_by }} &bull; Published: {{ homepage_video_active.published_at_display }} ({{ homepage_video_active.published_by }})</div>
+            {% else %}
+              <div>No active homepage video published yet. Static fallback banner is displayed.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Upload & Preview Before Publishing -->
+        <div style="background: #ffffff; border: 1px dashed var(--secondary, #3e7774); border-radius: 12px; padding: 0.9rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <span style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--muted);" id="hv-preview-heading">Preview Before Publishing</span>
+            <button type="button" class="btn btn-sm btn-outline" style="padding: 0.15rem 0.45rem; font-size: 0.72rem;" onclick="replayVideoEl('hv-preview-player')">Replay</button>
+          </div>
+          <div style="aspect-ratio: 16 / 9; background: #0f172a; border-radius: 9px; overflow: hidden; margin-bottom: 0.65rem;">
+            <video id="hv-preview-player" controls playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
+          </div>
+          <div id="hv-preview-meta" style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.65rem;">
+            Upload a new MP4 or WebM video (or click Preview on any history item) to inspect it before publishing.
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr; gap: 0.5rem;">
+            <input type="text" id="hv-title-input" class="form-control" placeholder="Video title (e.g. Rombines Clinic Tour 2026)" style="font-size: 0.82rem;">
+            <input type="file" id="hv-file-input" accept=".mp4,.webm,video/mp4,video/webm" class="form-control" style="font-size: 0.82rem;">
+            <div id="hv-progress-wrap" style="display: none;">
+              <div style="height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                <div id="hv-progress-bar" style="height: 100%; width: 0%; background: var(--secondary, #3e7774); transition: width 0.15s ease;"></div>
+              </div>
+              <div id="hv-progress-text" style="font-size: 0.74rem; color: var(--muted); margin-top: 0.2rem;">Uploading... 0%</div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-outline" id="hv-upload-btn" onclick="uploadHomepageVideo()">Upload &amp; Preview</button>
+              <button type="button" class="btn btn-sm btn-primary" id="hv-publish-btn" onclick="publishPreviewedHomepageVideo()" disabled>Publish / Apply to Homepage</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="hv-alert" class="alert-banner" style="display: none; margin-bottom: 1rem; font-size: 0.82rem;"></div>
+
+      <!-- Upload & Publishing History -->
+      <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem;">
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--primary); margin-bottom: 0.55rem;">Upload &amp; Publishing History</div>
+        <div class="table-responsive">
+          <table class="portal-table" style="font-size: 0.8rem; margin: 0;">
+            <thead>
+              <tr>
+                <th>Title &amp; File</th>
+                <th>Format / Size</th>
+                <th>Status</th>
+                <th>Uploaded By &amp; Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="hv-history-tbody">
+              {% for v in homepage_videos_history %}
+                <tr>
+                  <td>
+                    <strong style="color: var(--primary);">{{ v.title }}</strong><br>
+                    <span style="font-size: 0.74rem; color: var(--muted);">{{ v.original_filename }}</span>
+                  </td>
+                  <td>{{ v.format }} &bull; {{ v.file_size_display }}</td>
+                  <td>
+                    {% if v.is_active %}
+                      <span class="badge {% if v.is_enabled %}badge-confirmed{% else %}badge-pending{% endif %}">{% if v.is_enabled %}Active Live{% else %}Active (Disabled){% endif %}</span>
+                    {% else %}
+                      <span class="badge badge-outline">Archived / Staged</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {{ v.uploaded_by }}<br>
+                    <span style="font-size: 0.74rem; color: var(--muted);">{{ v.uploaded_at_display }}</span>
+                  </td>
+                  <td>
+                    <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                      <button type="button" class="btn btn-sm btn-outline" onclick="previewHistoryVideo({{ v.id }}, '{{ v.title|escapejs }}', '{{ v.original_filename|escapejs }}', '{{ v.format|escapejs }}', '{{ v.file_size_display|escapejs }}', '{{ v.uploaded_at_display|escapejs }}', '{{ v.preview_url|escapejs }}')">Preview</button>
+                      {% if not v.is_active %}
+                        <button type="button" class="btn btn-sm btn-primary" onclick="restoreOrPublishHomepageVideo({{ v.id }}, '{{ v.title|escapejs }}', true)">Restore / Publish</button>
+                        <button type="button" class="btn btn-sm btn-outline" style="color: #b91c1c;" onclick="deleteHomepageVideoItem({{ v.id }}, '{{ v.title|escapejs }}')">Delete</button>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" style="text-align: center; color: var(--muted);">No homepage videos uploaded yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Dentist Animation Banner Management (Static Fallback) -->
     <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem; background: var(--surface-alt, #f8fafc);" data-image-slot="hero_banner">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem;">
         <div>
-          <h3 style="margin: 0; font-size: 1.05rem; color: var(--primary);">Dentist Animation Banner (Hero)</h3>
+          <h3 style="margin: 0; font-size: 1.05rem; color: var(--primary);">Hero Fallback Banner Image</h3>
           <span style="font-size: 0.78rem; color: var(--muted);">Preserves full Ken Burns motion animation, overlay, and responsive scaling.</span>
         </div>
         <span class="badge {% if public_images.hero_banner.has_draft %}badge-pending{% else %}badge-confirmed{% endif %}" id="status-badge-hero_banner">
@@ -778,6 +1007,528 @@
       }
     })
     .catch(() => setSlotFeedback(slotKey, 'error', 'Network error while restoring image.'));
+  }
+
+  // =========================================================================
+  // HOMEPAGE VIDEO MANAGEMENT (Upload, Progress, Preview, Publish, Toggle, Restore, Delete)
+  // =========================================================================
+  let hvPreviewVideoId = null;
+  let hvCurrentEnabled = {% if homepage_video_active and homepage_video_active.is_enabled %}true{% else %}false{% endif %};
+  const hvMaxSizeMb = {{ max_homepage_video_mb|default:100 }};
+
+  function setHvAlert(type, message) {
+    const box = document.getElementById('hv-alert');
+    if (!box) return;
+    box.className = 'alert-banner ' + (type === 'ok' ? 'alert-success' : 'alert-error');
+    box.textContent = message;
+    box.style.display = 'block';
+  }
+
+  function replayVideoEl(elId) {
+    const vid = document.getElementById(elId);
+    if (!vid) return;
+    vid.currentTime = 0;
+    vid.play().catch(() => {});
+  }
+
+  function previewHistoryVideo(id, title, origFilename, format, sizeDisplay, uploadedDisplay, previewUrl) {
+    hvPreviewVideoId = id;
+    const player = document.getElementById('hv-preview-player');
+    const meta = document.getElementById('hv-preview-meta');
+    const pubBtn = document.getElementById('hv-publish-btn');
+    if (player) {
+      player.src = previewUrl;
+      player.load();
+    }
+    if (meta) {
+      meta.textContent = `Previewing: ${title} (${origFilename}) • ${format} • ${sizeDisplay} • Uploaded: ${uploadedDisplay}`;
+    }
+    if (pubBtn) pubBtn.disabled = false;
+  }
+
+  function renderHvState(data) {
+    const active = data.active_video;
+    hvCurrentEnabled = Boolean(data.enabled);
+
+    const badge = document.getElementById('hv-status-badge');
+    const toggleBtn = document.getElementById('hv-toggle-btn');
+    const activePlayer = document.getElementById('hv-active-player');
+    const activeMeta = document.getElementById('hv-active-meta');
+
+    if (badge) {
+      if (active && hvCurrentEnabled) {
+        badge.className = 'badge badge-confirmed';
+        badge.textContent = 'Published & Live';
+      } else if (active) {
+        badge.className = 'badge badge-pending';
+        badge.textContent = 'Disabled (Fallback Active)';
+      } else {
+        badge.className = 'badge badge-pending';
+        badge.textContent = 'No Active Video';
+      }
+    }
+    if (toggleBtn) {
+      toggleBtn.disabled = !active;
+      toggleBtn.textContent = hvCurrentEnabled ? 'Disable Video' : 'Enable Video';
+    }
+    if (activePlayer) {
+      if (active && active.preview_url) {
+        activePlayer.src = active.preview_url;
+        activePlayer.load();
+      } else {
+        activePlayer.removeAttribute('src');
+      }
+    }
+    if (activeMeta) {
+      activeMeta.textContent = '';
+      if (active) {
+        const line1 = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.style.color = 'var(--primary)';
+        strong.textContent = active.title;
+        line1.appendChild(strong);
+        line1.appendChild(document.createTextNode(` (${active.format} • ${active.file_size_display})`));
+
+        const line2 = document.createElement('div');
+        line2.textContent = `File: ${active.original_filename}`;
+
+        const line3 = document.createElement('div');
+        line3.textContent = `Uploaded by: ${active.uploaded_by} • Published: ${active.published_at_display} (${active.published_by})`;
+
+        activeMeta.appendChild(line1);
+        activeMeta.appendChild(line2);
+        activeMeta.appendChild(line3);
+      } else {
+        activeMeta.textContent = 'No active homepage video published yet. Static fallback banner is displayed.';
+      }
+    }
+
+    const tbody = document.getElementById('hv-history-tbody');
+    if (tbody && Array.isArray(data.history)) {
+      tbody.textContent = '';
+      if (!data.history.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.style.textAlign = 'center';
+        td.style.color = 'var(--muted)';
+        td.textContent = 'No homepage videos uploaded yet.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      data.history.forEach((v) => {
+        const tr = document.createElement('tr');
+
+        const tdTitle = document.createElement('td');
+        const st = document.createElement('strong');
+        st.style.color = 'var(--primary)';
+        st.textContent = v.title;
+        const br1 = document.createElement('br');
+        const sub1 = document.createElement('span');
+        sub1.style.fontSize = '0.74rem';
+        sub1.style.color = 'var(--muted)';
+        sub1.textContent = v.original_filename;
+        tdTitle.appendChild(st);
+        tdTitle.appendChild(br1);
+        tdTitle.appendChild(sub1);
+
+        const tdFmt = document.createElement('td');
+        tdFmt.textContent = `${v.format} • ${v.file_size_display}`;
+
+        const tdStatus = document.createElement('td');
+        const sb = document.createElement('span');
+        if (v.is_active) {
+          sb.className = 'badge ' + (v.is_enabled ? 'badge-confirmed' : 'badge-pending');
+          sb.textContent = v.is_enabled ? 'Active Live' : 'Active (Disabled)';
+        } else {
+          sb.className = 'badge badge-outline';
+          sb.textContent = 'Archived / Staged';
+        }
+        tdStatus.appendChild(sb);
+
+        const tdBy = document.createElement('td');
+        tdBy.appendChild(document.createTextNode(v.uploaded_by || 'System'));
+        tdBy.appendChild(document.createElement('br'));
+        const sub2 = document.createElement('span');
+        sub2.style.fontSize = '0.74rem';
+        sub2.style.color = 'var(--muted)';
+        sub2.textContent = v.uploaded_at_display || '';
+        tdBy.appendChild(sub2);
+
+        const tdAct = document.createElement('td');
+        const actWrap = document.createElement('div');
+        actWrap.style.display = 'flex';
+        actWrap.style.gap = '0.35rem';
+        actWrap.style.flexWrap = 'wrap';
+
+        const btnPrev = document.createElement('button');
+        btnPrev.type = 'button';
+        btnPrev.className = 'btn btn-sm btn-outline';
+        btnPrev.textContent = 'Preview';
+        btnPrev.onclick = () => previewHistoryVideo(v.id, v.title, v.original_filename, v.format, v.file_size_display, v.uploaded_at_display, v.preview_url);
+        actWrap.appendChild(btnPrev);
+
+        if (!v.is_active) {
+          const btnPub = document.createElement('button');
+          btnPub.type = 'button';
+          btnPub.className = 'btn btn-sm btn-primary';
+          btnPub.textContent = 'Restore / Publish';
+          btnPub.onclick = () => restoreOrPublishHomepageVideo(v.id, v.title, true);
+          actWrap.appendChild(btnPub);
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn btn-sm btn-outline';
+          btnDel.style.color = '#b91c1c';
+          btnDel.textContent = 'Delete';
+          btnDel.onclick = () => deleteHomepageVideoItem(v.id, v.title);
+          actWrap.appendChild(btnDel);
+        }
+
+        tdAct.appendChild(actWrap);
+        tr.appendChild(tdTitle);
+        tr.appendChild(tdFmt);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdBy);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
+  function uploadHomepageVideo() {
+    const fileInput = document.getElementById('hv-file-input');
+    const titleInput = document.getElementById('hv-title-input');
+    const uploadBtn = document.getElementById('hv-upload-btn');
+    const progWrap = document.getElementById('hv-progress-wrap');
+    const progBar = document.getElementById('hv-progress-bar');
+    const progText = document.getElementById('hv-progress-text');
+
+    if (!fileInput || !fileInput.files || !fileInput.files.length) {
+      setHvAlert('error', 'Please select an MP4 or WebM video file first.');
+      return;
+    }
+
+    const file = fileInput.files[0];
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!['mp4', 'webm'].includes(ext)) {
+      setHvAlert('error', 'Unsupported video format. Please upload an MP4 (.mp4) or WebM (.webm) file.');
+      return;
+    }
+    if (file.size > hvMaxSizeMb * 1024 * 1024) {
+      setHvAlert('error', `Video file exceeds the maximum allowed size of ${hvMaxSizeMb} MB.`);
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('video', file);
+    if (titleInput && titleInput.value.trim()) {
+      fd.append('title', titleInput.value.trim());
+    }
+
+    if (uploadBtn) uploadBtn.disabled = true;
+    if (progWrap) progWrap.style.display = 'block';
+    if (progBar) progBar.style.width = '0%';
+    if (progText) progText.textContent = 'Uploading... 0%';
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/dashboard/admin/homepage-videos/upload/', true);
+    xhr.setRequestHeader('X-CSRFToken', getCookie('csrftoken'));
+
+    xhr.upload.onprogress = function(e) {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        if (progBar) progBar.style.width = pct + '%';
+        if (progText) progText.textContent = `Uploading... ${pct}%`;
+      }
+    };
+
+    xhr.onload = function() {
+      if (uploadBtn) uploadBtn.disabled = false;
+      if (progWrap) progWrap.style.display = 'none';
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+
+      if (xhr.status >= 200 && xhr.status < 300 && data.status === 'ok') {
+        renderHvState(data);
+        if (data.video) {
+          previewHistoryVideo(
+            data.video.id,
+            data.video.title,
+            data.video.original_filename,
+            data.video.format,
+            data.video.file_size_display,
+            data.video.uploaded_at_display,
+            data.video.preview_url
+          );
+        }
+        fileInput.value = '';
+        if (titleInput) titleInput.value = '';
+        setHvAlert('ok', data.message || 'Video uploaded and ready for preview.');
+      } else {
+        setHvAlert('error', data.message || 'Video upload failed validation.');
+      }
+    };
+
+    xhr.onerror = function() {
+      if (uploadBtn) uploadBtn.disabled = false;
+      if (progWrap) progWrap.style.display = 'none';
+      setHvAlert('error', 'Network error occurred while uploading the video.');
+    };
+
+    xhr.send(fd);
+  }
+
+  function publishPreviewedHomepageVideo() {
+    if (!hvPreviewVideoId) {
+      setHvAlert('error', 'Upload or select a video to preview first.');
+      return;
+    }
+    restoreOrPublishHomepageVideo(hvPreviewVideoId, 'the previewed video', false);
+  }
+
+  function restoreOrPublishHomepageVideo(videoId, label, isRestore) {
+    const actionWord = isRestore ? 'restore and publish' : 'publish';
+    if (!confirm(`Confirm: ${actionWord} "${label}" to replace the currently active public homepage video?`)) {
+      return;
+    }
+    const endpoint = isRestore
+      ? `/dashboard/admin/homepage-videos/${videoId}/restore/`
+      : `/dashboard/admin/homepage-videos/${videoId}/publish/`;
+
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        renderHvState(data);
+        setHvAlert('ok', data.message);
+      } else {
+        setHvAlert('error', data.message || 'Failed to publish video.');
+      }
+    })
+    .catch(() => setHvAlert('error', 'Network error while publishing homepage video.'));
+  }
+
+  function toggleHomepageVideoDisplay() {
+    const nextState = !hvCurrentEnabled;
+    fetch('/dashboard/admin/homepage-videos/toggle/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ enabled: nextState })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        renderHvState(data);
+        setHvAlert('ok', data.message);
+      } else {
+        setHvAlert('error', data.message || 'Failed to update homepage video visibility.');
+      }
+    })
+    .catch(() => setHvAlert('error', 'Network error while toggling homepage video.'));
+  }
+
+  function deleteHomepageVideoItem(videoId, title) {
+    if (!confirm(`Permanently delete inactive video "${title}" from media storage?`)) {
+      return;
+    }
+    fetch(`/dashboard/admin/homepage-videos/${videoId}/delete/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        if (hvPreviewVideoId === videoId) {
+          hvPreviewVideoId = null;
+          const pubBtn = document.getElementById('hv-publish-btn');
+          if (pubBtn) pubBtn.disabled = true;
+        }
+        renderHvState(data);
+        setHvAlert('ok', data.message);
+      } else {
+        setHvAlert('error', data.message || 'Failed to delete video.');
+      }
+    })
+    .catch(() => setHvAlert('error', 'Network error while deleting video.'));
+  }
+
+  // =========================================================================
+  // CLINIC OPERATING SCHEDULE & CALL AVAILABILITY MANAGEMENT
+  // =========================================================================
+  function setCsAlert(type, message) {
+    const box = document.getElementById('cs-alert');
+    if (!box) return;
+    box.className = 'alert-banner ' + (type === 'ok' ? 'alert-success' : 'alert-error');
+    box.textContent = message;
+    box.style.display = 'block';
+  }
+
+  function toggleSpecialHoursInputs() {
+    const type = document.getElementById('cs-exc-type')?.value;
+    const isSpecial = (type === 'special_hours');
+    const openEl = document.getElementById('cs-exc-open');
+    const closeEl = document.getElementById('cs-exc-close');
+    if (openEl) openEl.style.display = isSpecial ? 'block' : 'none';
+    if (closeEl) closeEl.style.display = isSpecial ? 'block' : 'none';
+  }
+
+  function renderCsState(data) {
+    const avail = data.availability || {};
+    const badge = document.getElementById('cs-live-badge');
+    const msgEl = document.getElementById('cs-preview-msg');
+    const nextEl = document.getElementById('cs-preview-next');
+    if (badge) {
+      badge.className = 'badge ' + (avail.phone_call_enabled ? 'badge-confirmed' : 'badge-pending');
+      badge.textContent = avail.phone_call_enabled
+        ? `Calls ENABLED (${avail.current_time_str || ''})`
+        : `Calls DISABLED — ${(avail.status || 'closed').toUpperCase()} (${avail.current_time_str || ''})`;
+    }
+    if (msgEl) msgEl.textContent = avail.message || '';
+    if (nextEl) {
+      nextEl.textContent = avail.next_opening_display ? ` • Next opening: ${avail.next_opening_display}` : '';
+    }
+
+    const tbody = document.getElementById('cs-exceptions-tbody');
+    if (tbody && Array.isArray(data.exceptions)) {
+      tbody.textContent = '';
+      if (!data.exceptions.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.style.textAlign = 'center';
+        td.style.color = 'var(--muted)';
+        td.textContent = 'No holidays, closures, or special hours configured.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      data.exceptions.forEach((ex) => {
+        const tr = document.createElement('tr');
+        const tdDate = document.createElement('td');
+        const st = document.createElement('strong');
+        st.textContent = ex.date_display || ex.date;
+        tdDate.appendChild(st);
+
+        const tdType = document.createElement('td');
+        const sb = document.createElement('span');
+        sb.className = 'badge ' + (ex.is_closed ? 'badge-pending' : 'badge-confirmed');
+        sb.textContent = ex.exception_type_display;
+        tdType.appendChild(sb);
+
+        const tdLabel = document.createElement('td');
+        tdLabel.textContent = ex.label;
+
+        const tdHours = document.createElement('td');
+        tdHours.textContent = ex.is_closed ? 'Closed all day' : `${ex.open_time} – ${ex.close_time}`;
+
+        const tdAct = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm btn-outline';
+        btn.style.color = '#b91c1c';
+        btn.textContent = 'Remove';
+        btn.onclick = () => deleteClinicScheduleException(ex.id, ex.label);
+        tdAct.appendChild(btn);
+
+        tr.appendChild(tdDate);
+        tr.appendChild(tdType);
+        tr.appendChild(tdLabel);
+        tr.appendChild(tdHours);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
+  function saveClinicWeeklySchedule() {
+    const rows = document.querySelectorAll('#cs-weekly-tbody tr');
+    const weekly = [];
+    rows.forEach((tr) => {
+      weekly.push({
+        day_of_week: parseInt(tr.getAttribute('data-dow'), 10),
+        is_open: Boolean(tr.querySelector('.cs-is-open')?.checked),
+        open_time: tr.querySelector('.cs-open-time')?.value || '08:00',
+        close_time: tr.querySelector('.cs-close-time')?.value || '17:00',
+        break_start: tr.querySelector('.cs-break-start')?.value || '',
+        break_end: tr.querySelector('.cs-break-end')?.value || '',
+      });
+    });
+
+    fetch('/dashboard/admin/clinic-schedule/weekly/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ weekly })
+    })
+    .then(r => r.json().then(data => ({ ok: r.ok, data })))
+    .then(({ ok, data }) => {
+      if (ok && data.status === 'ok') {
+        renderCsState(data);
+        setCsAlert('ok', data.message);
+      } else {
+        setCsAlert('error', data.message || 'Failed to save weekly schedule.');
+      }
+    })
+    .catch(() => setCsAlert('error', 'Network error saving weekly schedule.'));
+  }
+
+  function saveClinicScheduleException() {
+    const payload = {
+      date: document.getElementById('cs-exc-date')?.value || '',
+      exception_type: document.getElementById('cs-exc-type')?.value || 'holiday',
+      label: document.getElementById('cs-exc-label')?.value.trim() || '',
+      open_time: document.getElementById('cs-exc-open')?.value || '',
+      close_time: document.getElementById('cs-exc-close')?.value || '',
+    };
+
+    fetch('/dashboard/admin/clinic-schedule/exceptions/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json().then(data => ({ ok: r.ok, data })))
+    .then(({ ok, data }) => {
+      if (ok && data.status === 'ok') {
+        renderCsState(data);
+        const lbl = document.getElementById('cs-exc-label');
+        if (lbl) lbl.value = '';
+        setCsAlert('ok', data.message);
+      } else {
+        setCsAlert('error', data.message || 'Failed to save schedule exception.');
+      }
+    })
+    .catch(() => setCsAlert('error', 'Network error saving schedule exception.'));
+  }
+
+  function deleteClinicScheduleException(excId, label) {
+    if (!confirm(`Remove schedule exception "${label}"?`)) return;
+    fetch(`/dashboard/admin/clinic-schedule/exceptions/${excId}/delete/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(r => r.json().then(data => ({ ok: r.ok, data })))
+    .then(({ ok, data }) => {
+      if (ok && data.status === 'ok') {
+        renderCsState(data);
+        setCsAlert('ok', data.message);
+      } else {
+        setCsAlert('error', data.message || 'Failed to remove exception.');
+      }
+    })
+    .catch(() => setCsAlert('error', 'Network error removing exception.'));
   }
 </script>
 {% endblock %}

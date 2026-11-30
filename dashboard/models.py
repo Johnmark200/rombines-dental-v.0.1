@@ -73,3 +73,137 @@ class PublicSiteImage(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.slot_key})"
+
+
+class HomepageVideo(models.Model):
+    """
+    Stores admin-managed public homepage hero background videos with full
+    upload history, active publishing state, enable/disable toggle, and rollback support.
+    """
+
+    title = models.CharField(max_length=150)
+    file_path = models.CharField(max_length=500)
+    original_filename = models.CharField(max_length=255)
+    file_size = models.BigIntegerField(default=0)
+    video_format = models.CharField(max_length=20, default="MP4")
+    mime_type = models.CharField(max_length=60, default="video/mp4")
+
+    is_active = models.BooleanField(default=False, db_index=True)
+    is_enabled = models.BooleanField(default=True)
+
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="uploaded_homepage_videos",
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="published_homepage_videos",
+    )
+    previous_video = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="replacements",
+    )
+
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_active", "-published_at", "-uploaded_at"]
+
+    def __str__(self):
+        status = "ACTIVE" if self.is_active else "ARCHIVED"
+        return f"{self.title} ({self.video_format}, {status})"
+
+
+class ClinicWeeklySchedule(models.Model):
+    """
+    Centralized weekly clinic operating hours (0=Monday .. 6=Sunday) in Asia/Manila timezone.
+    Single source of truth for both Public Website and Mobile Application phone-call availability.
+    """
+
+    DAY_CHOICES = [
+        (0, "Monday"),
+        (1, "Tuesday"),
+        (2, "Wednesday"),
+        (3, "Thursday"),
+        (4, "Friday"),
+        (5, "Saturday"),
+        (6, "Sunday"),
+    ]
+
+    day_of_week = models.IntegerField(unique=True, choices=DAY_CHOICES)
+    is_open = models.BooleanField(default=True)
+    open_time = models.TimeField(default="08:00")
+    close_time = models.TimeField(default="17:00")
+    break_start = models.TimeField(null=True, blank=True)
+    break_end = models.TimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["day_of_week"]
+
+    def __str__(self):
+        day_name = dict(self.DAY_CHOICES).get(self.day_of_week, str(self.day_of_week))
+        if not self.is_open:
+            return f"{day_name}: Closed"
+        return f"{day_name}: {self.open_time.strftime('%H:%M')}–{self.close_time.strftime('%H:%M')}"
+
+
+class ClinicScheduleException(models.Model):
+    """
+    Date-specific overrides: official holidays, temporary closures, or special operating hours.
+    Overrides ClinicWeeklySchedule for the specified date in Asia/Manila timezone.
+    """
+
+    TYPE_HOLIDAY = "holiday"
+    TYPE_CLOSURE = "closure"
+    TYPE_SPECIAL_HOURS = "special_hours"
+
+    TYPE_CHOICES = [
+        (TYPE_HOLIDAY, "Holiday"),
+        (TYPE_CLOSURE, "Temporary Closure"),
+        (TYPE_SPECIAL_HOURS, "Special Operating Hours"),
+    ]
+
+    date = models.DateField(unique=True, db_index=True)
+    exception_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default=TYPE_HOLIDAY)
+    label = models.CharField(max_length=120)
+    is_closed = models.BooleanField(default=True)
+    open_time = models.TimeField(null=True, blank=True)
+    close_time = models.TimeField(null=True, blank=True)
+    break_start = models.TimeField(null=True, blank=True)
+    break_end = models.TimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["date"]
+
+    def __str__(self):
+        return f"{self.date} — {self.label} ({self.get_exception_type_display()})"
+
+

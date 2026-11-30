@@ -5,6 +5,34 @@ import { useOnline } from '../hooks'
 import BrandLogo from './BrandLogo'
 import { CalendarIcon, ChartIcon, HomeIcon, LogOutIcon, PhoneIcon, PlusCircleIcon, StethoscopeIcon, ToothIcon } from './Icons'
 import PwaPrompt from './PwaPrompt'
+import { useClinicPhoneStatus, verifyAndInitiateClinicCall } from '../utils/clinicHours'
+
+function TopbarCallButton() {
+  const { isOpen, loading, clinicPhone, message } = useClinicPhoneStatus()
+  const handleClick = async () => {
+    if (!isOpen || loading) return
+    await verifyAndInitiateClinicCall(clinicPhone)
+  }
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={!isOpen || loading}
+      aria-disabled={!isOpen || loading}
+      className="btn sm"
+      style={{
+        padding: '0.35rem 0.85rem',
+        fontSize: '0.82rem',
+        gap: '0.4rem',
+        ...(!isOpen || loading ? { opacity: 0.5, cursor: 'not-allowed', filter: 'grayscale(0.35)' } : {}),
+      }}
+      title={isOpen ? `Call Clinic: ${clinicPhone}` : message}
+    >
+      <PhoneIcon size={15} />
+      <span>{isOpen ? 'Call' : 'Closed'}</span>
+    </button>
+  )
+}
 
 interface NavItem {
   to: string
@@ -72,15 +100,7 @@ export default function Layout() {
           <PwaPrompt />
           <header className="mobile-topbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.55rem 0', marginBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
             <BrandLogo variant="full" size={36} />
-            <a
-              href="tel:09654851397"
-              className="btn sm"
-              style={{ padding: '0.35rem 0.85rem', fontSize: '0.82rem', gap: '0.4rem', textDecoration: 'none' }}
-              title="Call Clinic"
-            >
-              <PhoneIcon size={15} />
-              <span>Call</span>
-            </a>
+            <TopbarCallButton />
           </header>
           <Outlet />
         </main>
